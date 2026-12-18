@@ -1,5 +1,5 @@
 import { TUNE } from './config.js';
-import { createBody, stepBody } from './physics.js';
+import { createBody, stepBody, groundTopBelow } from './physics.js';
 import { pickTarget, pickAnchor } from './targeting.js';
 import { v, sub, len, norm, scale, hlen } from './vec.js';
 
@@ -14,6 +14,15 @@ export function createPlayer(spawn, startInk) {
 }
 
 const anyStrike = () => true;
+
+/** Falling onto ground within the jump-buffer window: a jump press should buffer, not spend an Up Stroke. */
+function landingSoon(b, blocks) {
+  if (b.vel.y >= 0) return false;
+  const top = groundTopBelow(b.pos, blocks);
+  if (top === null) return false;
+  const t = TUNE.jumpBuffer, fall = -b.vel.y * t + 0.5 * TUNE.gravity * t * t;
+  return (b.pos.y - TUNE.bodyHalf.y) - top <= fall;
+}
 
 function spendInk(p, evs) {
   if (p.ink < 1) { evs.push({ type: 'noInk' }); return false; }
@@ -95,7 +104,7 @@ export function updatePlayer(p, input, ctx, h) {
   if (input.grapplePressed && !p.lunge) {
     if (p.anchor) {
       if (spendInk(p, evs)) {
-        p.grapple = { t: 0, anchor: p.anchor }; p.dash = null; p.slamming = false;
+        p.grapple = { t: 0, anchor: p.anchor }; p.dash = null; p.slamming = false; p.jumped = false;
         evs.push({ type: 'grapple', anchor: p.anchor });
       }
     }
@@ -106,7 +115,7 @@ export function updatePlayer(p, input, ctx, h) {
   if (p.jumpBuffer > 0 && canGroundJump && !p.lunge) {
     b.vel.y = TUNE.jumpVel; p.jumpBuffer = 0; p.jumped = true; p.jumpCut = false;
     evs.push({ type: 'jump' });
-  } else if (input.jumpPressed && !canGroundJump && !b.onGround && !p.airStrokeUsed && !p.lunge && !p.slamming) {
+  } else if (input.jumpPressed && !canGroundJump && !b.onGround && !p.airStrokeUsed && !p.lunge && !p.slamming && !landingSoon(b, ctx.blocks)) {
     if (spendInk(p, evs)) {
       b.vel.y = TUNE.airJumpVel; p.airStrokeUsed = true; p.jumped = true; p.jumpCut = false; p.jumpBuffer = 0;
       p.dash = null; p.grapple = null;

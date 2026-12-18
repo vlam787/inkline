@@ -232,3 +232,30 @@ test('after a kill you keep your pre-strike speed (min 12), not the lunge speed'
   }
   assert.ok(after2 > 18 && after2 < 21, `hs ${after2}`);
 });
+
+test('jump pressed just before landing buffers a ground jump instead of spending an Up Stroke', () => {
+  const p = createPlayer([0, 4, 0], 3);
+  const ctx = ctxOf();
+  // fall until feet are ~0.6 m above the floor
+  while (p.body.pos.y - HY > 0.64) updatePlayer(p, inp(), ctx, h);
+  const evs = run(p, ctx, 0.2, { jumpPressed: true }, { jumpHeld: true });
+  assert.equal(has(evs, 'airJump'), false);
+  assert.ok(has(evs, 'jump'));
+  assert.equal(p.ink, 3);
+});
+
+test('grapple exit is not cut by releasing jump', () => {
+  const p = grounded(1);
+  const a = { id: 'a', pos: { x: 0, y: HY + 4, z: -8 } };
+  const L = Math.hypot(4, 8), fwd = { x: 0, y: 4 / L, z: -8 / L };
+  const ctx = ctxOf({ anchors: [a] });
+  run(p, ctx, h, { jumpPressed: true }, { jumpHeld: true, forward: fwd });     // jump first
+  run(p, ctx, h, { grapplePressed: true }, { jumpHeld: true, forward: fwd });
+  let exitVy = null;
+  for (let i = 0; i < 120 && exitVy === null; i++) {
+    updatePlayer(p, inp({ jumpHeld: false, forward: fwd }), ctx, h);          // Space released
+    if (!p.grapple) exitVy = p.body.vel.y;
+  }
+  updatePlayer(p, inp({ jumpHeld: false, forward: fwd }), ctx, h);
+  assert.ok(p.body.vel.y > exitVy * 0.75 - 1, `exit ${exitVy} now ${p.body.vel.y}`);
+});

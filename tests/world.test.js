@@ -118,3 +118,12 @@ test('projectile hit kills player', () => {
   assert.ok(has(steps(w, 0.2), 'death'));
   assert.equal(w.state, 'dead');
 });
+
+test('restart keeps the same block objects so views stay bound', () => {
+  const w = createWorld(level());
+  const before = w.blocks.slice();
+  w.blocks[1].broken = true;
+  restart(w);
+  assert.ok(w.blocks.every((b, i) => b === before[i]));
+  assert.ok(!w.blocks[1].broken);
+});

@@ -60,6 +60,17 @@ export function stepBody(body, blocks, h) {
   return res;
 }
 
+/** Top of the highest solid surface under the body's feet, or null. */
+export function groundTopBelow(pos, blocks) {
+  let top = null;
+  for (const b of blocks) {
+    if (b.broken || b.kind === 'kill') continue;
+    if (pos.x + H.x <= b.min[0] || pos.x - H.x >= b.max[0] || pos.z + H.z <= b.min[2] || pos.z - H.z >= b.max[2]) continue;
+    if (b.max[1] <= pos.y - H.y + 1e-3 && (top === null || b.max[1] > top)) top = b.max[1];
+  }
+  return top;
+}
+
 let acc = 0;
 export function resetAccumulator() { acc = 0; }
 /** Clamp a frame's dt and split it into fixed sim steps; the remainder carries over. */

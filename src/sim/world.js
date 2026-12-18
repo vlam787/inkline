@@ -9,7 +9,10 @@ const H = TUNE.bodyHalf;
 
 function build(world) {
   const l = world.level;
-  world.blocks = l.blocks.map(b => ({ id: b.id, kind: b.kind, min: [...b.min], max: [...b.max] }));
+  // keep the same block objects across restarts so anything bound to them (the view) stays valid
+  if (world.blocks && world.blocksOf === l) for (const b of world.blocks) delete b.broken;
+  else world.blocks = l.blocks.map(b => ({ id: b.id, kind: b.kind, min: [...b.min], max: [...b.max] }));
+  world.blocksOf = l;
   world.enemies = l.enemies.map((d, i) => createEnemy(d, `e${i}`));
   world.anchors = (l.anchors || []).map(a => ({ id: a.id, pos: { x: a.pos[0], y: a.pos[1], z: a.pos[2] } }));
   world.player = createPlayer(l.spawn, l.startInk);

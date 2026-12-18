@@ -45,8 +45,15 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     if (i !== world.index) load(i); else doRestart();
     mode = 'play';
     hud.show('menu', false); hud.show('results', false); hud.show('pause', false);
+    // stay paused until the mouse is actually captured; show the pause card if that is refused
+    setPaused(world, !input.st.locked);
+    requestLock();
+  }
+  let lockTimer = 0;
+  function requestLock() {
     input.lock();
-    setPaused(world, false);
+    clearTimeout(lockTimer);
+    lockTimer = setTimeout(() => { if (mode === 'play' && !input.st.locked) { setPaused(world, true); hud.show('pause', true); } }, 400);
   }
   function openMenu() {
     mode = 'menu';
@@ -61,8 +68,14 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     hud.showResults(world.result, world.level, world.best, hasNext);
   }
 
-  canvas.addEventListener('click', () => { if (mode === 'play' && !input.st.locked) { audio.unlock(); input.lock(); } });
-  $('resumeBtn').addEventListener('click', () => { audio.unlock(); input.lock(); });
+  canvas.addEventListener('click', () => { if (mode === 'play' && !input.st.locked) { audio.unlock(); requestLock(); } });
+  // anywhere on the pause card resumes, except its other buttons
+  $('pause').addEventListener('click', e => {
+    const btn = e.target.closest('button');
+    if (btn && btn.id !== 'resumeBtn') return;
+    audio.unlock(); requestLock();
+  });
+  document.addEventListener('pointerlockerror', () => { if (mode === 'play') { setPaused(world, true); hud.show('pause', true); } });
   $('pauseRestart').addEventListener('click', () => begin(world.index));
   $('pauseMenu').addEventListener('click', openMenu);
   $('resRetry').addEventListener('click', () => begin(world.index));
