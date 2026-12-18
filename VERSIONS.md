@@ -42,3 +42,4 @@ and `git checkout main` to come back to the latest.
 | v3.2 | Customisation screen: seven weapons (Ink Blade, Claws, Mini Scythe, Karambit, Light Blade, Kunai, Bare Fists), chosen per hand with a live preview, and the colour wheel moved there; strike reach 17 m at every aim-assist level; strikes never fling you back round; fix: stomping a Carapace froze the game |
 | v3.3 | Breaking a shield with Ink costs the Ink (no refund); faster, more frequent shots; a deflect that misses locks you out for 1.4 s, one that catches is ready again at once |
 | v3.4 | Game-mode tabs on the menu (Stages, Puzzle, Survival, Inkstorm); every weapon swings its own way (claws rake, scythe reaps, fists punch...) at its own speed, with its own sound |
+| v3.5 | Watch any ghost in first person: Watch on each leaderboard row and on the results card; pause, restart, 1/4x to 2x |

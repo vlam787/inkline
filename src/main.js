@@ -6,7 +6,7 @@ import { createFx } from './view/fx.js';
 import { createAudio } from './view/audio.js';
 import { createMusic } from './view/music.js';
 import { createMotes } from './view/motes.js';
-import { createHud } from './view/hud.js';
+import { createHud, fmt } from './view/hud.js';
 import { createGhostView } from './view/ghost.js';
 import { createSpeedLines } from './view/speedlines.js';
 import { speedLook, vanishPoint, BURST } from './view/speedfx.js';
@@ -23,6 +23,8 @@ import { createAccentUI } from './view/accentui.js';
 import { createCustomUI } from './view/customui.js';
 import { createModeTabs } from './view/modeui.js';
 import { movesetOf } from './movesets.js';
+import { createReplay, stepReplay, enemyCutAt, ghostEndTime, REPLAY_SPEEDS } from './sim/replay.js';
+import { GF } from './sim/ghost.js';
 import { repaintMaterials } from './view/accentpaint.js';
 import { loadSettings, saveSettings, aimFor, mutedWhenAway } from './settings.js';
 import { TUNE } from './sim/config.js';
@@ -81,7 +83,8 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   // rival: another player's ghost picked from a leaderboard; it stays for retries of that stage
   let rival = null;
   const boardUI = createBoardUI({ board: createBoard(ONLINE), levels: LEVELS, storage, onClose: () => openMenu(),
-    onRace: (levelId, ghost) => { const i = LEVELS.findIndex(l => l.id === levelId); if (i < 0) return; rival = { level: levelId, ghost }; begin(i); } });
+    onRace: (levelId, ghost) => { const i = LEVELS.findIndex(l => l.id === levelId); if (i < 0) return; rival = { level: levelId, ghost }; begin(i); },
+    onWatch: (levelId, ghost, label) => { const i = LEVELS.findIndex(l => l.id === levelId); if (i >= 0) watch(i, ghost, label); } });
   let binds = loadBinds(storage);
   const input = createInput(canvas, settings, () => binds);
   // the controls list on the menu shows your keys
@@ -90,8 +93,65 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   }
   showBinds();
 
-  // 'menu' | 'play' | 'results'
+  // 'menu' | 'play' | 'results' | 'replay'
   let mode = 'menu', world = null, deadT = 0;
+  // ---------- watching a ghost in first person ----------
+  let replay = null, replayFrom = 'menu';
+  const rpBar = $('replayBar');
+  function watch(i, ghost, label = 'Ghost') {
+    if (!ghost) return;
+    replayFrom = mode === 'results' ? 'results' : 'menu';
+    rival = null; load(i);
+    replay = createReplay(ghost); replay.label = label; replay.from = replayFrom;
+    world.state = 'replay';
+    mode = 'replay';
+    try { document.exitPointerLock(); } catch { /* not locked */ }
+    settingsUI.close();
+    for (const o of ['menu', 'results', 'pause', 'boards']) hud.show(o, false);
+    music.setMode('play'); film.iris('in', 0.5);
+    $('rpWho').textContent = `Watching ${label} · ${LEVELS[i].name}`;
+    setSpeed(1); rpBar.classList.add('show');
+  }
+  function setSpeed(s) { if (!replay) return; replay.speed = s; for (const b of rpBar.querySelectorAll('[data-speed]')) b.classList.toggle('on', Number(b.dataset.speed) === s); $('rpPause').textContent = s === 0 ? 'Play' : 'Pause'; if (s) replay.lastSpeed = s; }
+  function restartReplay() { if (!replay) return; const r = replay; watch(world.index, r.g, r.label); replayFrom = r.from; replay.from = r.from; }
+  function exitReplay() {
+    if (mode !== 'replay') return;
+    rpBar.classList.remove('show'); replay = null;
+    load(world.index);
+    openMenu();
+  }
+  function replayFrame(dt) {
+    const r = stepReplay(replay, dt), P = world.player, b = P.body;
+    world.prevPos = { x: r.x, y: r.y, z: r.z }; b.pos = { x: r.x, y: r.y, z: r.z }; b.vel = r.vel;
+    b.onGround = !!(r.flags & GF.ground);
+    P.dash = r.flags & GF.dash ? {} : null; P.lunge = r.flags & GF.lunge ? {} : null; P.slamming = !!(r.flags & GF.slam);
+    world.time = replay.t; world.elapsed = replay.t;
+    for (const ev of r.events) {
+      try {
+        if (ev === 'kill') {
+          const e = enemyCutAt(world.enemies, b.pos);
+          if (e) { e.alive = false; handle({ type: 'kill', enemy: e, via: 'lunge' }); }
+          if (!world.gateOpen && world.enemies.every(x => !x.alive || x.bonus)) { world.gateOpen = true; handle({ type: 'gateOpen' }); }
+        } else if (ev === 'grapple' || ev === 'bonus') audio.play(ev);
+        else handle({ type: ev });
+      } catch { /* a replayed event the effects could not draw: skip it */ }
+    }
+    const end = ghostEndTime(replay.g);
+    $('rpTime').textContent = `${fmt(Math.min(replay.t, end))} / ${fmt(end)}`;
+    $('rpFill').style.width = `${(replay.t / end) * 100}%`;
+    if (r.done && replay.speed) setSpeed(0);
+    return r;
+  }
+  for (const b of rpBar.querySelectorAll('[data-speed]')) b.addEventListener('click', () => setSpeed(Number(b.dataset.speed)));
+  $('rpPause').addEventListener('click', () => { if (!replay) return; if (replay.speed) setSpeed(0); else { if (replay.t >= ghostEndTime(replay.g)) restartReplay(); setSpeed(replay.lastSpeed || 1); } });
+  $('rpRestart').addEventListener('click', restartReplay);
+  $('rpExit').addEventListener('click', exitReplay);
+  addEventListener('keydown', e => {
+    if (mode !== 'replay') return;
+    if (e.code === 'Escape') exitReplay();
+    else if (e.code === 'Space') { e.preventDefault(); $('rpPause').click(); }
+    else if (e.code === 'KeyR') restartReplay();
+  });
   const hot = window.claude?.hot;
 
   let saveTimer = 0;
@@ -206,6 +266,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   $('resRetry').addEventListener('click', () => begin(world.index));
   $('resNext').addEventListener('click', () => begin(Math.min(LEVELS.length - 1, world.index + 1)));
   $('resMenu').addEventListener('click', openMenu);
+  $('resWatch').addEventListener('click', () => { if (world.result?.ghost) watch(world.index, world.result.ghost, 'your run'); });
   // the first click anywhere starts the menu music (browsers block sound until then)
   addEventListener('pointerdown', () => { audio.unlock(); if (mode !== 'play') music.setMode('menu'); }, { once: true });
   input.onLockChange(locked => {
@@ -215,8 +276,6 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   });
 
   const SOUND = new Set(['breakWall', 'deflectSwing', 'parry', 'grappleJump', 'pierce', 'jump', 'airJump', 'strike', 'kill', 'whiff', 'dash', 'slam', 'slamLand', 'stomp', 'breakFloor', 'grapple', 'blocked', 'death', 'gateOpen', 'finish', 'noInk', 'land', 'mantle', 'bonus']);   // rankUp is played above, only for the higher ranks
-  // ?debug in the address: a handle for checking things from the console
-  if (new URLSearchParams(location.search).has('debug')) window.__ink = { handle: e => handle(e), arms, audio, begin: i => begin(i), get world() { return world; } };
   function handle(e) {
     if (SOUND.has(e.type)) audio.play(e.type);
     fx.onEvent(e, world);
@@ -246,14 +305,16 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   };
   addEventListener('resize', () => arms.resize()); arms.resize();
   // handle for debugging in the console
-  globalThis.inkline = { arms, view, audio, get world() { return world; }, get mode() { return mode; }, input, begin, settings, music };
+  globalThis.inkline = { arms, view, audio, get world() { return world; }, get mode() { return mode; }, input, begin, settings, music, handle: e => handle(e), watch: (i, g, l) => watch(i, g, l), get replay() { return replay; } };
 
   let last = performance.now();
   function frame(now) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     const t = now / 1000;
     const inp = input.frame(dt);
-    if (mode === 'play') {
+    let rp = null;
+    if (mode === 'replay') rp = replayFrame(dt);
+    else if (mode === 'play') {
       if (inp.restart) doRestart();
       for (const e of stepWorld(world, inp, dt)) handle(e);
       if (world.state === 'dead' && deadT > 0) { deadT -= dt; if (deadT <= 0) doRestart(); }
@@ -263,20 +324,21 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
       else if (inp.next && world.index < LEVELS.length - 1) begin(world.index + 1);
     }
     const s = fx.update(dt, world), shake = { x: s.x * settings.shake, y: s.y * settings.shake, r: (s.r || 0) * settings.shake, p: (s.p || 0) * settings.shake };
-    const look = cam.update(world, input.st.yaw, input.st.pitch, dt, shake);
-    const feel = mode === 'play' && world.state === 'running' ? look.speedK : 0;
+    const yaw = rp ? rp.yaw : input.st.yaw, pitch = rp ? rp.pitch : input.st.pitch;
+    const look = cam.update(world, yaw, pitch, dt, shake);
+    const feel = (mode === 'play' && world.state === 'running') || mode === 'replay' ? look.speedK : 0;
     music.setIntensity(feel * 1.2 + (world.player.lunge ? 0.3 : 0));
     audio.setWind(feel);
     motes.update(view.camera.position, world.player.body.vel, settings.speedLines ? feel : feel * 0.4);
     view.camera.updateMatrixWorld();
     view.sync(world, t);
-    arms.update(world, view.camera, input.st.yaw, input.st.pitch, dt, t, look);
+    arms.update(world, view.camera, yaw, pitch, dt, t, look);
     const gm = ghostView.update(world, view.camera.position, dt, settings.ghost && mode === 'play');
-    hud.update(world, view.camera, mode === 'play' ? look.speedK : 0, dt, settings, gm);
+    hud.update(world, view.camera, mode === 'play' || mode === 'replay' ? look.speedK : 0, dt, settings, gm);
     film.update(dt);
     // speed blur and lines, pulled toward where you are heading
     burst = Math.max(0, burst - dt * 2.8);
-    const playing = mode === 'play' && world.state === 'running';
+    const playing = (mode === 'play' && world.state === 'running') || (mode === 'replay' && replay?.speed > 0);
     const sl = speedLook({ speedK: playing ? look.speedK : 0, burst: playing ? burst : 0 }, settings);
     const v = world.player.body.vel;
     if (Math.hypot(v.x, v.y, v.z) > 2) heading.set(v.x, v.y * 0.5, v.z).normalize().multiplyScalar(20).add(view.camera.position).project(view.camera);
@@ -284,7 +346,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     const vp = vanishPoint(heading);
     view.post.set(settings.quality === 'low' ? { blur: 0, aberr: 0 } : sl, vp);
     speedLines.update(dt, sl.lines, vp);
-    view.render(mode === 'play' && world.state !== 'dead' ? arms : null);
+    view.render((mode === 'play' && world.state !== 'dead') || mode === 'replay' ? arms : null);
     requestAnimationFrame(frame);
   }
 

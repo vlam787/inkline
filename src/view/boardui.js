@@ -5,7 +5,7 @@ import { fmt } from './hud.js';
 
 const NAME_KEY = 'inkline.name';
 
-export function createBoardUI({ board, levels, storage, onClose, onRace }) {
+export function createBoardUI({ board, levels, storage, onClose, onRace, onWatch }) {
   const $ = id => document.getElementById(id);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
   let name = '';
@@ -13,13 +13,16 @@ export function createBoardUI({ board, levels, storage, onClose, onRace }) {
   const saveName = n => { name = cleanName(n); try { storage?.setItem(NAME_KEY, name); } catch { /* blocked */ } return name; };
 
   /** download a run's ghost and start its stage against it */
-  async function race(levelId, row, btn) {
+  async function race(levelId, row, btn, watch = false) {
+    const was = btn.textContent;
     btn.disabled = true; btn.textContent = 'Loading\u2026';
     const r = await board.ghost(row.id);
     if (!r.ok) { btn.textContent = 'Unavailable'; return; }
+    btn.disabled = false; btn.textContent = was;
     r.ghost.label = row.name;
     $('boards').classList.remove('show');
-    onRace && onRace(levelId, r.ghost);
+    if (watch) onWatch && onWatch(levelId, r.ghost, row.name);
+    else onRace && onRace(levelId, r.ghost);
   }
 
   function renderList(list, res, highlight, levelId) {
@@ -36,6 +39,12 @@ export function createBoardUI({ board, levels, storage, onClose, onRace }) {
         b.title = `Race ${r.name}'s ghost`;
         b.addEventListener('click', () => race(levelId, r, b));
         li.append(b);
+        if (onWatch) {
+          const w = el('button', 'race watch', 'Watch');
+          w.title = `Watch ${r.name}'s run in first person`;
+          w.addEventListener('click', () => race(levelId, r, w, true));
+          li.append(w);
+        }
       }
       list.append(li);
     });
