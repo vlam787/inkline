@@ -1,4 +1,4 @@
-// The accent colour picker on the main screen: a swatch that opens a colour wheel (hue round the rim,
+// The accent colour picker, on the Customisation screen: a colour wheel (hue round the rim,
 // white in the middle), a brightness slider, a few ready-made colours and a reset to the original red.
 // Dragging repaints the game live; the choice is saved when you let go.
 import { accent, setAccent, saveAccent, hsvToHex, hexToHsv, wheelPick, ACCENT_DEFAULT } from '../accent.js';
@@ -7,7 +7,7 @@ const PRESETS = ['#e0301e', '#ff7a1a', '#e6b422', '#5fd35f', '#18c7b8', '#1e90ff
 
 export function createAccentUI(storage) {
   const $ = id => document.getElementById(id);
-  const btn = $('accentBtn'), pop = $('accentPop'), wheel = $('accentWheel'), val = $('accentVal'), presets = $('accentPresets');
+  const wheel = $('accentWheel'), val = $('accentVal'), presets = $('accentPresets');
   const g = wheel.getContext('2d'), R = wheel.width / 2;
   let [hue, sat, bri] = hexToHsv(accent.hex);
 
@@ -25,7 +25,7 @@ export function createAccentUI(storage) {
     g.lineWidth = 3; g.strokeStyle = '#0d0c0b'; g.beginPath(); g.arc(mx, my, 7, 0, Math.PI * 2); g.stroke();
     g.lineWidth = 1.5; g.strokeStyle = '#f3f2ef'; g.beginPath(); g.arc(mx, my, 7, 0, Math.PI * 2); g.stroke();
   }
-  const show = () => { btn.style.setProperty('--swatch', accent.hex); btn.title = `Accent colour ${accent.hex}`; val.value = Math.round(bri * 100); drawWheel(); };
+  const show = () => { val.value = Math.round(bri * 100); drawWheel(); };
   let saveT = 0;
   const pick = (hex, save) => { setAccent(hex); show(); if (save) { clearTimeout(saveT); saveT = setTimeout(() => saveAccent(accent.hex, storage), 150); } };
 
@@ -49,8 +49,5 @@ export function createAccentUI(storage) {
   val.addEventListener('input', () => { bri = val.value / 100; pick(hsvToHex(hue, sat, bri), false); });
   val.addEventListener('change', () => pick(accent.hex, true));
 
-  btn.addEventListener('click', () => { pop.hidden = !pop.hidden; btn.setAttribute('aria-expanded', String(!pop.hidden)); if (!pop.hidden) show(); });
-  // a click anywhere else closes it
-  addEventListener('pointerdown', e => { if (!pop.hidden && !pop.contains(e.target) && e.target !== btn) { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); } });
   show();
 }

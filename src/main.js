@@ -20,6 +20,7 @@ import { loadBinds, saveBinds, bindLabel } from './keybinds.js';
 import { TRACKS, trackById, resolveTrack, loadJukebox, saveJukebox } from './tracks.js';
 import { setAccent, loadAccent, onAccent, applyCss } from './accent.js';
 import { createAccentUI } from './view/accentui.js';
+import { createCustomUI } from './view/customui.js';
 import { repaintMaterials } from './view/accentpaint.js';
 import { loadSettings, saveSettings, aimFor, mutedWhenAway } from './settings.js';
 import { TUNE } from './sim/config.js';
@@ -48,6 +49,8 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   // ---------- accent colour: a wheel on the main screen; changing it repaints the game live ----------
   onAccent((now, was) => repaintMaterials([view.scene, arms.scene], Object.values(view.M), was, now));
   createAccentUI(storage);
+  // ---------- customisation: what each hand holds, and the colour ----------
+  const customUI = createCustomUI({ storage, arms, onClose: () => hud.show('menu', true) });
 
   // ---------- jukebox: each stage's own track, or one track for every stage ----------
   let jukebox = loadJukebox(storage);
@@ -195,6 +198,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   $('pauseMenu').addEventListener('click', openMenu);
   $('pauseSettings').addEventListener('click', () => openSettings('pause'));
   $('menuSettings').addEventListener('click', () => openSettings('menu'));
+  $('menuCustom').addEventListener('click', () => { audio.unlock(); hud.show('menu', false); customUI.open(); });
   $('menuBoards').addEventListener('click', () => { hud.show('menu', false); boardUI.open(); });
   $('resRetry').addEventListener('click', () => begin(world.index));
   $('resNext').addEventListener('click', () => begin(Math.min(LEVELS.length - 1, world.index + 1)));

@@ -85,12 +85,20 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block}
 #nowPlaying.on{opacity:1;transform:none}
 .jukebox{display:flex;align-items:center;gap:12px;margin-top:16px;font:700 13px "JetBrains Mono",monospace;letter-spacing:2px;text-transform:uppercase;color:var(--red)}
 .pickers{display:flex;align-items:center;gap:22px;flex-wrap:wrap;margin-top:16px}.pickers .jukebox{margin-top:0;flex:1}
-.accent{position:relative;display:flex;align-items:center;gap:10px;font:700 13px "JetBrains Mono",monospace;letter-spacing:2px;text-transform:uppercase;color:var(--red)}
-#accentBtn{--swatch:var(--red);width:34px;height:34px;border-radius:50%;border:2px solid var(--ink);background:var(--swatch);box-shadow:inset 0 0 0 3px var(--paper),2px 2px 0 var(--ink);cursor:pointer;padding:0}
-#accentPop{position:absolute;z-index:20;right:0;bottom:44px;background:var(--paper);border:1.5px solid var(--ink);box-shadow:4px 4px 0 var(--red);padding:14px;display:grid;gap:10px;justify-items:center;width:232px;text-transform:none;letter-spacing:0}
-#accentPop[hidden]{display:none}
+.customBtn{display:inline-flex;align-items:center;gap:9px}.customBtn .dot{width:16px;height:16px;border-radius:50%;background:var(--red);border:1.5px solid var(--ink);box-shadow:inset 0 0 0 2px var(--paper)}
+#custom .card{max-width:860px}
+#customPreview{display:block;width:100%;height:210px;margin:6px 0 4px;background:radial-gradient(ellipse at 50% 60%,rgba(var(--red-rgb),.10),transparent 65%)}
+.customBody{display:grid;gap:14px;grid-template-columns:minmax(0,1fr) 250px;align-items:start}
+@media (max-width:720px){.customBody{grid-template-columns:minmax(0,1fr)}}
+.customBody .tip{margin:2px 0 8px;font-size:13px;color:var(--ink2)}
+.customBody .hand{display:grid;gap:6px;margin-bottom:12px}.customBody .hand>span{font:700 12px "JetBrains Mono",monospace;letter-spacing:2px;text-transform:uppercase}
+.wpns{display:flex;flex-wrap:wrap;gap:6px}
+button.wpn{font-size:13px;padding:6px 10px;min-height:34px;box-shadow:none}
+button.wpn.on{background:var(--ink);color:var(--paper);box-shadow:3px 3px 0 var(--red)}
+button.small{font:600 12px "JetBrains Mono",monospace;padding:4px 10px;min-height:0;box-shadow:none}
+.customBody .colour{display:grid;gap:10px;justify-items:center}
 #accentWheel{width:180px;height:180px;cursor:crosshair;touch-action:none}
-#accentPop .bright{display:flex;align-items:center;gap:8px;font:500 12px "JetBrains Mono",monospace;color:var(--ink);width:100%}#accentPop .bright input{flex:1;accent-color:var(--red)}
+.colour .bright{display:flex;align-items:center;gap:8px;font:500 12px "JetBrains Mono",monospace;color:var(--ink);width:100%}.colour .bright input{flex:1;accent-color:var(--red)}
 #accentPresets{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}#accentPresets .preset{flex:none;width:20px;height:20px;min-height:0;min-width:0;box-sizing:border-box;border-radius:50%;border:1.5px solid var(--ink);cursor:pointer;padding:0}
 #accentReset{font:600 12px "JetBrains Mono",monospace;background:var(--paper2);border:1.5px solid var(--ink);padding:4px 10px;cursor:pointer;color:var(--ink)}
 .jukebox select{flex:1;max-width:460px;font:500 14px "JetBrains Mono",monospace;letter-spacing:0;text-transform:none;padding:6px 8px;border:1.5px solid var(--ink);background:var(--paper2);color:var(--ink)}
@@ -205,21 +213,14 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
 <div id="iris"></div>
 <div id="menu" class="overlay">
   <div class="card">
-    <div class="seal" aria-hidden="true">v3.1</div>
+    <div class="seal" aria-hidden="true">v3.2</div>
     <p class="presents">// SPEED · INK · KILL</p>
     <h1>INK<span>LINE</span></h1>
     <p class="sub">Kill to move. Move to kill. Every second counts.</p>
     <div class="levels" id="levelList"></div>
     <div class="pickers">
       <label class="jukebox"><span>♪ Music</span><select id="jukebox" aria-label="Music for the stages"></select></label>
-      <div class="accent"><span>◐ Colour</span><button type="button" id="accentBtn" aria-haspopup="true" aria-expanded="false" aria-label="Accent colour"></button>
-        <div id="accentPop" hidden>
-          <canvas id="accentWheel" width="180" height="180" aria-label="Colour wheel: drag to pick the accent colour"></canvas>
-          <label class="bright">Brightness <input id="accentVal" type="range" min="10" max="100" value="88"></label>
-          <div id="accentPresets"></div>
-          <button type="button" id="accentReset">Back to red</button>
-        </div>
-      </div>
+      <button type="button" id="menuCustom" class="customBtn"><span class="dot" aria-hidden="true"></span>Customisation</button>
     </div>
     <div class="keys">
       <div><kbd data-act="forward">W</kbd><kbd data-act="left">A</kbd><kbd data-act="back">S</kbd><kbd data-act="right">D</kbd> move · <kbd>Mouse</kbd> look</div>
@@ -242,6 +243,27 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
     <p class="sub">Click to keep running.</p>
     <p class="note" id="pauseNote" hidden>This window can't capture the mouse, so the game pauses whenever the cursor leaves it. For full mouse capture, play it in Chrome or Edge.</p>
     <div class="row"><button id="resumeBtn">Resume</button><button id="pauseRestart">Restart (R)</button><button id="pauseSettings">Settings</button><button id="pauseMenu">Level select</button></div>
+  </div>
+</div>
+<div id="custom" class="overlay">
+  <div class="card">
+    <h2>Customisation</h2>
+    <canvas id="customPreview" aria-label="Preview of what each hand holds"></canvas>
+    <div class="customBody">
+      <fieldset class="weapons"><legend>Weapons</legend>
+        <p class="tip">Looks only: every weapon strikes the same, so it never changes your times.</p>
+        <div class="hand"><span>Left hand</span><div id="wpnLeft" class="wpns"></div></div>
+        <div class="hand"><span>Right hand</span><div id="wpnRight" class="wpns"></div></div>
+        <button type="button" id="wpnSame" class="small">Left hand same as right</button>
+      </fieldset>
+      <fieldset class="colour"><legend>Colour</legend>
+        <canvas id="accentWheel" width="180" height="180" aria-label="Colour wheel: drag to pick the accent colour"></canvas>
+        <label class="bright">Brightness <input id="accentVal" type="range" min="10" max="100" value="88"></label>
+        <div id="accentPresets"></div>
+        <button type="button" id="accentReset" class="small">Back to red</button>
+      </fieldset>
+    </div>
+    <div class="row"><button id="customBack">Done</button></div>
   </div>
 </div>
 <div id="settings" class="overlay">
