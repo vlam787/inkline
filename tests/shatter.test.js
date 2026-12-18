@@ -45,3 +45,14 @@ test('a cracked wall bursts into pieces that fill it and fly the way you dashed'
     assert.ok(p.x >= -4 && p.x <= 4 && p.y >= 0 && p.y <= 5);
   }
 });
+
+test('a wall burst at dash speed throws the bricks by the hole ahead with you, so you see them go', () => {
+  const wall = { min: [-4, 0, -6.5], max: [4, 5, -6] };
+  const rnd = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+  const ps = wallPieces(wall, { x: 0, y: 1, z: -6 }, { x: 0, z: -1 }, rnd, 33);
+  const near = ps.filter(p => p.dist < 2.2);
+  assert.ok(near.length >= 2, `${near.length} bricks by the hole`);
+  for (const p of near) assert.ok(-p.vz >= 33 * 0.75, `keeps up: ${p.vz.toFixed(1)}`);
+  for (const p of ps) assert.ok(-p.vz <= 33 * 1.2 && p.vz < -2, `forward, not past all reason: ${p.vz.toFixed(1)}`);
+  assert.ok(Math.max(...near.map(p => p.delay)) < 0.03, 'the bricks you hit go at once');
+});

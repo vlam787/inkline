@@ -5,6 +5,7 @@ import { shatterPieces, wallPieces } from './shatter.js';
 // deepest cracks so you can tell it will give way), and the break itself: the slab splits into chunks that
 // burst away from where you landed and tumble into the pit, with a dust cloud and an ink shockwave ring.
 const TEX_SCALE = 0.12;   // the floor shader samples the map at worldXZ * 0.12
+const WALL_SCALE = 0.16;  // a cracked wall samples it at (x + z, y) * 0.16
 
 /** A seamless cracked-slab texture. */
 export function crackTexture(size = 384) {
@@ -74,6 +75,10 @@ export function createRubble(scene, crackMap, colors) {
   const sideMat = new THREE.MeshBasicMaterial({ color: colors.side });
   const breakMat = new THREE.MeshBasicMaterial({ color: colors.dark });
   const mats = [breakMat, breakMat, topMat, sideMat, breakMat, breakMat];   // +x -x +y -y +z -z
+  // bricks from a wall: its cracked faces on the two sides you see, broken edges everywhere else
+  const wallMatsX = [breakMat, breakMat, breakMat, breakMat, topMat, topMat];   // a wall running along x faces ±z
+  const wallMatsZ = [topMat, topMat, breakMat, breakMat, breakMat, breakMat];   // one running along z faces ±x
+  const wallRingGeo = new THREE.RingGeometry(0.85, 1, 48);                       // stands up, faces +z
   const pieces = [], dust = [], rings = [];
   const ringGeo = new THREE.RingGeometry(0.85, 1, 48).rotateX(-Math.PI / 2);
   const tmpE = new THREE.Euler();
@@ -101,17 +106,30 @@ export function createRubble(scene, crackMap, colors) {
     ring.position.set(impact.x, top + 0.06, impact.z); scene.add(ring); rings.push({ ring, age: 0 });
   }
 
-  /** a cracked wall smashed by a dash: bricks thrown the way you were going, and a burst of dust */
-  function smash(block, impact, dir, floorAt = () => null) {
-    for (const p of wallPieces(block, impact, dir)) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(p.w, p.h, p.d), mats); m.position.set(p.x, p.y, p.z);
+  /**
+   * a cracked wall smashed by a dash: the bricks burst the way you were going, the ones you hit about as fast
+   * as you (so you see them go), each still showing the cracked face it had in the wall; dust, and a ring of ink
+   */
+  function smash(block, impact, dir, floorAt = () => null, speed = 0) {
+    for (const p of wallPieces(block, impact, dir, Math.random, speed)) {
+      const geo = new THREE.BoxGeometry(p.w, p.h, p.d);
+      // the wall faces' uvs match the wall exactly, so the bricks are the wall you just broke
+      const pos = geo.attributes.position, nrm = geo.attributes.normal, uv = geo.attributes.uv;
+      for (let i = 0; i < pos.count; i++) {
+        const face = p.alongX ? Math.abs(nrm.getZ(i)) > 0.5 : Math.abs(nrm.getX(i)) > 0.5;
+        if (face) uv.setXY(i, (p.x + pos.getX(i) + p.z + pos.getZ(i)) * WALL_SCALE, (p.y + pos.getY(i)) * WALL_SCALE);
+      }
+      const m = new THREE.Mesh(geo, p.alongX ? wallMatsX : wallMatsZ); m.position.set(p.x, p.y, p.z);
       p.floor = floorAt(p.x, p.y, p.z) ?? -1e9;
       scene.add(m); pieces.push({ m, p, life: 3.0 });
     }
-    for (let i = 0; i < 16; i++) {
+    const ring = new THREE.Mesh(wallRingGeo, new THREE.MeshBasicMaterial({ color: colors.ink, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide }));
+    ring.position.set(impact.x, impact.y, impact.z); ring.lookAt(impact.x + dir.x, impact.y, impact.z + dir.z);
+    scene.add(ring); rings.push({ ring, age: 0 });
+    for (let i = 0; i < 22; i++) {
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: dustTex(), transparent: true, depthWrite: false, opacity: 0 }));
       sp.position.set(impact.x + (Math.random() - 0.5) * 3, impact.y + (Math.random() - 0.3) * 2.5, impact.z + (Math.random() - 0.5) * 3);
-      const s = 3 + Math.random() * 6;
+      const s = 3 + Math.random() * 6 + speed * (0.3 + Math.random() * 0.4);
       scene.add(sp); dust.push({ sp, v: new THREE.Vector3(dir.x * s + (Math.random() - 0.5) * 3, 0.4 + Math.random() * 1.5, dir.z * s + (Math.random() - 0.5) * 3), age: 0, max: 0.9 + Math.random() * 0.6, k: 2 + Math.random() * 2 });
     }
   }

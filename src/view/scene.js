@@ -396,7 +396,7 @@ export function createScene(canvas) {
         const floorAt = (x, y, z) => groundBelow({ x, y: y + 0.85, z }, world.blocks);
         if (v.b.kind === 'crack') {
           const pv = world.player.body.vel, hl = Math.hypot(pv.x, pv.z) || 1;
-          rubble.smash(v.b, { x: pp.x, y: pp.y, z: pp.z }, { x: pv.x / hl, z: pv.z / hl }, floorAt);
+          rubble.smash(v.b, { x: pp.x, y: pp.y, z: pp.z }, { x: pv.x / hl, z: pv.z / hl }, floorAt, hl);
         } else rubble.shatter(v.b, { x: pp.x, z: pp.z }, floorAt);
       }
       if (!v.b.broken && v.wasBroken) rubble.clear();                             // restart: floors are whole again
