@@ -3,7 +3,7 @@ export const TUNE = {
   coyote: 0.1,            // s
   jumpBuffer: 0.12,       // s
   groundSpeed: 14,        // m/s
-  strikeRange: 14,        // m
+  strikeRange: 17,        // m, at every aim-assist level
   strikeConeDeg: 30,      // aim assist around the crosshair
   lungeTime: 0.12,        // s, for targets up to lungeTime*lungeMaxSpeed away
   lungeMaxSpeed: 55,
