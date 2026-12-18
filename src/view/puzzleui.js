@@ -51,3 +51,47 @@ export function updateRuleStrip(world) {
   last = key; strip.hidden = false; strip.replaceChildren();
   for (const [m, n] of parts) strip.append(el('span', `rule${n === 0 ? ' no' : ''}`, `${MOVE_LABEL[m]} ${n === 0 ? (rules[m] === 0 ? 'none' : 'used up') : n}`));
 }
+
+// ---------- survival ----------
+export function showArenaList(arenas, bests, onPick) {
+  const list = $('arenaList'); list.replaceChildren();
+  arenas.forEach((a, i) => {
+    const b = el('button', 'lv'); b.id = `lv-${a.id}`;
+    b.append(el('span', 'n', a.name));
+    b.append(el('span', 'b', bests[i] ? `longest ${fmt(bests[i])}` : 'not survived yet'));
+    b.addEventListener('click', () => onPick(i));
+    list.append(b);
+  });
+}
+export function showArenaIntro(level, best, onStart) {
+  $('pzTitle').textContent = `Survival: ${level.name}`;
+  $('pzText').textContent = 'Last as long as you can. You cannot kill them. Jump on their heads to bounce off; Slam onto one to launch high and daze the ones around it. Dashes recharge on their own. The hook lets go after a moment and needs a few seconds before it fires again. Spitters keep their distance and shoot.';
+  const r = $('pzRules'); r.replaceChildren(ruleChips(level.survival.rules));
+  if (best) r.append(el('p', 'note', `Your longest: ${fmt(best)}`));
+  $('pzStart').onclick = () => { $('puzzleIntro').classList.remove('show'); onStart(); };
+  $('puzzleIntro').classList.add('show');
+}
+let lastS = '';
+export function updateSurvivalStrip(world, SURV) {
+  const strip = $('ruleStrip');
+  if (!world?.surv) { if (lastS) { strip.replaceChildren(); strip.hidden = true; lastS = ''; } return; }
+  const S = world.surv, P = world.player;
+  const hook = P.grapple ? `Hook ${Math.max(0, SURV.hookMax - S.hookT).toFixed(1)}s` : S.hookCd > 0 ? `Hook ${S.hookCd.toFixed(1)}s` : 'Hook ready';
+  const dash = `Dash ${Math.floor(P.ink)}/${SURV.dashCharges}`;
+  const swarm = `Swarm ${world.enemies.filter(e => e.alive).length}`;
+  const key = hook + dash + swarm;
+  if (key === lastS) return;
+  lastS = key; strip.hidden = false; strip.replaceChildren(
+    el('span', `rule${S.hookCd > 0 && !P.grapple ? ' no' : ''}`, hook), el('span', `rule${P.ink < 1 ? ' no' : ''}`, dash), el('span', 'rule', swarm));
+}
+/** the results card, for a survival run */
+export function showSurvived(level, t, best, improved) {
+  $('resTitle').textContent = `${level.name}: caught`;
+  $('resTime').textContent = fmt(t);
+  $('resMedal').textContent = improved ? 'Your longest yet!' : '';
+  $('resBest').textContent = best ? `Longest: ${fmt(best)}` : '';
+  $('resBoard').replaceChildren();
+  $('resNext').style.display = 'none';
+  $('resWatch').style.display = 'none';
+  $('results').classList.add('show');
+}

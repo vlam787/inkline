@@ -152,9 +152,21 @@ function makeEnemy(type, M) {
       const d = new THREE.Mesh(new THREE.ConeGeometry(0.06, l, 8).rotateX(Math.PI), M.liquid); d.position.set(x, -r - l / 2 + 0.08, 0.05); body.add(d);
     }
     if (type === 'floater') { const tail = new THREE.Mesh(new THREE.ConeGeometry(0.12, 1.4, 10).rotateX(Math.PI), M.liquid); tail.position.y = -r - 0.6; body.add(tail); }
-  } else if (type === 'scribbler') {
+  } else if (type === 'mite') {
+    // survival swarm: a small faceted ink burr, spines out, one red eye. It cannot be killed, only stood on
+    body.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 1), M.liquid));
+    body.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.46, 1), M.outline));
+    for (let i = 0; i < 10; i++) {
+      const a = i * 2.399, y = 1 - (i + 0.5) / 5, r = Math.sqrt(Math.max(0, 1 - y * y));
+      const d = new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r);
+      const sp = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.42, 5), M.solid);
+      sp.position.copy(d).multiplyScalar(0.5); sp.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d); body.add(sp);
+    }
+    body.add(slit(0.22, 0.05, 0.42));
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.012, 6, 48), M.glow); halo.rotation.x = Math.PI / 2; orbit.add(halo);
+  } else if (type === 'scribbler' || type === 'spitter') {
     // a sentry: a stepped plinth, a tall ink column, and a head whose red core charges before each shot
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.7, 0.3, 6), M.solid); base.position.y = -0.75; g.add(base);
+    if (type === 'scribbler') { const base = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.7, 0.3, 6), M.solid); base.position.y = -0.75; g.add(base); }   // a spitter hovers: no plinth
     const col = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), M.solid); col.scale.set(1, 1.7, 1); col.position.y = -0.1; body.add(col);
     const aim = new THREE.Group(); aim.name = 'aim'; aim.position.y = 0.55; body.add(aim);
     aim.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.34, 4), M.liquid));
@@ -393,7 +405,7 @@ export function createScene(canvas) {
       mesh.position.set((b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2);
       const lines = new LineSegments2(inkEdges(b.min, b.max), M.line);
       dyn.add(mesh, lines);
-      blockViews.push({ b, mesh, lines });
+      blockViews.push({ b, mesh, lines, c0: mesh.position.clone() });
     });
     world.enemies.forEach(e => {
       const g = makeEnemy(e.type, M); dyn.add(g); enemyViews.set(e.id, g);
@@ -462,6 +474,10 @@ export function createScene(canvas) {
     const sdt = lastSync === null ? 0 : Math.max(0, Math.min(0.05, t - lastSync)); lastSync = t;
     for (const v of blockViews) {
       const vis = !v.b.broken; v.mesh.visible = vis; v.lines.visible = vis;
+      if (v.b.move) {   // a moving platform: follow it
+        v.mesh.position.set((v.b.min[0] + v.b.max[0]) / 2, (v.b.min[1] + v.b.max[1]) / 2, (v.b.min[2] + v.b.max[2]) / 2);
+        v.lines.position.copy(v.mesh.position).sub(v.c0);
+      }
       if (v.b.broken && !v.wasBroken) {   // break apart, don't just vanish
         const floorAt = (x, y, z) => groundBelow({ x, y: y + 0.85, z }, world.blocks);
         if (v.b.kind === 'crack') {
@@ -491,10 +507,11 @@ export function createScene(canvas) {
         const halo = body.getObjectByName('crownHalo'), k = (t * 1.2 + e.pos.x * 0.1) % 1;
         halo.scale.setScalar(0.7 + k * 1.1); halo.visible = k < 0.85;
       }
-      if (e.type === 'scribbler' || e.type === 'mirror') {
+      if (e.type === 'mite') { body.rotation.x = t * 3 + e.pos.x; body.rotation.z = t * 2.2; if (e.stun > 0) body.rotation.x = Math.PI; }
+      if (e.type === 'scribbler' || e.type === 'mirror' || e.type === 'spitter') {
         const aim = body.getObjectByName('aim');
         look.set(pp.x, pp.y + 0.4, pp.z); aim.lookAt(look);
-        const charge = Math.min(1, e.fireT / TUNE.scribblerPeriod);
+        const charge = Math.min(1, e.fireT / (e.type === 'spitter' ? 2.4 : TUNE.scribblerPeriod));
         aim.getObjectByName('core').scale.setScalar(0.4 + charge * charge * 1.3);
       }
     }

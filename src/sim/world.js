@@ -3,6 +3,7 @@ import { fixedSteps, resetAccumulator } from './physics.js';
 import { createPlayer, updatePlayer } from './player.js';
 import { createEnemy, canStrike, updateEnemies, updateProjectiles } from './enemies.js';
 import { medalFor, loadBest, saveBest } from './run.js';
+import { initSurvival, survivalBefore, survivalAfter } from './survival.js';
 import { GF, createRecorder, recordGhost, finishGhost, loadGhost, saveGhost } from './ghost.js';
 import { createStyle, updateStyle } from './style.js';
 
@@ -13,7 +14,7 @@ function build(world) {
   const l = world.level;
   // keep the same block objects across restarts so anything bound to them (the view) stays valid
   if (world.blocks && world.blocksOf === l) for (const b of world.blocks) delete b.broken;
-  else world.blocks = l.blocks.map(b => ({ id: b.id, kind: b.kind, min: [...b.min], max: [...b.max] }));
+  else world.blocks = l.blocks.map(b => ({ id: b.id, kind: b.kind, min: [...b.min], max: [...b.max] }));   // movers get placed by initSurvival
   world.blocksOf = l;
   world.enemies = l.enemies.map((d, i) => createEnemy(d, `e${i}`));
   world.anchors = (l.anchors || []).map(a => ({ id: a.id, pos: { x: a.pos[0], y: a.pos[1], z: a.pos[2] } }));
@@ -26,6 +27,8 @@ function build(world) {
   world.ghostIdx = 0;
   world.gateOpen = !!world.level.puzzle;   // a puzzle's gate is open from the start: reaching it is the goal
   world.uses = {};
+  world.surv = null;
+  if (world.level.survival) initSurvival(world);
   world.state = 'ready';
   world.hitStop = 0;
   world.result = null;
@@ -53,9 +56,10 @@ export const setPaused = (world, p) => { world.paused = p; };
 // ---- puzzle rules: how many times each move may be used (no rule: unlimited; 0: not allowed) ----
 const PRESS_OF = { jump: 'jumpPressed', dash: 'dashPressed', strike: 'strikePressed', slam: 'slamPressed', grapple: 'grapplePressed', deflect: 'deflectPressed' };
 const USE_OF_EVENT = { jump: 'jump', airJump: 'jump', grappleJump: 'jump', dash: 'dash', strike: 'strike', slam: 'slam', grapple: 'grapple', deflectSwing: 'deflect' };
+const rulesOf = world => world.level.puzzle?.rules || world.level.survival?.rules || null;
 /** uses left of a move in this level: Infinity when it has no limit */
 export function usesLeft(world, move) {
-  const r = world.level.puzzle?.rules;
+  const r = rulesOf(world);
   if (!r || r[move] === undefined) return Infinity;
   return Math.max(0, r[move] - (world.uses[move] || 0));
 }
@@ -91,14 +95,16 @@ export function stepWorld(world, input, frameDt) {
     const stepIn = { ...input, ...Object.fromEntries(PRESS.map(k => [k, !!world.pending[k]])) };
     world.pending = {};
     const forbidden = [];
-    if (world.level.puzzle) for (const [move, key] of Object.entries(PRESS_OF)) if (stepIn[key] && usesLeft(world, move) <= 0) { stepIn[key] = false; forbidden.push({ type: 'forbidden', move }); }
+    if (rulesOf(world)) for (const [move, key] of Object.entries(PRESS_OF)) if (stepIn[key] && usesLeft(world, move) <= 0) { stepIn[key] = false; forbidden.push({ type: 'forbidden', move }); }
+    const pre = world.surv ? survivalBefore(world, stepIn, h) : [];
     const ctx = { blocks: world.blocks, enemies: world.enemies, anchors: world.anchors, canStrike, aim: world.aim };
     const evs = updatePlayer(world.player, stepIn, ctx, h);
     // deflect: a short window to catch shots, then a cooldown
     const P0 = world.player;
     P0.deflectT = Math.max(0, P0.deflectT - h); P0.deflectCd = Math.max(0, P0.deflectCd - h);
     if (stepIn.deflectPressed && P0.deflectCd <= 0 && !P0.dead) { P0.deflectT = TUNE.deflectWindow; P0.deflectCd = TUNE.deflectMissCooldown; evs.push({ type: 'deflectSwing' }); }
-    if (world.level.puzzle) { for (const e of evs) { const m = USE_OF_EVENT[e.type]; if (m) world.uses[m] = (world.uses[m] || 0) + 1; } evs.push(...forbidden); }
+    if (rulesOf(world)) { for (const e of evs) { const m = USE_OF_EVENT[e.type]; if (m) world.uses[m] = (world.uses[m] || 0) + 1; } evs.push(...forbidden); }
+    if (world.surv) evs.push(...pre, ...survivalAfter(world, evs, h));
     if (evs.some(e => e.type === 'kill' || (e.type === 'slamLand' && e.kills.length))) world.hitStop = TUNE.hitStop;
     // bonus kills: optional risky targets that take time off the clock
     const bonusKills = evs.filter(e => e.type === 'kill' && e.enemy.bonus).length + evs.filter(e => e.type === 'slamLand').reduce((n, e) => n + e.kills.filter(k => k.bonus).length, 0);
@@ -128,10 +134,10 @@ export function stepWorld(world, input, frameDt) {
       if (e.bonus) { world.time = Math.max(0, world.time - TUNE.bonusTime); evs.push({ type: 'bonus', count: 1 }); }
     }
     if (returned.length) evs.push(...updateStyle(world.style, evs.filter(e => e.type === 'kill' && e.via === 'deflect'), Math.hypot(bv.x, bv.z), 0));
-    if (world.player.dead) die(world, 'hazard', evs);
+    if (world.player.dead) die(world, world.surv ? 'caught' : 'hazard', evs);
     else if (hitPlayer) die(world, 'shot', evs);
     else if (pos.y < world.level.killY) die(world, 'fall', evs);
-    if (world.state === 'running') {
+    if (world.state === 'running' && !world.surv) {
       if (!world.gateOpen && world.enemies.every(e => !e.alive || e.bonus)) { world.gateOpen = true; evs.push({ type: 'gateOpen' }); }
       if (world.gateOpen && inGate(pos, world.level.gate)) {
         const medal = medalFor(world.time, world.level.medals);

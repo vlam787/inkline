@@ -31,10 +31,12 @@ import { TUNE } from './sim/config.js';
 import { RANKS } from './sim/style.js';
 import { LEVELS } from './sim/levels.js';
 import { PUZZLES, MOVE_LABEL } from './sim/puzzles.js';
-import { showPuzzleList, showPuzzleIntro, hidePuzzleIntro, updateRuleStrip } from './view/puzzleui.js';
+import { ARENAS, SURV, loadSurvivalBest, saveSurvivalBest } from './sim/survival.js';
+import { showPuzzleList, showPuzzleIntro, hidePuzzleIntro, updateRuleStrip, showArenaList, showArenaIntro, updateSurvivalStrip, showSurvived } from './view/puzzleui.js';
 // every playable level: the tutorials and stages, then the puzzles
-const ALL = [...LEVELS, ...PUZZLES];
-const isPuzzle = i => i >= LEVELS.length;
+const ALL = [...LEVELS, ...PUZZLES, ...ARENAS];
+const isPuzzle = i => i >= LEVELS.length && i < LEVELS.length + PUZZLES.length;
+const isArena = i => i >= LEVELS.length + PUZZLES.length;
 import { loadBest } from './sim/run.js';
 import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
 
@@ -207,10 +209,12 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     settingsUI.close();
     hud.show('menu', false); hud.show('results', false); hud.show('pause', false);
     // a puzzle you have not just been playing stops on a card that explains it; Start captures the mouse
-    if (isPuzzle(i) && introFor !== i) {
+    if ((isPuzzle(i) || isArena(i)) && introFor !== i) {
       introFor = i; setPaused(world, true);
       try { document.exitPointerLock(); } catch { /* not locked */ }
-      showPuzzleIntro(ALL[i], i - LEVELS.length + 1, () => { setPaused(world, !input.active); requestLock(); });
+      const go = () => { setPaused(world, !input.active); requestLock(); };
+      if (isArena(i)) showArenaIntro(ALL[i], loadSurvivalBest(ALL[i].id, storage), go);
+      else showPuzzleIntro(ALL[i], i - LEVELS.length + 1, go);
       return;
     }
     // stay paused until the mouse is actually captured; show the pause card if that is refused
@@ -247,12 +251,14 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     const pick = i => { rival = null; if (world && i === world.index) load(i); begin(i); };
     hud.showLevelSelect(LEVELS, LEVELS.map(l => loadBest(l.id, storage)), pick);
     showPuzzleList(PUZZLES, PUZZLES.map(l => loadBest(l.id, storage)), k => pick(LEVELS.length + k));
+    showArenaList(ARENAS, ARENAS.map(a => loadSurvivalBest(a.id, storage)), k => pick(LEVELS.length + PUZZLES.length + k));
   }
   function finish() {
     mode = 'results';
     music.setMode('menu');
     try { document.exitPointerLock(); } catch { /* not locked */ }
-    const hasNext = isPuzzle(world.index) ? world.index < ALL.length - 1 : world.index < LEVELS.length - 1;
+    const hasNext = isPuzzle(world.index) ? world.index < LEVELS.length + PUZZLES.length - 1 : world.index < LEVELS.length - 1;
+    $('resWatch').style.display = '';
     hud.showResults(world.result, world.level, world.best, hasNext);
     if (!isPuzzle(world.index)) boardUI.onFinish(world.level, { ...world.result, rank: RANKS[world.result.topRank]?.letter });
     else $('resBoard').replaceChildren();
@@ -280,7 +286,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   $('menuCustom').addEventListener('click', () => { audio.unlock(); hud.show('menu', false); customUI.open(); });
   $('menuBoards').addEventListener('click', () => { hud.show('menu', false); boardUI.open(); });
   $('resRetry').addEventListener('click', () => begin(world.index));
-  const nextIndex = () => Math.min((isPuzzle(world.index) ? ALL : LEVELS).length - 1, world.index + 1);
+  const nextIndex = () => isArena(world.index) ? world.index : Math.min((isPuzzle(world.index) ? LEVELS.length + PUZZLES.length : LEVELS.length) - 1, world.index + 1);
   $('resNext').addEventListener('click', () => begin(nextIndex()));
   $('resMenu').addEventListener('click', openMenu);
   $('resWatch').addEventListener('click', () => { if (world.result?.ghost) watch(world.index, world.result.ghost, 'your run'); });
@@ -311,7 +317,14 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     if (e.type === 'gateOpen') hud.flash('EXIT OPEN', 1);
     if (e.type === 'bonus') hud.bonusFlash();
     if (e.type === 'bonus') hud.flash(`BONUS  \u2212${(TUNE.bonusTime * e.count).toFixed(1)}s`, 0.7);
-    if (e.type === 'death') { hud.flash(e.cause === 'fall' ? 'FELL' : 'HIT', 0.6); deadT = 0.5; film.iris('out', 0.4); }
+    if (e.type === 'death' && world.surv) {
+      const t = world.time, best = loadSurvivalBest(world.level.id, storage), improved = saveSurvivalBest(world.level.id, t, storage);
+      hud.flash(e.cause === 'fall' ? 'FELL' : 'CAUGHT', 1);
+      setTimeout(() => { if (mode !== 'play' || !world.surv || world.state !== 'dead') return; mode = 'results'; music.setMode('menu'); try { document.exitPointerLock(); } catch { /* not locked */ } showSurvived(world.level, t, improved ? t : best, improved); }, 900);
+    } else if (e.type === 'death') { hud.flash(e.cause === 'fall' ? 'FELL' : 'HIT', 0.6); deadT = 0.5; film.iris('out', 0.4); }
+    if (e.type === 'bounce') audio.play(e.big ? 'bounceBig' : 'bounce');
+    if (e.type === 'hookSnap' || e.type === 'hookWait' || e.type === 'spit' || e.type === 'caught') audio.play(e.type);
+    if (e.type === 'spawn' && Math.random() < 0.5) audio.play('spawn');
   }
 
   const start = (data = {}) => {
@@ -352,7 +365,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     view.sync(world, t);
     arms.update(world, view.camera, yaw, pitch, dt, t, look);
     const gm = ghostView.update(world, view.camera.position, dt, settings.ghost && mode === 'play');
-    updateRuleStrip(mode === 'play' ? world : null);
+    if (world.surv) updateSurvivalStrip(mode === 'play' ? world : null, SURV); else updateRuleStrip(mode === 'play' ? world : null);
     hud.update(world, view.camera, mode === 'play' || mode === 'replay' ? look.speedK : 0, dt, settings, gm);
     film.update(dt);
     // speed blur and lines, pulled toward where you are heading
