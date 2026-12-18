@@ -2,13 +2,13 @@ import * as THREE from 'three';
 import { TUNE } from '../sim/config.js';
 import { RANKS } from '../sim/style.js';
 import { ghostProgress } from '../sim/ghost.js';
+import { inkArcs } from './inkring.js';
 
 export function fmt(t) {
   const m = Math.floor(t / 60), s = t - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, '0')}`;
 }
 const MEDAL_NAME = { ace: 'Ace', gold: 'Gold', silver: 'Silver', bronze: 'Bronze' };
-const BLOB = 'M10 4h24l-8 26H2z';
 
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
 function medalTag(m) { const s = el('span', `medal m-${m}`, MEDAL_NAME[m]); return s; }
@@ -22,13 +22,11 @@ function nextTarget(level, best) {
 
 export function createHud() {
   const $ = id => document.getElementById(id);
-  const ink = $('ink'), blobs = [];
-  for (let i = 0; i < TUNE.maxInk; i++) {
-    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    s.setAttribute('viewBox', '0 0 38 34'); s.classList.add('blob');
-    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', BLOB);
-    p.setAttribute('transform', `rotate(${(i - 1) * 14} 19 17) scale(.9)`);
-    s.appendChild(p); ink.appendChild(s); blobs.push(s);
+  // ink charges: a ring around the crosshair split into one arc per charge
+  const ink = $('inkRing'), blobs = [];
+  for (const d of inkArcs(TUNE.maxInk, 13, 16, 18)) {
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', d);
+    ink.appendChild(p); blobs.push(p);
   }
   const v = new THREE.Vector3();
   let flashT = 0;
