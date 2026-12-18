@@ -7,10 +7,23 @@ export function createBody(pos) {
   return { pos: { ...pos }, vel: { x: 0, y: 0, z: 0 }, onGround: false, sinceGround: 0, gravityScale: 1, groundBlock: null };
 }
 
+const EPS = 1e-4; // touching faces (or float residue smaller than this) is not overlap
 function overlaps(p, b) {
-  return p.x + H.x > b.min[0] && p.x - H.x < b.max[0] &&
-         p.y + H.y > b.min[1] && p.y - H.y < b.max[1] &&
-         p.z + H.z > b.min[2] && p.z - H.z < b.max[2];
+  return p.x + H.x > b.min[0] + EPS && p.x - H.x < b.max[0] - EPS &&
+         p.y + H.y > b.min[1] + EPS && p.y - H.y < b.max[1] - EPS &&
+         p.z + H.z > b.min[2] + EPS && p.z - H.z < b.max[2] - EPS;
+}
+
+const STEP_UP = 0.35; // ledge assist: edges this far above the feet are stepped onto, not walls
+function stepUp(body, b, blocks) {
+  const rise = b.max[1] - (body.pos.y - H.y);
+  if (rise <= 0 || rise > STEP_UP) return false;
+  const y0 = body.pos.y;
+  body.pos.y = b.max[1] + H.y;
+  for (const o of blocks) if (!o.broken && o.kind !== 'kill' && overlaps(body.pos, o)) { body.pos.y = y0; return false; }
+  if (body.vel.y < 0) body.vel.y = 0;
+  body.onGround = true; body.groundBlock = b;
+  return true;
 }
 
 /** Move one axis at a time and push out of solid blocks. */
@@ -35,6 +48,7 @@ export function stepBody(body, blocks, h) {
     const half = H[a];
     for (const b of blocks) {
       if (b.broken || b.kind === 'kill' || !overlaps(body.pos, b)) continue;
+      if (a !== 'y' && stepUp(body, b, blocks)) continue;
       if (d > 0) body.pos[a] = b.min[i] - half; else body.pos[a] = b.max[i] + half;
       body.vel[a] = 0;
       if (a === 'y') { if (d < 0) { body.onGround = true; body.groundBlock = b; } else res.hitCeiling = true; }

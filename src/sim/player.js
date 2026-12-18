@@ -73,7 +73,8 @@ export function updatePlayer(p, input, ctx, h) {
   if (input.strikePressed && !p.lunge) {
     if (p.target) {
       const d = len(sub(p.target.pos, b.pos));
-      p.lunge = { t: 0, target: p.target, speed: Math.max(d / TUNE.lungeTime, TUNE.strikeMinSpeed) };
+      const speed = Math.min(TUNE.lungeMaxSpeed, Math.max(d / TUNE.lungeTime, TUNE.strikeMinSpeed));
+      p.lunge = { t: 0, target: p.target, speed, dur: d / speed, allowed: canStrike(p.target, b.pos), keep: Math.hypot(b.vel.x, b.vel.z) };
       p.dash = null; p.grapple = null; p.slamming = false;
       evs.push({ type: 'strike', enemy: p.target });
     } else if (p.strikeCooldown <= 0) {
@@ -139,9 +140,9 @@ export function updatePlayer(p, input, ctx, h) {
     L.t += h;
     if (d <= 1.2 || d < L.speed * h) {
       p.lunge = null;
-      if (canStrike(L.target, b.pos)) {
+      if (L.allowed) {
         const hd = hdir(to, p.facing);
-        const s = Math.max(TUNE.strikeMinSpeed, Math.hypot(b.vel.x, b.vel.z));
+        const s = Math.max(TUNE.strikeMinSpeed, L.keep);
         b.vel.x = hd.x * s; b.vel.z = hd.z * s; b.vel.y = TUNE.strikePop;
         p.jumped = false;
         killEnemy(p, L.target, evs);
@@ -150,7 +151,7 @@ export function updatePlayer(p, input, ctx, h) {
         b.vel.x = -back.x * 6; b.vel.z = -back.z * 6; b.vel.y = 5;
         evs.push({ type: 'blocked', enemy: L.target });
       }
-    } else if (L.t > TUNE.lungeTime * 1.6 || !L.target.alive) {
+    } else if (L.t > Math.max(TUNE.lungeTime, L.dur) * 1.6 || !L.target.alive) {
       p.lunge = null;
     }
   }

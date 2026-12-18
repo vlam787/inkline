@@ -59,7 +59,7 @@ test('strike kills target and grants ink and pop', () => {
   const ctx = ctxOf({ enemies: [e] });
   const evs = [];
   let after = null;
-  for (let i = 0; i < Math.round((TUNE.lungeTime + 2 * h) / h); i++) {
+  for (let i = 0; i < Math.round((Math.max(TUNE.lungeTime, 6 / TUNE.lungeMaxSpeed) + 2 * h) / h); i++) {
     const r = updatePlayer(p, inp({ strikePressed: i === 0 }), ctx, h);
     evs.push(...r);
     if (!after && r.some(x => x.type === 'kill')) after = { vy: p.body.vel.y, hs: hs(p) };
@@ -190,4 +190,45 @@ test('falling into kill block causes death', () => {
   const evs = run(p, ctxOf({ blocks: [kill] }), 1);
   assert.ok(has(evs, 'death'));
   assert.equal(p.dead, true);
+});
+
+test('lunge speed is capped so long strikes read as a dash, not a teleport', () => {
+  const p = grounded();
+  const e = enemy(0, HY, -11);
+  const ctx = ctxOf({ enemies: [e] });
+  run(p, ctx, 0.15, { strikePressed: true });
+  assert.equal(e.alive, true, 'not there yet at 0.15 s');
+  run(p, ctx, 0.15);
+  assert.equal(e.alive, false, 'reached by 0.30 s');
+});
+
+test('shield rule is judged where the strike starts', () => {
+  const p = createPlayer([0, 3.5, -2], 0);
+  const e = enemy(0, HY, -5);
+  // only strikes that begin from at least 1 m above are allowed
+  const ctx = ctxOf({ enemies: [e], canStrike: (en, pos) => pos.y - en.pos.y >= 1 });
+  const fwd = { x: 0, y: -0.6, z: -0.8 };
+  run(p, ctx, 0.3, { strikePressed: true, forward: fwd }, { forward: fwd });
+  assert.equal(e.alive, false);
+});
+
+test('after a kill you keep your pre-strike speed (min 12), not the lunge speed', () => {
+  const p = grounded();
+  const e = enemy(0, HY, -11);
+  const ctx = ctxOf({ enemies: [e] });
+  let after = null;
+  for (let i = 0; i < 60 && !after; i++) {
+    const r = updatePlayer(p, inp({ strikePressed: i === 0 }), ctx, h);
+    if (r.some(x => x.type === 'kill')) after = hs(p);
+  }
+  assert.ok(Math.abs(after - TUNE.strikeMinSpeed) < 1e-6, `hs ${after}`);
+  // with a running start of 20 m/s the 20 is kept
+  const q = grounded(); q.body.vel.z = -20;
+  const e2 = enemy(0, HY, q.body.pos.z - 8);
+  let after2 = null;
+  for (let i = 0; i < 60 && !after2; i++) {
+    const r = updatePlayer(q, inp({ strikePressed: i === 0, move: { x: 0, z: -1 } }), ctxOf({ enemies: [e2] }), h);
+    if (r.some(x => x.type === 'kill')) after2 = hs(q);
+  }
+  assert.ok(after2 > 18 && after2 < 21, `hs ${after2}`);
 });

@@ -5,7 +5,8 @@ export const TUNE = {
   groundSpeed: 10,        // (spec) m/s
   strikeRange: 12,        // (spec) m
   strikeConeDeg: 35,      // (spec)
-  lungeTime: 0.12,        // (spec) s
+  lungeTime: 0.12,        // (spec) s, for targets up to lungeTime*lungeMaxSpeed away
+  lungeMaxSpeed: 40,      // m/s; longer lunges take longer so the camera can follow
   hitStop: 0.06,          // (spec) s
   strikeMinSpeed: 12,     // (spec) m/s after a kill
   strikePop: 6,           // (spec) m/s upward after a kill

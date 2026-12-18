@@ -1,100 +1,178 @@
 import { TUNE } from './config.js';
 
-// Forward is -z. A platform is given by its top height and extents.
-let n = 0;
-const box = (x0, y0, z0, x1, y1, z1, kind = 'solid') =>
-  ({ id: `b${n++}`, kind, min: [Math.min(x0, x1), Math.min(y0, y1), Math.min(z0, z1)], max: [Math.max(x0, x1), Math.max(y0, y1), Math.max(z0, z1)] });
-/** platform: x half-width w, from zNear to zFar (zFar more negative), top y, 1 m thick */
-const plat = (w, zNear, zFar, top, kind = 'solid', thick = 1) => box(-w, top - thick, zNear, w, top, zFar, kind);
-const E = (type, x, y, z, facing) => ({ type, pos: [x, y, z], ...(facing !== undefined ? { facing } : {}) });
+// Levels are built from "beats": short pieces that each teach or test one thing.
+// Forward is -z. The builder keeps a cursor: the z where the last platform ended and its top height.
+// Every beat also appends the steps of its intended route (used by the route tests' bot).
 const HY = TUNE.bodyHalf.y;
-const on = top => top + HY;          // enemy center standing on a surface
-const gateAt = (z, top) => ({ min: [-1.5, top, z - 0.6], max: [1.5, top + 3.5, z + 0.6] });
-const MED = { bronze: 90, silver: 60, gold: 45, ace: 35 };
+const half = x => Math.round(x * 2) / 2;
+/** Medal times from a clean route-bot run (see tests/routes.test.js): gold = clean x1.10, silver = gold x1.35, bronze = gold x1.8, ace = clean x0.92. */
+function medalsFrom(clean) {
+  const gold = half(clean * 1.1);
+  return { bronze: half(gold * 1.8), silver: half(gold * 1.35), gold, ace: half(clean * 0.92) };
+}
 
-const firstLine = {
-  id: 'first-line', name: 'First Line', startInk: 0, killY: -15, spawn: [0, on(0), 0],
-  hint: 'Strike (click) the floating blots to cross the gaps. Kill every enemy to open the gate.',
-  blocks: [
-    plat(4, 4, -12, 0),
-    plat(4, -21, -27, 0),
-    plat(3, -36, -41, 1.5),
-    plat(3, -50, -56, 1.5),
-    plat(5, -65, -80, 1.5),
-  ],
-  enemies: [
-    E('blot', 0, on(0), -9),
-    E('blot', 0, 1.8, -16.5),
-    E('blot', 0, 3, -31.5),
-    E('blot', 1.5, on(1.5), -39),
-    E('blot', 0, 3.2, -45.5),
-    E('blot', 0, 3.2, -60.5),
-  ],
-  anchors: [],
-  gate: gateAt(-76, 1.5),
-  medals: { ...MED },
-};
+function builder(seedPrefix) {
+  let n = 0;
+  const L = { blocks: [], enemies: [], anchors: [], route: [], z: 4, top: 0 };
+  const box = (x0, y0, z0, x1, y1, z1, kind = 'solid') => {
+    const b = { id: `${seedPrefix}${n++}`, kind, min: [Math.min(x0, x1), Math.min(y0, y1), Math.min(z0, z1)], max: [Math.max(x0, x1), Math.max(y0, y1), Math.max(z0, z1)] };
+    L.blocks.push(b); return b;
+  };
+  const enemy = (type, x, y, z, facing) => { L.enemies.push({ type, pos: [x, y, z], ...(facing !== undefined ? { facing } : {}) }); return L.enemies.length - 1; };
+  const on = top => top + HY;
 
-const inkWell = {
-  id: 'ink-well', name: 'Ink Well', startInk: 1, killY: -15, spawn: [0, on(0), 0],
-  hint: 'Shift = Dash Line. Space in the air = Up Stroke. Each costs 1 Ink; kills refill it.',
-  blocks: [
-    plat(4, 4, -10, 0),
-    plat(5, -10, -50, 0),
-    box(-5.5, 0, -14, -5, 3, -50), box(5, 0, -14, 5.5, 3, -50),        // low corridor walls
-    box(-2, 0, -26, 2, 1.6, -27),                                       // cover
-    box(-2, 0, -38, 2, 1.6, -39),
-    plat(4, -74, -84, 2),
-    box(-4, 2, -84, 4, 5.5, -85),                                       // high ledge face
-    plat(4, -85, -96, 5.5),
-    plat(5, -110, -124, 5.5),
-  ],
-  enemies: [
-    E('blot', 0, on(0), -18),
-    E('scribbler', -3.5, on(0), -32),
-    E('scribbler', 3.5, on(0), -44),
-    E('blot', 0, on(0), -47),
-    E('floater', 0, 2.5, -57),
-    E('floater', 0, 3.5, -64),
-    E('floater', 0, 4.5, -71),
-    E('blot', 2.5, on(2), -80),
-    E('blot', 0, on(5.5), -92),
-    E('scribbler', 0, on(5.5), -118),
-  ],
-  anchors: [],
-  gate: gateAt(-121, 5.5),
-  medals: { ...MED },
-};
+  const B = {
+    /** solid platform from the cursor, `len` long, at height `top` */
+    plat(len, top = L.top, w = 4, kind = 'solid', thick = 1) { box(-w, top - thick, L.z, w, top, L.z - len, kind); L.z -= len; L.top = top; return B; },
+    gap(len) { L.z -= len; return B; },
+    /** blots standing on the next platform at the given fractions of its length */
+    run(len, blotsAt = [], w = 4) {
+      const z0 = L.z; B.plat(len, L.top, w);
+      blotsAt.forEach(([f, x = 0]) => L.route.push({ kill: enemy('blot', x, on(L.top), z0 - len * f) }));
+      return B;
+    },
+    /** a blot hovering mid-gap: strike it to cross */
+    blotGap(gap, rise = 0, type = 'blot') {
+      const zMid = L.z - gap / 2;
+      L.route.push({ kill: enemy(type, 0, L.top + 1.8 + Math.max(0, rise), zMid) });
+      B.gap(gap); B.plat(8, L.top + rise);
+      return B;
+    },
+    /** n hovering enemies over a void, `spacing` apart, each `climb` higher; land on a platform after */
+    chain(count, spacing, climb = 0, type = 'blot', landLen = 10) {
+      let z = L.z, y = L.top + 1.8;
+      for (let i = 0; i < count; i++) { z -= spacing; y += climb; L.route.push({ kill: enemy(type, 0, y, z) }); }
+      L.z = z - 4.5;
+      B.plat(landLen, Math.max(L.top, Math.round((y - 1.8) * 2) / 2));
+      return B;
+    },
+    /** a vertical face that needs a jump plus an Up Stroke */
+    ledge(rise, len = 12) {
+      const top = L.top + rise;
+      box(-4, L.top, L.z, 4, top, L.z - 1);
+      L.route.push({ to: [0, on(top), L.z - 3] });
+      L.z -= 1; B.plat(len - 1, top);
+      return B;
+    },
+    /** a gap too wide to jump: jump then Dash Line */
+    dashGap(gap, len = 12) {
+      L.route.push({ dashAt: L.z - 0.5 });
+      B.gap(gap); B.plat(len, L.top);
+      return B;
+    },
+    /** scribble floor over a lower chamber; a wall stops the upper route; steps climb back up */
+    scribbleDrop(len, blotsBelow = 2) {
+      const top = L.top, z0 = L.z, low = top - 6;
+      box(-6, top - 0.5, z0, 6, top, z0 - len, 'scribble');
+      box(-6, low - 1, z0, 6, low, z0 - len - 6);
+      box(-6, top - 2, z0 - len, 6, top + 12, z0 - len - 1);
+      L.route.push({ slam: [0, z0 - 4] });
+      for (let i = 0; i < blotsBelow; i++) L.route.push({ kill: enemy('blot', i % 2 ? 3 : -3, on(low), z0 - len * (0.35 + 0.4 * i / Math.max(1, blotsBelow - 1))) });
+      L.z = z0 - len - 6; L.top = low;
+      for (let s = 1; s <= 4; s++) { B.plat(2, low + 1.5 * s, 6, 'solid', 1.5 * s + 1); L.route.push({ to: [0, on(L.top), L.z + 1] }); }
+      return B;
+    },
+    /** a Shield Doodle guarding a platform; beat it from above (jump + strike) or with a Slam */
+    shield(len = 12, how = 'slam') {
+      const z0 = L.z; B.plat(len, L.top, 5);
+      const i = enemy('shield', 0, on(L.top), z0 - len * 0.55, 0);
+      L.route.push(how === 'slam' ? { slamKill: i } : { killAbove: i });
+      return B;
+    },
+    /** blue rings over a void: grapple from one to the next */
+    grapples(count, spacing = 16, height = 7, landLen = 12) {
+      let z = L.z;
+      for (let i = 0; i < count; i++) {
+        z -= spacing - (i === 0 ? 4 : 0);
+        const id = `${seedPrefix}a${L.anchors.length}`;
+        L.anchors.push({ id, pos: [0, L.top + height, z] });
+        L.route.push({ grapple: id });
+      }
+      L.z = z - 12; B.plat(landLen, L.top);
+      return B;
+    },
+    scribbler(fraction, x = 0) { L.route.push({ kill: enemy('scribbler', x, on(L.top), L.z + L.lastLen * (1 - fraction)) }); return B; },
+    /** low cover block `fromStart` metres into the last platform */
+    cover(fromStart, x = 0) { const z = L.z + L.lastLen - fromStart; box(x - 2, L.top, z, x + 2, L.top + 1.6, z - 1); return B; },
+    /** final platform with the gate */
+    gate(len = 16) {
+      const z0 = L.z; B.plat(len, L.top, 5);
+      const gz = z0 - len + 3;
+      L.gate = { min: [-5, L.top, gz - 0.6], max: [5, L.top + 3.5, gz + 0.6] };
+      return B;
+    },
+    done: () => L,
+  };
+  // remember the length of the last platform for helpers that place things on it
+  const plat = B.plat;
+  B.plat = (len, ...rest) => { L.lastLen = len; return plat(len, ...rest); };
+  return B;
+}
 
-const fullPage = {
-  id: 'full-page', name: 'Full Page', startInk: 1, killY: -16, spawn: [0, on(0), 0],
-  hint: 'Ctrl/C in the air = Scribble Slam: smash scribbled floors. E = Grapple to blue rings.',
-  blocks: [
-    plat(4, 4, -10, 0),
-    plat(6, -10, -30, 0, 'scribble', 0.5),                              // scribble floor over the chamber
-    plat(6, -10, -40, -6),                                              // lower chamber floor
-    box(-6, -2, -30, 6, 12, -31),                                       // wall: only the lower route passes
-    plat(6, -40, -42, -4.5), plat(6, -42, -44, -3), plat(6, -44, -46, -1.5),
-    plat(6, -46, -54, 0),
-    plat(4, -94, -104, 2),
-    plat(3, -110, -114, 3.5),
-    plat(5, -120, -132, 2),
-  ],
-  enemies: [
-    E('blot', 0, on(0), -7),
-    E('blot', -3, on(-6), -20),
-    E('shield', 0, on(-6), -36, 0),
-    E('shield', 0, on(0), -51, 0),
-    E('blot', 0, on(2), -100),
-    E('floater', 0, 4.5, -107),
-    E('scribbler', 0, on(3.5), -112),
-    E('floater', 0, 4.5, -117),
-    E('blot', -3, on(2), -124),
-  ],
-  anchors: [{ id: 'a1', pos: [0, 7, -64] }, { id: 'a2', pos: [0, 7, -80] }],
-  gate: gateAt(-129, 2),
-  medals: { ...MED },
-};
+const firstLine = (() => {
+  const L = builder('fl')
+    .plat(16).run(20, [[0.3], [0.8, 2]])
+    .blotGap(9).blotGap(9, 1.5)
+    .run(16, [[0.6, -1.5]])
+    .chain(3, 8, 0.5)
+    .blotGap(10)
+    .run(20, [[0.3, 2], [0.75, -2]])
+    .chain(4, 7.5, 0.6)
+    .run(14, [[0.5]])
+    .blotGap(10, 1)
+    .gate(18).done();
+  return {
+    id: 'first-line', name: 'First Line', startInk: 0, killY: -20, spawn: [0, HY, 0],
+    hint: 'Strike (click) the floating blots to cross the gaps. Kill every enemy to open the gate.',
+    ...L, medals: medalsFrom(13.02),
+  };
+})();
+
+const inkWell = (() => {
+  const B = builder('iw').plat(14).run(14, [[0.5]]);
+  B.plat(44).scribbler(0.45, -3).scribbler(0.9, 3);
+  const L = B.run(10, [[0.5]])
+    .chain(3, 7, 0.5, 'floater')
+    .ledge(3.5)
+    .run(12, [[0.6]])
+    .dashGap(12)
+    .blotGap(9).run(16, [[0.4, 2]])
+    .chain(4, 7, 0.6, 'floater')
+    .run(10, [[0.5]])
+    .ledge(3.5)
+    .dashGap(12)
+    .run(12, [[0.5, -2]])
+    .gate(16).done();
+  return {
+    id: 'ink-well', name: 'Ink Well', startInk: 1, killY: -20, spawn: [0, HY, 0],
+    hint: 'Shift = Dash Line. Space in the air = Up Stroke. Each costs 1 Ink; kills refill it.',
+    ...L, medals: medalsFrom(17.3),
+  };
+})();
+
+const fullPage = (() => {
+  const L = builder('fp')
+    .plat(14).run(10, [[0.5]])
+    .scribbleDrop(24, 2)
+    .shield(12, 'slam')
+    .run(10, [[0.5, 2]])
+    .grapples(2)
+    .run(12, [[0.5]])
+    .shield(12, 'above')
+    .chain(2, 8, 0.5, 'floater')
+    .scribbleDrop(18, 2)
+    .run(10, [[0.5]])
+    .grapples(2, 17)
+    .blotGap(9)
+    .gate(16).done();
+  return {
+    id: 'full-page', name: 'Full Page', startInk: 1, killY: -24, spawn: [0, HY, 0],
+    hint: 'C or right-click in the air = Scribble Slam: smash scribbled floors. E = Grapple to blue rings.',
+    ...L, medals: medalsFrom(21.49),
+  };
+})();
+
+for (const l of [firstLine, inkWell, fullPage]) { delete l.z; delete l.top; delete l.lastLen; }
 
 export const LEVELS = [firstLine, inkWell, fullPage];
 

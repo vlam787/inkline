@@ -66,3 +66,28 @@ test('body with gravity off stays grounded and knows its ground block', () => {
   assert.equal(b.onGround, true);
   assert.equal(b.groundBlock, floor);
 });
+
+test('feet a hair inside the floor do not act as a wall', () => {
+  const plat = { min: [-4, 4.5, -96], max: [4, 5.5, -85], kind: 'solid', id: 'p' };
+  const b = createBody({ x: 4.3, y: 5.5 + TUNE.bodyHalf.y - 2e-9, z: -92 });
+  b.gravityScale = 0; b.vel.x = -30;
+  stepBody(b, [plat], h);
+  assert.ok(b.pos.x < 4.2, `x=${b.pos.x}`);
+});
+
+test('ledge assist: clipping an edge just below its top steps you up onto it', () => {
+  const plat = { min: [-4, 10, -286], max: [4, 11, -274], kind: 'solid', id: 'p' };
+  const b = createBody({ x: 0, y: 11 + TUNE.bodyHalf.y - 0.25, z: -273.5 });
+  b.vel.z = -25; b.vel.y = -5;
+  stepBody(b, [plat], h);
+  assert.ok(b.pos.z < -273.6, `z=${b.pos.z}`);
+  assert.ok(b.pos.y >= 11 + TUNE.bodyHalf.y - 1e-6, `y=${b.pos.y}`);
+});
+
+test('ledge assist does not climb real walls', () => {
+  const wall = { min: [-4, 0, -10], max: [4, 3, -9], kind: 'solid', id: 'w' };
+  const b = createBody({ x: 0, y: TUNE.bodyHalf.y + 2, z: -8.5 });
+  b.vel.z = -10;
+  stepBody(b, [wall], h);
+  assert.ok(b.pos.z >= -9 + TUNE.bodyHalf.z - 1e-6, `z=${b.pos.z}`);
+});
