@@ -29,7 +29,11 @@ export function createInput(canvas, settings = { sensitivity: 1, invertY: false,
     if (e.code === 'Enter') press('enter');
   });
   addEventListener('keyup', e => held.delete(e.code));
-  addEventListener('blur', () => held.clear());
+  // Without capture nothing can hold the cursor in the window, so leaving it (or switching away) pauses
+  // the run instead of letting it carry on without you.
+  const leftWindow = () => { held.clear(); if (st.free && escFn) escFn(); };
+  addEventListener('blur', leftWindow);
+  document.addEventListener('mouseout', e => { if (!e.relatedTarget) leftWindow(); });
   canvas.addEventListener('mousedown', e => {
     if (!active()) return;
     if (e.button === 0) press('strike');

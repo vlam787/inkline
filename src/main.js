@@ -89,7 +89,9 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     requestLock();
   }
   let lockTimer = 0;
-  function showPause() { input.setFree(false); setPaused(world, true); hud.show('pause', true); music.setMode('pause'); }
+  let lockRefused = false;   // this page will not capture the mouse (some embedded browsers refuse)
+  function showPause() {
+    $('pauseNote').hidden = !lockRefused; input.setFree(false); setPaused(world, true); hud.show('pause', true); music.setMode('pause'); }
   /**
    * capture failed. If it has worked on this page before, this is a passing refusal (Chrome makes you wait
    * about a second after Esc): stay on the pause card so the mouse never wanders out mid-run; a click retries.
@@ -98,6 +100,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   function playFree() {
     if (mode !== 'play' || input.st.locked || settingsUI.isOpen) return;
     if (input.st.everLocked) { showPause(); return; }
+    lockRefused = true;
     input.setFree(true); setPaused(world, false); hud.show('pause', false); music.setMode('play');
   }
   function requestLock() {
