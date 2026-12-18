@@ -152,6 +152,17 @@ export function createAudio() {
     duck(0.55, 0.3);
   }
 
+  /** each weapon's own layer over the shared swing/kill sound. hit: it connected (kill or pierce) */
+  const WEAPON_SFX = {
+    steel: hit => { ring(R(2300, 2700), hit ? 0.22 : 0.12, hit ? 0.07 : 0.035); sweep('highpass', R(5000, 6500), R(3000, 3800), 0.05, 0.25, 2); },
+    talon: hit => { for (let i = 0; i < 3; i++) crunchBurst(R(3200, 4200), 0.025, hit ? 0.5 : 0.3, i * 0.022, 3); },
+    reaper: hit => { sweep('lowpass', R(250, 320), R(1100, 1400), 0.26, 0.45, 3, 0, false, 0.5, 0.4); if (hit) { ring(R(520, 600), 0.35, 0.1, 0.03); gut(R(50, 58), 0.18, 0.35, 0.02); } },
+    hooked: hit => { sweep('bandpass', R(1200, 1500), R(4800, 5600), 0.07, 0.3, 4); click(0.35, R(3800, 4400), 0.04); if (hit) ring(R(3000, 3400), 0.08, 0.04, 0.03); },
+    hum: hit => { tone('sawtooth', R(95, 110), R(150, 170), 0.22, hit ? 0.12 : 0.08, 0, 30, 8); tone('sine', R(190, 220), R(300, 340), 0.22, 0.1); if (hit) for (let i = 0; i < 4; i++) click(0.25, R(5000, 8000), i * 0.02); },
+    needle: hit => { sweep('bandpass', R(6000, 7000), R(9000, 10500), 0.04, 0.3, 6); if (hit) ring(R(4200, 4800), 0.05, 0.05); },
+    knuckle: hit => { thump(R(140, 170), 60, 0.08, hit ? 0.7 : 0.35); sweep('lowpass', R(1800, 2400), R(500, 700), 0.05, hit ? 0.5 : 0.25, 1, 0, true, 0.03, 0.8); },
+  };
+
   const SFX = {
     jump: () => { thump(R(120, 140), 55, 0.12, 0.45); sweep('bandpass', R(500, 700), R(1800, 2400), 0.14, 0.16, 2); },
     grappleJump: () => { SFX.airJump(); sweep('bandpass', 2400, 600, 0.1, 0.12, 3); },
@@ -205,7 +216,10 @@ export function createAudio() {
     setAway(on) { away = !!on; if (!ctx) return; focusGate.gain.cancelScheduledValues(ctx.currentTime); focusGate.gain.setTargetAtTime(away ? 0 : 1, ctx.currentTime, away ? 0.05 : 0.12); },
     setVolumes(v) { vol.master = v.masterVolume; vol.sfx = v.sfxVolume; vol.music = v.musicVolume; applyVolumes(); },
     /** for checking in the console: play every effect, return the ones that throw */
-    selfTest() { if (!ctx) return ['no audio yet']; const bad = []; for (const k of Object.keys(SFX)) { try { SFX[k](); } catch (e) { bad.push(`${k}: ${e.message}`); } } return bad; },
+    selfTest() { if (!ctx) return ['no audio yet']; const bad = []; for (const k of Object.keys(SFX)) { try { SFX[k](); } catch (e) { bad.push(`${k}: ${e.message}`); } }
+      for (const k of Object.keys(WEAPON_SFX)) for (const h of [false, true]) { try { WEAPON_SFX[k](h); } catch (e) { bad.push(`weapon ${k}: ${e.message}`); } } return bad; },
+    /** a weapon's own sound layer: kind from movesets.js; hit = it connected */
+    weapon(kind, hit) { if (!ctx || ctx.state !== 'running' || !WEAPON_SFX[kind]) return; try { WEAPON_SFX[kind](hit); } catch { /* ignore */ } },
     play(name) { if (!ctx || ctx.state !== 'running' || !SFX[name]) return; try { SFX[name](); } catch { /* ignore */ } },
   };
 }

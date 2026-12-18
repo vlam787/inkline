@@ -22,6 +22,7 @@ import { setAccent, loadAccent, onAccent, applyCss } from './accent.js';
 import { createAccentUI } from './view/accentui.js';
 import { createCustomUI } from './view/customui.js';
 import { createModeTabs } from './view/modeui.js';
+import { movesetOf } from './movesets.js';
 import { repaintMaterials } from './view/accentpaint.js';
 import { loadSettings, saveSettings, aimFor, mutedWhenAway } from './settings.js';
 import { TUNE } from './sim/config.js';
@@ -214,6 +215,8 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   });
 
   const SOUND = new Set(['breakWall', 'deflectSwing', 'parry', 'grappleJump', 'pierce', 'jump', 'airJump', 'strike', 'kill', 'whiff', 'dash', 'slam', 'slamLand', 'stomp', 'breakFloor', 'grapple', 'blocked', 'death', 'gateOpen', 'finish', 'noInk', 'land', 'mantle', 'bonus']);   // rankUp is played above, only for the higher ranks
+  // ?debug in the address: a handle for checking things from the console
+  if (new URLSearchParams(location.search).has('debug')) window.__ink = { handle: e => handle(e), arms, audio, begin: i => begin(i), get world() { return world; } };
   function handle(e) {
     if (SOUND.has(e.type)) audio.play(e.type);
     fx.onEvent(e, world);
@@ -221,6 +224,11 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     if (bk) burst = Math.max(burst, bk);
     cam.onEvent(e, world);
     arms.onEvent(e);
+    if (['strike', 'kill', 'whiff', 'pierce', 'deflectSwing'].includes(e.type)) {
+      // the hand(s) that swung add their weapon's own sound
+      const hit = e.type === 'kill' || e.type === 'pierce', sides = arms.swingSide === 'both' ? ['L', 'R'] : [arms.swingSide];
+      for (const s of sides) audio.weapon(movesetOf(arms.weaponIn(s)).sound, hit);
+    }
     if (e.type === 'noInk') hud.noInk();
     if (e.type === 'rankUp' && e.rank >= 3) audio.play('rankUp');
     if (e.type === 'gateOpen') hud.flash('EXIT OPEN', 1);
