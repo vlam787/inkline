@@ -51,3 +51,4 @@ and `git checkout main` to come back to the latest.
 | v4.1 | Mode tabs show only their own list: Stages, Puzzle, Survival and Inkstorm no longer all appear at once |
 | v4.2 | Clicking a stage opens its card: Play (no ghost), Race my best, and the stage's leaderboard with Race and Watch on every run. Race and Watch sit side by side on the Leaderboards screen too |
 | v4.3 | Oxanium font. Style meter: the rank letter slams in with a red slash and a shake, jitters with a colour split from S up, and drops away on a rank down. Enemy counter is a dial with one segment per enemy that pulses EXIT when they're all down |
+| v4.4 | Weapons: every attack alternates hands (no more both-at-once), blades and hooks face in toward the middle, ink hands grip each weapon, and swings ease in from where the hand is and turn with the cut instead of flipping |

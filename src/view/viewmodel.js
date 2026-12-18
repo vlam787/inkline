@@ -6,7 +6,7 @@ import { movesetOf } from '../movesets.js';
 
 // The player's arms: lean ink forearms that end in whatever each hand holds (a blade by default; see weapons3d.js). Strikes wind a blade up
 // while you lunge and swing it through on the hit, picking a different cut each time (sweep, diagonal,
-// rising cut, backhand, thrust, or both blades crossing). Each blade leaves a short smear behind its edge.
+// rising cut, backhand, thrust), the hands taking turns. Each blade leaves a short smear behind its edge.
 // Drawn in their own scene on top of the world so they never clip into walls.
 // Camera space: +x right, +y up, -z forward.
 const SHOULDER = { L: new THREE.Vector3(-0.5, -0.9, 0.2), R: new THREE.Vector3(0.5, -0.9, 0.2) };
@@ -16,9 +16,9 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // poses for the RIGHT arm: wrist position, where the tip points, which way the edge faces
 const P = {
-  rest: { p: V(0.34, -0.32, -0.6), tip: V(0.06, 0.32, -1), edge: V(-0.4, 1, 0.3) },
-  run: { p: V(0.3, -0.34, -0.48), tip: V(0.15, -0.35, 1), edge: V(0, -1, 0) },     // blade swept back while sprinting
-  dash: { p: V(0.4, -0.38, -0.32), tip: V(0.5, -0.2, 1), edge: V(1, 0, 0) },
+  rest: { p: V(0.29, -0.26, -0.55), tip: V(0.02, 0.36, -1), edge: V(-1, 0.35, 0.2) },   // edge (and any hook) turned in toward the middle
+  run: { p: V(0.3, -0.34, -0.48), tip: V(0.15, -0.35, 1), edge: V(-1, -0.25, 0) },     // blade swept back while sprinting
+  dash: { p: V(0.4, -0.38, -0.32), tip: V(0.5, -0.2, 1), edge: V(-1, 0, 0) },
   slamUp: { p: V(0.22, 0.12, -0.45), tip: V(-0.1, 1, -0.2), edge: V(0, 0, -1) },
 };
 // cuts: [from, to]; each a pose; swung in ~0.13 s
@@ -57,6 +57,20 @@ function quatOf(pose, out = new THREE.Quaternion()) {
   return out.setFromRotationMatrix(m4.makeBasis(tx, ty, tz));
 }
 
+/**
+ * an ink hand closed round the grip at the wrist (the origin): palm, a row of knuckles on the edge side (a hammer
+ * grip, so the edge leads like a punch), fingers wrapped under, and a thumb over the top. Hidden while holding fists.
+ */
+function buildHand(ink, sx) {
+  const g = new THREE.Group(), add = (geo, x, y, z) => { const m = new THREE.Mesh(geo, ink); m.position.set(x, y, z); g.add(m); return m; };
+  add(new THREE.CapsuleGeometry(0.036, 0.05, 4, 10).rotateX(Math.PI / 2), 0, 0.004, 0.012);                    // the palm round the grip
+  for (let i = 0; i < 4; i++) add(new THREE.SphereGeometry(0.017, 10, 8), sx * 0.01, 0.036, -0.03 + i * 0.022);     // knuckles
+  for (let i = 0; i < 4; i++) add(new THREE.CapsuleGeometry(0.012, 0.03, 3, 8).rotateZ(Math.PI / 2), -sx * 0.006, -0.03, -0.03 + i * 0.022);   // curled fingers
+  add(new THREE.CapsuleGeometry(0.013, 0.045, 3, 8).rotateX(Math.PI / 2 - 0.4), sx * 0.034, 0.012, -0.018);  // thumb along the grip
+  add(new THREE.CylinderGeometry(0.03, 0.034, 0.05, 10).rotateX(Math.PI / 2), 0, 0, 0.06);                      // wrist
+  return g;
+}
+
 export function createViewmodel() {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(62, 1, 0.01, 10);
@@ -66,6 +80,7 @@ export function createViewmodel() {
   for (const side of ['L', 'R']) {
     const hand = new THREE.Group();
     const W = buildWeapon(WEAPON_DEFAULT, M); hand.add(W.group);
+    const grip = buildHand(ink, side === 'R' ? 1 : -1); grip.visible = WEAPON_DEFAULT !== 'fists'; hand.add(grip);
     scene.add(hand);
     // the forearm: stretched each frame between the shoulder and the wrist
     const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.036, 1, 10, 1).translate(0, 0.5, 0), ink); scene.add(arm);
@@ -79,13 +94,13 @@ export function createViewmodel() {
     const smear = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
     smear.frustumCulled = false; smear.renderOrder = -1; scene.add(smear);
     arms[side] = {
-      hand, arm, weapon: W, tip: W.tip, base: W.base, smear, hist: [],
+      hand, grip, arm, weapon: W, tip: W.tip, base: W.base, smear, hist: [],
       pos: (side === 'R' ? P.rest : mirror(P.rest)).p.clone(), vel: new THREE.Vector3(), quat: quatOf(side === 'R' ? P.rest : mirror(P.rest)),
-      cut: null, cutT: 0, windup: false, red: false,
+      cut: null, cutT: 0, windup: false, red: false, p0: new THREE.Vector3(), q0: new THREE.Quaternion(),   // where the hand was when the swing began
     };
   }
 
-  let nextSide = 'R', fling = 0, runK = 0, airK = 0;
+  let nextSide = 'R', lastGuard = 'R', fling = 0, runK = 0, airK = 0;
   const lastCut = { L: '', R: '' }, held = { L: WEAPON_DEFAULT, R: WEAPON_DEFAULT };
   const qx = new THREE.Quaternion(), qz = new THREE.Quaternion(), AX = V(1, 0, 0), AZ = V(0, 0, 1);
   /** the next cut for hand s: one of its weapon's own cuts, never the same twice running */
@@ -94,10 +109,11 @@ export function createViewmodel() {
   const side = (s, pose) => s === 'R' ? pose : mirror(pose);
   const other = s => s === 'R' ? 'L' : 'R';
   /** set up a cut on one arm: held wound-up during a lunge, or swung straight away */
-  function ready(s, name, swingNow, red = false) { const A = arms[s]; A.cut = name; A.windup = !swingNow; A.cutT = 0; A.red = red; }
+  function ready(s, name, swingNow, red = false) { const A = arms[s]; A.cut = name; A.windup = !swingNow; A.cutT = 0; A.red = red; A.p0.copy(A.pos); A.q0.copy(A.quat); }
 
   const sway = { x: new THREE.Vector3(), v: new THREE.Vector3() };
-  const tmp = new THREE.Vector3(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), qT = new THREE.Quaternion();
+  const tmp = new THREE.Vector3(), qT = new THREE.Quaternion();
+  const tipV = new THREE.Vector3(), tipB = new THREE.Vector3(), edgeV = new THREE.Vector3(), mv = new THREE.Vector3(), swingPose = { tip: tipV, edge: edgeV };
   const ease = u => 1 - Math.pow(1 - u, 3);
   let lastYaw = null, lastPitch = 0;
 
@@ -114,19 +130,15 @@ export function createViewmodel() {
     onEvent(e) {
       if (e.type === 'strike') { this.swingSide = nextSide; ready(nextSide, pick(nextSide), false); nextSide = other(nextSide); }
       if (e.type === 'kill' || e.type === 'whiff') {
+        // hands take turns: the wound-up hand swings, otherwise the next one in turn, so both weapons get used
         const red = e.type === 'kill';
-        if (e.via === 'dash' || (red && Math.random() < 0.25)) {
-          // both hands swing through together, each its own weapon's paired cut
-          ready('R', setOf('R').pair, true, red); ready('L', setOf('L').pair, true, red); this.swingSide = 'both';
-        } else {
-          const s = ['R', 'L'].find(k => arms[k].windup) || nextSide;
-          if (!arms[s].windup) nextSide = other(s);
-          ready(s, arms[s].cut || pick(s), true, red); this.swingSide = s;
-        }
+        const s = ['R', 'L'].find(k => arms[k].windup) || nextSide;
+        if (!arms[s].windup) nextSide = other(s);
+        ready(s, arms[s].cut || pick(s), true, red); this.swingSide = s;
       }
       if (e.type === 'pierce') { this.swingSide = nextSide; ready(nextSide, held[nextSide] === 'fists' ? 'cross' : held[nextSide] === 'scythe' ? 'overhead' : 'thrust', true, true); nextSide = other(nextSide); }
-      if (e.type === 'deflectSwing') { this.swingSide = 'R'; ready('R', setOf('R').guard, true, false); }   // a quick guard swipe
-      if (e.type === 'parry') { ready('L', setOf('L').pair, true, false); }
+      if (e.type === 'deflectSwing') { const s = nextSide; nextSide = other(s); lastGuard = s; this.swingSide = s; ready(s, setOf(s).guard, true, false); }   // a quick guard swipe, hands in turn
+      if (e.type === 'parry') { const s = other(lastGuard); ready(s, setOf(s).pair, true, false); }
       if (e.type === 'slamLand') { ready('R', setOf('R').guard, true); ready('L', setOf('L').guard, true); }
       if (e.type === 'jump' || e.type === 'airJump' || e.type === 'grappleJump') fling = e.type === 'jump' ? 0.5 : 1;
       if (e.type === 'land' || e.type === 'slamLand') for (const A of Object.values(arms)) A.vel.y -= e.type === 'land' ? 1.6 : 3;
@@ -135,7 +147,7 @@ export function createViewmodel() {
     setWeapon(s, id) {
       const A = arms[s]; A.hand.remove(A.weapon.group);
       A.weapon = buildWeapon(id, M); A.hand.add(A.weapon.group); A.tip = A.weapon.tip; A.base = A.weapon.base; A.hist.length = 0;
-      held[s] = id; lastCut[s] = '';
+      held[s] = id; lastCut[s] = ''; A.grip.visible = id !== 'fists';
     },
     /** which hand(s) swung for the last event, and what they hold: lets the audio play that weapon's sound */
     swingSide: 'R',
@@ -167,7 +179,21 @@ export function createViewmodel() {
           const e = ease(u);
           A.pos.lerpVectors(from.p, to.p, e); A.pos.z -= Math.sin(Math.PI * e) * ms.arc;   // arc out in front
           A.vel.set(0, 0, 0);
-          quatOf(from, q0); quatOf(to, q1); A.quat.slerpQuaternions(q0, q1, e);
+          // the blade turns with the swing instead of blending two rotations (which could roll it the wrong way):
+          // the tip sweeps from one pose's direction to the other's, out through the front, and mid-swing the
+          // edge leads the hand's motion, as a real cut does
+          tipV.copy(from.tip).normalize().multiplyScalar(1 - e).addScaledVector(tipB.copy(to.tip).normalize(), e);
+          tipV.z -= Math.sin(Math.PI * e) * 0.7; tipV.normalize();
+          mv.subVectors(to.p, from.p); mv.z -= Math.PI * Math.cos(Math.PI * e) * ms.arc;
+          mv.addScaledVector(tipV, -mv.dot(tipV));
+          edgeV.copy(from.edge).normalize().multiplyScalar(1 - e).addScaledVector(tmp.copy(to.edge).normalize(), e);
+          if (edgeV.lengthSq() < 1e-3) edgeV.copy(to.edge);
+          edgeV.normalize();
+          if (mv.lengthSq() > 1e-4) { const w = Math.sin(Math.PI * e) * 0.85; edgeV.multiplyScalar(1 - w).addScaledVector(mv.normalize(), w); if (edgeV.lengthSq() < 1e-3) edgeV.copy(mv); }
+          quatOf(swingPose, A.quat);
+          // ease in from wherever the hand was (rest, a run stride, a wind-up) instead of snapping to the cut's start
+          const bin = Math.min(1, A.cutT / (D * 0.3)), b = bin * bin * (3 - 2 * bin);
+          if (b < 1) { A.pos.lerpVectors(A.p0, tmp.copy(A.pos), b); A.quat.slerpQuaternions(A.q0, qT.copy(A.quat), b); }
           swung = true;
           if (A.cutT > D + 0.09) A.cut = null;     // hold the follow-through a moment, then recover
         }
