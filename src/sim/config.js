@@ -28,6 +28,7 @@ export const TUNE = {
   slamSpeed: 50,          // m/s downward
   grappleRange: 28,       // m: the hook flies this far (rings or any solid surface)
   grappleConeDeg: 30,     // rings inside this cone win over the surface under the crosshair
+  grappleCooldown: 0.4,   // s after the rope is let go before the hook fires again (the hook is free: no Ink)
   grappleYank: 8,         // m/s toward the hook the moment it catches
   reelSpeed: 9,           // m/s the rope winches in while you hold on
   ringReelSpeed: 24,      // m/s: rings winch you in fast, so you whip round them

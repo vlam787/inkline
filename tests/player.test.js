@@ -376,13 +376,14 @@ const dist3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const wall = { min: [-20, 0, -30], max: [20, 40, -29], kind: 'solid', id: 'wall' };   // a tall wall 29 m ahead
 const aimAt = (from, to) => { const d = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z }, l = Math.hypot(d.x, d.y, d.z); return { x: d.x / l, y: d.y / l, z: d.z / l }; };
 
-test('the hook catches a wall where you aim, and costs 1 Ink', () => {
-  const p = grounded(1), ctx = ctxOf({ blocks: [floor, { ...wall, min: [-20, 0, -21], max: [20, 40, -20] }] });
+test('the hook catches a wall where you aim, and costs no Ink', () => {
+  const p = grounded(0), ctx = ctxOf({ blocks: [floor, { ...wall, min: [-20, 0, -21], max: [20, 40, -20] }] });
   const fwd = aimAt(p.body.pos, { x: 0, y: 12, z: -20 });
   const evs = run(p, ctx, h, { grapplePressed: true, forward: fwd }, { grappleHeld: true, forward: fwd });
   assert.ok(has(evs, 'grapple'));
   assert.ok(Math.abs(p.grapple.point.z + 20) < 0.05 && Math.abs(p.grapple.point.y - 12) < 0.6, JSON.stringify(p.grapple.point));
   assert.equal(p.ink, 0);
+  assert.equal(has(evs, 'noInk'), false);
 });
 
 test('aiming at empty sky or a wall out of range hooks nothing and spends nothing', () => {
@@ -464,4 +465,26 @@ test('hookAim shows where the hook would catch: the wall under the crosshair, or
   assert.ok(p.hookAim && Math.abs(p.hookAim.z + 20) < 0.05, JSON.stringify(p.hookAim));
   run(p, ctx, h, {}, { forward: { x: 0, y: 0.2, z: 0.98 } });           // facing away, at the sky
   assert.equal(p.hookAim, null);
+});
+
+
+test('the hook has a short cooldown after you let go', () => {
+  const p = grounded(0), ctx = ctxOf({ blocks: [floor, { ...wall, min: [-20, 0, -21], max: [20, 40, -20] }] });
+  const fwd = aimAt(p.body.pos, { x: 0, y: 12, z: -20 });
+  run(p, ctx, h, { grapplePressed: true, forward: fwd }, { grappleHeld: true, forward: fwd });
+  run(p, ctx, h, {}, { forward: fwd });                                          // let go
+  run(p, ctx, h, { grapplePressed: true, forward: fwd }, { grappleHeld: true, forward: fwd });
+  assert.equal(p.grapple, null, 'too soon');
+  run(p, ctx, TUNE.grappleCooldown, {}, { forward: fwd });
+  run(p, ctx, h, { grapplePressed: true, forward: fwd }, { grappleHeld: true, forward: fwd });
+  assert.ok(p.grapple, 'ready again');
+});
+
+test('rings ignore the hook cooldown, so ring chains still flow', () => {
+  const p = grounded(0), a1 = { id: 'r1', pos: { x: 0, y: 6, z: -8 } }, ctx = ctxOf({ anchors: [a1] });
+  const fwd = aimAt(p.body.pos, a1.pos);
+  run(p, ctx, h, { grapplePressed: true, forward: fwd }, { grappleHeld: true, forward: fwd });
+  run(p, ctx, h, {}, { forward: fwd });
+  run(p, ctx, h, { grapplePressed: true, forward: aimAt(p.body.pos, a1.pos) }, { grappleHeld: true, forward: aimAt(p.body.pos, a1.pos) });
+  assert.ok(p.grapple && p.grapple.anchor === a1);
 });

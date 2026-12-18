@@ -10,7 +10,7 @@ export function createPlayer(spawn, startInk) {
     ink: startInk, airStrokeUsed: false, jumped: false, jumpCut: false,
     jumpBuffer: 0, strikeCooldown: 0,
     lunge: null, dash: null, slamming: false, grapple: null,
-    facing: Math.PI, dead: false, target: null, anchor: null, hookAim: null, deflectT: 0, deflectCd: 0,
+    facing: Math.PI, dead: false, target: null, anchor: null, hookAim: null, hookCd: 0, deflectT: 0, deflectCd: 0,
   };
 }
 
@@ -126,7 +126,7 @@ export function updatePlayer(p, input, ctx, h) {
   // grappling hook: a ring in the aim cone, else the first solid surface along the crosshair
   if (input.grapplePressed && !p.lunge) {
     const anchor = p.anchor || null, point = anchor ? { ...anchor.pos } : p.hookAim;
-    if (point && spendInk(p, evs)) {
+    if (point && (anchor || p.hookCd <= 0)) {   // rings are laid out as chains: no cooldown on them
       const to = sub(point, b.pos), d = len(to);
       p.grapple = { t: 0, anchor, point, len: Math.max(TUNE.ropeMin, d) };
       p.dash = null; p.slamming = false; p.jumped = false;
@@ -134,14 +134,15 @@ export function updatePlayer(p, input, ctx, h) {
       evs.push({ type: 'grapple', anchor, point });
     }
   }
+  if (!p.grapple && p.hookCd > 0) p.hookCd -= h;
   // letting go of E drops the rope; jumping off it gives a boost (and doesn't spend an Up Stroke)
   let jumpUsed = false;
   if (p.grapple && !input.grapplePressed) {
     if (input.jumpPressed) {
-      p.grapple = null; jumpUsed = true;
+      p.grapple = null; jumpUsed = true; p.hookCd = TUNE.grappleCooldown;
       b.vel.y = Math.max(b.vel.y, 0) + TUNE.ropeJumpBoost; p.jumped = false; p.airStrokeUsed = false;
       evs.push({ type: 'grappleJump' });
-    } else if (!input.grappleHeld) p.grapple = null;
+    } else if (!input.grappleHeld) { p.grapple = null; p.hookCd = TUNE.grappleCooldown; }
   }
 
   // --- jumping ---
