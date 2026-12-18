@@ -1,0 +1,86 @@
+import { TUNE } from './config.js';
+import { fixedSteps, resetAccumulator } from './physics.js';
+import { createPlayer, updatePlayer } from './player.js';
+import { createEnemy, canStrike, updateEnemies, updateProjectiles } from './enemies.js';
+import { medalFor, loadBest, saveBest } from './run.js';
+
+const PRESS = ['jumpPressed', 'strikePressed', 'dashPressed', 'slamPressed', 'grapplePressed'];
+const H = TUNE.bodyHalf;
+
+function build(world) {
+  const l = world.level;
+  world.blocks = l.blocks.map(b => ({ id: b.id, kind: b.kind, min: [...b.min], max: [...b.max] }));
+  world.enemies = l.enemies.map((d, i) => createEnemy(d, `e${i}`));
+  world.anchors = (l.anchors || []).map(a => ({ id: a.id, pos: { x: a.pos[0], y: a.pos[1], z: a.pos[2] } }));
+  world.player = createPlayer(l.spawn, l.startInk);
+  world.projectiles = [];
+  world.time = 0;
+  world.gateOpen = false;
+  world.state = 'ready';
+  world.hitStop = 0;
+  world.result = null;
+  world.pending = {};
+  resetAccumulator();
+}
+
+export function createWorld(level, storage) {
+  const w = { level, storage, paused: false, best: loadBest(level.id, storage) };
+  build(w);
+  return w;
+}
+
+export const restart = world => build(world);
+export const setPaused = (world, p) => { world.paused = p; };
+
+const hasAction = i => PRESS.some(k => i[k]) || Math.hypot(i.move.x, i.move.z) > 0.01;
+
+function inGate(pos, g) {
+  return pos.x + H.x > g.min[0] && pos.x - H.x < g.max[0] && pos.y + H.y > g.min[1] &&
+         pos.y - H.y < g.max[1] && pos.z + H.z > g.min[2] && pos.z - H.z < g.max[2];
+}
+
+function die(world, cause, evs) {
+  world.state = 'dead';
+  world.player.dead = true;
+  if (!evs.some(e => e.type === 'death')) evs.push({ type: 'death', cause });
+}
+
+export function stepWorld(world, input, frameDt) {
+  const out = [];
+  if (world.paused || world.state === 'dead' || world.state === 'finished') return out;
+  // remember edge-triggered presses until a sim step consumes them
+  for (const k of PRESS) if (input[k]) world.pending[k] = true;
+  if (world.state === 'ready') {
+    if (!hasAction(input)) { world.pending = {}; return out; }
+    world.state = 'running';
+  }
+  const { n, h } = fixedSteps(frameDt);
+  for (let s = 0; s < n && world.state === 'running'; s++) {
+    world.time += h;
+    if (world.hitStop > 0) { world.hitStop = Math.max(0, world.hitStop - h); continue; }
+    const stepIn = { ...input, ...Object.fromEntries(PRESS.map(k => [k, !!world.pending[k]])) };
+    world.pending = {};
+    const ctx = { blocks: world.blocks, enemies: world.enemies, anchors: world.anchors, canStrike };
+    const evs = updatePlayer(world.player, stepIn, ctx, h);
+    if (evs.some(e => e.type === 'kill' || (e.type === 'slamLand' && e.kills.length))) world.hitStop = TUNE.hitStop;
+    const pos = world.player.body.pos;
+    world.projectiles.push(...updateEnemies(world.enemies, pos, world.blocks, h));
+    const { hitPlayer } = updateProjectiles(world.projectiles, pos, world.blocks, h);
+    if (world.player.dead) die(world, 'hazard', evs);
+    else if (hitPlayer) die(world, 'shot', evs);
+    else if (pos.y < world.level.killY) die(world, 'fall', evs);
+    if (world.state === 'running') {
+      if (!world.gateOpen && world.enemies.every(e => !e.alive)) { world.gateOpen = true; evs.push({ type: 'gateOpen' }); }
+      if (world.gateOpen && inGate(pos, world.level.gate)) {
+        const medal = medalFor(world.time, world.level.medals);
+        const improved = saveBest(world.level.id, world.time, medal, world.storage);
+        if (improved || !world.best || world.time < world.best.time) world.best = { time: world.time, medal };
+        world.result = { time: world.time, medal, improved };
+        world.state = 'finished';
+        evs.push({ type: 'finish', ...world.result });
+      }
+    }
+    out.push(...evs);
+  }
+  return out;
+}

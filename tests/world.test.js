@@ -1,0 +1,120 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { TUNE } from '../src/sim/config.js';
+import { createWorld, stepWorld, restart, setPaused } from '../src/sim/world.js';
+
+const h = 1 / 120;
+const HY = TUNE.bodyHalf.y;
+const inp = (o = {}) => ({ move: { x: 0, z: 0 }, jumpPressed: false, jumpHeld: false, strikePressed: false,
+  dashPressed: false, slamPressed: false, grapplePressed: false, forward: { x: 0, y: 0, z: -1 }, ...o });
+const level = () => ({
+  id: 't', name: 'T', startInk: 0, killY: -10, spawn: [0, HY, 0], hint: '',
+  blocks: [{ id: 'f', kind: 'solid', min: [-50, -1, -50], max: [50, 0, 50] },
+           { id: 's', kind: 'scribble', min: [20, -1, 20], max: [25, 0, 25] }],
+  enemies: [{ type: 'blot', pos: [0, HY, -6] }, { type: 'scribbler', pos: [0, HY, -25] }],
+  anchors: [{ id: 'a', pos: [0, 5, -20] }],
+  gate: { min: [-1.5, 0, -40.6], max: [1.5, 3.5, -39.4] },
+  medals: { bronze: 90, silver: 60, gold: 45, ace: 35 },
+});
+const steps = (w, secs, i = inp()) => { const out = []; for (let k = 0; k < Math.round(secs / h); k++) out.push(...stepWorld(w, i, h)); return out; };
+const has = (evs, t) => evs.some(e => e.type === t);
+
+test('timer starts on first input', () => {
+  const w = createWorld(level());
+  steps(w, 1);
+  assert.equal(w.time, 0);
+  assert.equal(w.state, 'ready');
+  steps(w, 0.5, inp({ move: { x: 1, z: 0 } }));
+  assert.equal(w.state, 'running');
+  assert.ok(w.time > 0.45, `time ${w.time}`);
+});
+
+test('gate opens when all enemies dead', () => {
+  const w = createWorld(level());
+  steps(w, h, inp({ move: { x: 1, z: 0 } }));
+  for (const e of w.enemies) e.alive = false;
+  assert.ok(has(steps(w, h), 'gateOpen'));
+  assert.equal(w.gateOpen, true);
+  w.player.body.pos = { x: 0, y: HY, z: -40 };
+  const evs = steps(w, h);
+  const fin = evs.find(e => e.type === 'finish');
+  assert.ok(fin);
+  assert.equal(w.state, 'finished');
+  assert.equal(fin.medal, 'ace');
+});
+
+test('gate closed blocks finish', () => {
+  const w = createWorld(level());
+  steps(w, h, inp({ move: { x: 1, z: 0 } }));
+  w.player.body.pos = { x: 0, y: HY, z: -40 };
+  assert.equal(has(steps(w, 0.1), 'finish'), false);
+  assert.equal(w.state, 'running');
+});
+
+test('paused world does not advance', () => {
+  const w = createWorld(level());
+  steps(w, 0.1, inp({ move: { x: 1, z: 0 } }));
+  w.projectiles.push({ pos: { x: 0, y: 1, z: -10 }, vel: { x: 0, y: 0, z: 9 }, age: 0 });
+  setPaused(w, true);
+  const t = w.time, p = { ...w.player.body.pos }, pr = { ...w.projectiles[0].pos };
+  steps(w, 1, inp({ move: { x: 1, z: 0 }, jumpPressed: true }));
+  assert.equal(w.time, t);
+  assert.deepEqual(w.player.body.pos, p);
+  assert.deepEqual(w.projectiles[0].pos, pr);
+  setPaused(w, false);
+  steps(w, 0.1, inp({ move: { x: 1, z: 0 } }));
+  assert.ok(w.time > t);
+});
+
+test('restart fully resets', () => {
+  const w = createWorld(level());
+  steps(w, h, inp({ move: { x: 1, z: 0 } }));
+  steps(w, 0.2, inp({ strikePressed: true }));      // kill the blot (sets hitStop at some point)
+  assert.equal(w.enemies[0].alive, false);
+  w.projectiles.push({ pos: { x: 0, y: 1, z: -10 }, vel: { x: 0, y: 0, z: 9 }, age: 0 });
+  w.blocks[1].broken = true;
+  w.hitStop = 0.05;
+  w.player.body.pos.y = -20; steps(w, 0.1);         // fall death once hit-stop ends
+  assert.equal(w.state, 'dead');
+  restart(w);
+  assert.ok(w.enemies.every(e => e.alive));
+  assert.deepEqual(w.projectiles, []);
+  assert.equal(w.time, 0);
+  assert.equal(w.state, 'ready');
+  assert.equal(w.hitStop, 0);
+  assert.equal(w.gateOpen, false);
+  assert.deepEqual(w.player.body.pos, { x: 0, y: HY, z: 0 });
+  assert.equal(w.player.ink, 0);
+  assert.equal(w.blocks[1].broken, undefined);
+  assert.equal(w.level.blocks[1].broken, undefined, 'level data untouched');
+});
+
+test('hit stop freezes sim for 60 ms', () => {
+  const w = createWorld(level());
+  steps(w, h, inp({ move: { x: 1, z: 0 } }));
+  let killed = false;
+  for (let k = 0; k < 60 && !killed; k++) killed = has(stepWorld(w, inp({ strikePressed: k === 0 }), h), 'kill');
+  assert.ok(killed);
+  const p = { ...w.player.body.pos };
+  steps(w, 0.05);
+  assert.deepEqual(w.player.body.pos, p);
+  steps(w, 0.03);
+  assert.notDeepEqual(w.player.body.pos, p);
+});
+
+test('action pressed during hit stop is not lost', () => {
+  const w = createWorld({ ...level(), startInk: 1 });
+  steps(w, h, inp({ move: { x: 1, z: 0 } }));
+  w.hitStop = 0.05;
+  const evs = [...stepWorld(w, inp({ dashPressed: true }), h), ...steps(w, 0.1)];
+  assert.ok(has(evs, 'dash'));
+});
+
+test('projectile hit kills player', () => {
+  const w = createWorld(level());
+  steps(w, h, inp({ move: { x: 1, z: 0 } }));
+  const p = w.player.body.pos;
+  w.projectiles.push({ pos: { x: p.x, y: p.y, z: p.z - 1 }, vel: { x: 0, y: 0, z: 9 }, age: 0 });
+  assert.ok(has(steps(w, 0.2), 'death'));
+  assert.equal(w.state, 'dead');
+});
