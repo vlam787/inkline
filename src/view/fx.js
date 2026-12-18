@@ -28,16 +28,38 @@ function drawSplat(g, w, seed, color = 'rgba(21,19,15,1)') {
   }
 }
 
-/** Hit mark: an ink splat cut by a sharp red slash, with a thin white kerf through it. */
-function burstTex(seed) {
+/** Hit marks: an ink splat cut by red. kind 0 cross, 1 claw, 2 crescent, 3 shatter. */
+function burstTex(kind, seed) {
   return tex(canvas(256, 256, (g, w) => {
-    drawSplat(g, w, seed + 1, 'rgba(13,12,11,1)');
-    g.save(); g.translate(w / 2, w / 2); g.rotate(-0.6 + seed * 0.5);
-    g.fillStyle = '#e0301e';
-    g.beginPath(); g.moveTo(-118, 0); g.lineTo(0, -11); g.lineTo(118, 0); g.lineTo(0, 11); g.closePath(); g.fill();
-    g.fillStyle = '#f3f2ef';
-    g.beginPath(); g.moveTo(-90, 0); g.lineTo(0, -2.5); g.lineTo(90, 0); g.lineTo(0, 2.5); g.closePath(); g.fill();
+    g.globalAlpha = 0.85; drawSplat(g, w, seed + 1, 'rgba(13,12,11,1)'); g.globalAlpha = 1;
+    g.save(); g.translate(w / 2, w / 2);
+    const cut = (len, wid, a, ox = 0, oy = 0) => {
+      g.save(); g.translate(ox, oy); g.rotate(a);
+      g.fillStyle = '#e0301e'; g.beginPath(); g.moveTo(-len, 0); g.lineTo(0, -wid); g.lineTo(len, 0); g.lineTo(0, wid); g.closePath(); g.fill();
+      g.fillStyle = '#f3f2ef'; g.beginPath(); g.moveTo(-len * 0.75, 0); g.lineTo(0, -wid * 0.22); g.lineTo(len * 0.75, 0); g.lineTo(0, wid * 0.22); g.closePath(); g.fill();
+      g.restore();
+    };
+    if (kind === 0) { cut(120, 10, -0.75); cut(120, 10, 0.75); }
+    else if (kind === 1) { for (let i = -1; i <= 1; i++) cut(105 - Math.abs(i) * 15, 7, -0.9, i * 26, i * -18); }
+    else if (kind === 2) {
+      for (const [r, wd, col] of [[92, 15, '#e0301e'], [92, 3.5, '#f3f2ef']]) {
+        g.strokeStyle = col; g.lineCap = 'round'; g.lineWidth = wd;
+        g.beginPath(); g.arc(-30, 10, r, -1.6, 0.5); g.stroke();
+      }
+    } else {
+      for (let i = 0; i < 7; i++) cut(60 + (i * 37) % 50, 6, i / 7 * Math.PI + seed, Math.cos(i * 2) * 8, Math.sin(i * 2) * 8);
+    }
     g.restore();
+  }));
+}
+/** a long thin cut: sharp at both ends, red edges and a white-hot centre (or ink) */
+function slashTex(ink) {
+  return tex(canvas(512, 48, (g, w, h) => {
+    const cy = h / 2;
+    g.fillStyle = ink ? '#0d0c0b' : '#e0301e';
+    g.beginPath(); g.moveTo(0, cy); g.quadraticCurveTo(w * 0.55, cy - h * 0.48, w, cy); g.quadraticCurveTo(w * 0.55, cy + h * 0.2, 0, cy); g.fill();
+    g.fillStyle = ink ? '#4a4845' : '#fff6ee';
+    g.beginPath(); g.moveTo(w * 0.08, cy); g.quadraticCurveTo(w * 0.55, cy - h * 0.16, w * 0.95, cy); g.quadraticCurveTo(w * 0.55, cy + h * 0.04, w * 0.08, cy); g.fill();
   }));
 }
 
@@ -132,12 +154,41 @@ export function createFx(scene) {
   rope.visible = false; scene.add(rope);
 
   // ---------- bursts ----------
-  let burstMats = null; const bursts = [];
-  function burst(pos, size = 1.6) {
-    burstMats = burstMats || [0, 1, 2, 3].map(k => new THREE.SpriteMaterial({ map: burstTex(k), depthTest: false, transparent: true }));
-    const s = new THREE.Sprite(burstMats[Math.floor(Math.random() * burstMats.length)]);
+  let burstTexs = null, slashTexs = null; const bursts = [], slashes = [];
+  const carry = new THREE.Vector3();   // hit marks made mid-dash drift along with you
+  function burst(pos, size = 1.6, kind = Math.floor(Math.random() * 4)) {
+    burstTexs = burstTexs || [0, 1, 2, 3].map(k => [0, 1].map(v => burstTex(k, v * 3 + k)));
+    const map = burstTexs[kind][Math.floor(Math.random() * 2)];
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false, transparent: true, rotation: Math.random() * Math.PI * 2 }));
     s.position.copy(pos); s.renderOrder = 10; scene.add(s);
-    bursts.push({ s, life: 0.36, max: 0.36, size, rot: rnd(0.3) });
+    bursts.push({ s, life: 0.4, max: 0.4, size: size * 0.8, vel: carry.clone() });
+  }
+  /** a cut line across the view: shoots out to full length, then thins away */
+  function slashLine(pos, angle, len, { ink = false, delay = 0, life = 0.24, width = 0.32 } = {}) {
+    width *= 1.7;
+    slashTexs = slashTexs || [slashTex(false), slashTex(true)];
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: slashTexs[ink ? 1 : 0], depthTest: false, transparent: true, rotation: angle }));
+    s.position.copy(pos); s.renderOrder = 11; s.visible = false; s.scale.set(0.01, 0.01, 1); scene.add(s);
+    slashes.push({ s, delay, life, max: life, len, width, vel: carry.clone() });
+  }
+  // the hit effects: a different one on each kill
+  const STYLES = ['single', 'cross', 'claw', 'crescent', 'flurry', 'shatter', 'double'];
+  let lastStyle = '';
+  function hitEffect(at, big) {
+    const opts = STYLES.filter(x => x !== lastStyle), st = lastStyle = opts[Math.floor(Math.random() * opts.length)];
+    const a = Math.random() * Math.PI, L = (big ? 7 : 5.5) * (0.85 + Math.random() * 0.3), inkish = Math.random() < 0.3;
+    switch (st) {
+      case 'single': slashLine(at, a, L * 1.2, { ink: inkish, width: 0.4 }); burst(at, 1.3, 2); break;
+      case 'cross': slashLine(at, a, L, {}); slashLine(at, a + Math.PI / 2 + rnd(0.3), L, { delay: 0.06, ink: inkish }); burst(at, 1.4, 0); break;
+      case 'claw': for (let i = -1; i <= 1; i++) {
+        const off = new THREE.Vector3(Math.cos(a + Math.PI / 2), Math.sin(a + Math.PI / 2), 0).multiplyScalar(i * 0.45);
+        slashLine(at.clone().add(off), a, L * (1 - Math.abs(i) * 0.2), { delay: (i + 1) * 0.03, width: 0.22 });
+      } burst(at, 1.2, 1); break;
+      case 'crescent': burst(at, 2.2, 2); slashLine(at, a, L * 0.8, { ink: true, width: 0.2, delay: 0.04 }); break;
+      case 'flurry': for (let i = 0; i < 6; i++) slashLine(at.clone().add(new THREE.Vector3(rnd(0.6), rnd(0.6), 0)), Math.random() * Math.PI, L * (0.4 + Math.random() * 0.3), { delay: i * 0.025, width: 0.18, ink: i % 2 === 1, life: 0.16 }); break;
+      case 'shatter': burst(at, 2.0, 3); slashLine(at, a, L * 0.9, { width: 0.25 }); break;
+      case 'double': slashLine(at, a, L, { width: 0.3 }); slashLine(at, a + 0.12, L * 0.9, { delay: 0.05, ink: true, width: 0.22 }); burst(at, 1.1, Math.floor(Math.random() * 4)); break;
+    }
   }
   // shards for breaking floors
   const shardMat = new THREE.MeshBasicMaterial({ color: COL.top, side: THREE.DoubleSide }), shardGeo = new THREE.PlaneGeometry(1, 0.6);
@@ -167,7 +218,13 @@ export function createFx(scene) {
         const en = e.enemy, at = new THREE.Vector3(en.pos.x, en.pos.y, en.pos.z);
         const out = at.clone().sub(P).setY(0); if (out.lengthSq() < 1e-6) out.set(0, 0, -1); out.normalize();
         if (e.type === 'kill') {
-          burst(at.clone().addScaledVector(out, 3).add(new THREE.Vector3(0, 1.2, 0)), e.via === 'dash' ? 1.2 : 1.5);
+          {
+            // keep the cut marks a few metres ahead of the eye, even when you have dashed right through
+            let fxAt = at.clone().addScaledVector(out, 2.6).add(new THREE.Vector3(0, 0.5, 0));
+            if (fxAt.distanceTo(P) < 5) fxAt = P.clone().addScaledVector(hd || out, 6).add(new THREE.Vector3(0, 0.45, 0));
+            if (e.via === 'dash') carry.set(pb.vel.x, 0, pb.vel.z).multiplyScalar(0.9); else carry.set(0, 0, 0);
+            hitEffect(fxAt, e.via !== 'dash'); carry.set(0, 0, 0);
+          }
           spray(at.clone().addScaledVector(out, 0.8), 42, 7, 9, 0.09, B, out, 1);
           for (let k = 0; k < 3; k++) splatUnder(at.clone().addScaledVector(out, 1 + k * 1.6).add(new THREE.Vector3(rnd(1), 0, rnd(1))), B, 1.4 + Math.random() * 1.4, 8);
           screenSplash(e.via === 'dash' ? 0.25 : 0.35);
@@ -272,7 +329,9 @@ export function createFx(scene) {
     }
     let n = 0;
     for (const d of drops) {
-      const k = d.life / d.max, s = d.size * (0.35 + 0.65 * k), spd = d.v.length();
+      // shrink drops that come close to the eye so they never blot out the view
+      const eye = Math.hypot(d.p.x - b.pos.x, d.p.y - b.pos.y - 0.48, d.p.z - b.pos.z);
+      const k = d.life / d.max, s = d.size * (0.35 + 0.65 * k) * Math.min(1, Math.max(0, (eye - 0.8) / 2.2)), spd = d.v.length();
       q.setFromUnitVectors(up, spd > 1e-3 ? vtmp.copy(d.v).divideScalar(spd) : up);
       m4.compose(d.p, q, stmp.set(s, s * (1 + Math.min(3, spd * 0.12)), s));
       dropMesh.setMatrixAt(n++, m4);
@@ -291,9 +350,17 @@ export function createFx(scene) {
     // bursts
     for (let i = bursts.length - 1; i >= 0; i--) {
       const bu = bursts[i]; bu.life -= dt;
-      if (bu.life <= 0) { scene.remove(bu.s); bursts.splice(i, 1); continue; }
+      if (bu.life <= 0) { scene.remove(bu.s); bu.s.material.dispose(); bursts.splice(i, 1); continue; }
       const age = 1 - bu.life / bu.max, sz = age < 0.2 ? bu.size * (age / 0.2) * 1.25 : bu.size * (1 - Math.max(0, age - 0.7) / 0.3);
-      bu.s.scale.set(sz, sz, 1); bu.s.material.rotation = bu.rot; bu.s.position.y += dt * 1.2;
+      bu.s.scale.set(sz, sz, 1); bu.s.position.y += dt * 0.6; bu.s.position.addScaledVector(bu.vel, dt);
+    }
+    for (let i = slashes.length - 1; i >= 0; i--) {
+      const sl = slashes[i];
+      if (sl.delay > 0) { sl.delay -= dt; continue; }
+      sl.s.visible = true; sl.life -= dt; sl.s.position.addScaledVector(sl.vel, dt);
+      if (sl.life <= 0) { scene.remove(sl.s); sl.s.material.dispose(); slashes.splice(i, 1); continue; }
+      const age = 1 - sl.life / sl.max, grow = Math.min(1, age / 0.18), thin = 1 - Math.max(0, age - 0.3) / 0.7;
+      sl.s.scale.set(sl.len * (0.3 + 0.7 * grow) * (1 + age * 0.15), sl.width * thin, 1);
     }
     // shards
     for (let i = shards.length - 1; i >= 0; i--) {
@@ -311,6 +378,7 @@ export function createFx(scene) {
     drops.length = 0; dropMesh.count = 0;
     for (const s of splats) s.mesh.visible = false;
     for (const b of bursts) scene.remove(b.s); bursts.length = 0;
+    for (const b of slashes) scene.remove(b.s); slashes.length = 0;
     for (const s of shards) scene.remove(s.m); shards.length = 0;
     trail.length = 0; tGeo.setDrawRange(0, 0); rope.visible = false;
     shake = 0; boost = 0; lastPos = null; stepDist = 0;

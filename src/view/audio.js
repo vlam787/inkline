@@ -59,24 +59,76 @@ export function createAudio() {
   /** a xylophone/wood-block note: bright triangle with a fast decay */
   const xylo = (f, delay = 0, vol = 0.22) => { tone('triangle', f, f, 0.22, vol, delay); tone('sine', f * 4, f * 4, 0.05, vol * 0.3, delay); };
 
+  const R = (lo, hi) => lo + Math.random() * (hi - lo);
+  let crunch = null;
+  /** a distorted send for hits, made once */
+  function grit() {
+    if (crunch) return crunch;
+    const ws = ctx.createWaveShaper(), n = 512, c = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; c[i] = Math.tanh(x * 6); }
+    ws.curve = c; const g = ctx.createGain(); g.gain.value = 0.35; ws.connect(g).connect(sfxBus);
+    return (crunch = ws);
+  }
+  /** noise through a moving filter, into the sfx bus or the grit */
+  function sweep(ftype, f0, f1, dur, vol, q = 1, delay = 0, dirty = false) {
+    const t = ctx.currentTime + delay, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = noise; s.playbackRate.value = R(0.8, 1.2); f.type = ftype; f.Q.value = q;
+    f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + dur * 0.35); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f).connect(g).connect(dirty ? grit() : sfxBus); s.start(t, Math.random()); s.stop(t + dur + 0.02);
+  }
+  /** a metallic ring: a few inharmonic partials decaying at different rates */
+  function ring(f, dur, vol, delay = 0) {
+    for (const [m, v] of [[1, 1], [2.76, 0.5], [5.4, 0.28], [8.93, 0.14]]) tone('sine', f * m, f * m * R(0.98, 1.0), dur / Math.sqrt(m), vol * v, delay);
+  }
+  /** a body thump */
+  const thump = (f0, f1, dur, vol, delay = 0) => tone('sine', f0, f1, dur, vol, delay);
+
+  /** the blade cutting air: a fast band-pass sweep, sometimes rising, sometimes falling */
+  function swish(vol = 0.22, delay = 0) {
+    const hi = R(3500, 7000), lo = R(900, 1800), dur = R(0.09, 0.15);
+    if (Math.random() < 0.5) sweep('bandpass', lo, hi, dur, vol, R(2, 5), delay); else sweep('bandpass', hi, lo, dur, vol, R(2, 5), delay);
+    sweep('highpass', 6000, 9000, dur * 0.7, vol * 0.3, 1, delay);
+  }
+  /** the cut landing: one of several layered hit sounds, pitched randomly */
+  const HITS = [
+    () => { ring(R(1800, 2600), 0.35, 0.05, 0.01); sweep('lowpass', 2500, 300, 0.09, 0.35, 1, 0, true); },                   // ringing blade
+    () => { sweep('bandpass', 2000, 400, 0.12, 0.45, 1.2, 0, true); thump(160, 50, 0.16, 0.45); },                            // heavy chop
+    () => { for (let i = 0; i < 3; i++) sweep('bandpass', R(2500, 4500), R(600, 1200), 0.05, 0.25, 3, i * 0.028); thump(130, 60, 0.1, 0.3); }, // triple slice
+    () => { sweep('highpass', 3000, 1200, 0.06, 0.3); sweep('lowpass', 1200, 120, 0.22, 0.5, 2); thump(90, 35, 0.3, 0.5); }, // wet ink burst
+    () => { ring(R(900, 1300), 0.5, 0.06); sweep('bandpass', 5000, 1500, 0.08, 0.3, 4, 0, true); thump(200, 70, 0.08, 0.3); }, // steel on steel
+  ];
+  let lastHit = -1;
+  function hit(big = 1) {
+    let i; do { i = Math.floor(Math.random() * HITS.length); } while (i === lastHit && HITS.length > 1);
+    lastHit = i; swish(0.18 * big); HITS[i]();
+  }
+
   const SFX = {
-    jump: () => tone('sine', 420, 980, 0.16, 0.12, 0, 0, 0, 'lin'),                         // slide whistle up
-    airJump: () => tone('sine', 620, 1500, 0.2, 0.14, 0, 9, 18, 'lin'),
-    land: () => hiss('lowpass', 420, 120, 0.07, 0.12),
-    strike: () => hiss('bandpass', 1800, 4200, 0.09, 0.18, 2),                                // whoosh
-    kill: () => { tone('sine', 900, 400, 0.07, 0.35); hiss('highpass', 3000, 2000, 0.03, 0.2); tone('sine', 220, 330, 0.28, 0.22, 0.04, 14, 40); }, // bonk + boing
-    whiff: () => hiss('bandpass', 1200, 2600, 0.08, 0.08, 1.5),
-    dash: () => { tone('sawtooth', 300, 1600, 0.14, 0.07); hiss('bandpass', 800, 5000, 0.16, 0.18, 3); }, // zip!
-    slam: () => tone('sine', 1500, 300, 0.22, 0.13, 0, 0, 0, 'lin'),                          // slide whistle down
-    slamLand: () => { tone('sine', 110, 40, 0.3, 0.5); hiss('lowpass', 1200, 90, 0.35, 0.4); xylo(196, 0.02, 0.12); },
-    breakFloor: () => { hiss('bandpass', 2400, 500, 0.25, 0.35, 0.7); hiss('highpass', 5000, 3000, 0.12, 0.15, 1, 0.05); },
-    grapple: () => tone('square', 160, 520, 0.28, 0.07, 0, 22, 30),                            // spring twang
-    pierce: () => { hiss('bandpass', 3000, 600, 0.18, 0.4, 1.2); tone('square', 520, 140, 0.16, 0.12); tone('sine', 1200, 300, 0.1, 0.2); },
-    blocked: () => { xylo(330); tone('square', 140, 120, 0.12, 0.1); },
-    death: () => [392, 370, 349, 294].forEach((f, i) => tone('sawtooth', f, f * (i === 3 ? 0.94 : 1), i === 3 ? 0.6 : 0.2, 0.1, i * 0.2, i === 3 ? 6 : 0, 8)), // wah-wah-wah-waaah
-    gateOpen: () => [523, 659, 784, 1047].forEach((f, i) => xylo(f, i * 0.07)),
-    finish: () => [523, 587, 659, 784, 880, 1047].forEach((f, i) => xylo(f, i * 0.06, 0.26)),
-    noInk: () => tone('sawtooth', 160, 140, 0.12, 0.08, 0, 30, 20),                           // kazoo raspberry
+    jump: () => { sweep('bandpass', R(500, 700), R(1800, 2400), 0.14, 0.16, 2); thump(110, 70, 0.08, 0.25); },
+    airJump: () => { sweep('bandpass', R(700, 900), R(3000, 4000), 0.18, 0.2, 3); sweep('highpass', 4000, 8000, 0.1, 0.08); thump(160, 90, 0.07, 0.2); },
+    land: () => { sweep('lowpass', 500, 100, 0.08, 0.2); thump(90, 45, 0.08, 0.2); },
+    strike: () => { sweep('bandpass', R(600, 900), R(2500, 3500), 0.12, 0.12, 2); },               // the lunge launching
+    kill: () => hit(1),
+    whiff: () => swish(0.16),
+    dash: () => {
+      sweep('bandpass', R(300, 450), R(4000, 6000), 0.2, 0.3, 2.5);
+      sweep('lowpass', 200, 1400, 0.22, 0.25, 1, 0, true);
+      thump(70, 140, 0.18, 0.2); swish(0.12, 0.06);
+    },
+    slam: () => { sweep('bandpass', 3000, 500, 0.3, 0.22, 3); sweep('lowpass', 300, 1200, 0.3, 0.12); },  // diving
+    slamLand: () => {
+      thump(120, 30, 0.5, 0.7); sweep('lowpass', 2500, 80, 0.45, 0.6, 1, 0, true);
+      sweep('highpass', 4000, 1500, 0.15, 0.2, 1, 0.02); ring(R(300, 380), 0.6, 0.04, 0.02);
+    },
+    breakFloor: () => { sweep('bandpass', 3000, 400, 0.28, 0.45, 0.8, 0, true); sweep('highpass', 6000, 3000, 0.15, 0.15, 1, 0.04); },
+    grapple: () => { sweep('bandpass', 1200, 5000, 0.12, 0.18, 4); ring(R(2200, 2800), 0.18, 0.04); tone('square', 180, 120, 0.05, 0.05); },
+    pierce: () => { sweep('bandpass', 5000, 700, 0.2, 0.45, 1.2, 0, true); ring(R(600, 800), 0.6, 0.07); thump(150, 40, 0.25, 0.5); },
+    blocked: () => { ring(R(500, 650), 0.45, 0.08); sweep('bandpass', 2500, 1500, 0.06, 0.3, 3, 0, true); },
+    death: () => { thump(200, 30, 0.9, 0.5); sweep('lowpass', 3000, 60, 0.9, 0.5, 2, 0, true); tone('sawtooth', 110, 55, 0.9, 0.08); },
+    gateOpen: () => [0, 7, 12].forEach((m, i) => tone('sawtooth', 174.6 * Math.pow(2, m / 12), 174.6 * Math.pow(2, m / 12), 0.5, 0.05, i * 0.05)),
+    finish: () => { [0, 3, 7, 12, 15].forEach((m, i) => tone('sawtooth', 349 * Math.pow(2, m / 12), 349 * Math.pow(2, m / 12), 0.35, 0.05, i * 0.06)); thump(120, 40, 0.5, 0.5); },
+    noInk: () => { tone('square', 140, 100, 0.07, 0.07); sweep('bandpass', 800, 500, 0.05, 0.1, 4); },
   };
 
   return {
@@ -91,6 +143,8 @@ export function createAudio() {
       windF.frequency.setTargetAtTime(350 + 1500 * k, t, 0.12);
     },
     setVolumes(v) { vol.master = v.masterVolume; vol.sfx = v.sfxVolume; vol.music = v.musicVolume; applyVolumes(); },
+    /** for checking in the console: play every effect, return the ones that throw */
+    selfTest() { if (!ctx) return ['no audio yet']; const bad = []; for (const k of Object.keys(SFX)) { try { SFX[k](); } catch (e) { bad.push(`${k}: ${e.message}`); } } return bad; },
     play(name) { if (!ctx || ctx.state !== 'running' || !SFX[name]) return; try { SFX[name](); } catch { /* ignore */ } },
   };
 }

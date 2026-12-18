@@ -142,7 +142,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   };
   addEventListener('resize', () => arms.resize()); arms.resize();
   // handle for debugging in the console
-  globalThis.inkline = { arms, view, get world() { return world; }, get mode() { return mode; }, input, begin, settings, music };
+  globalThis.inkline = { arms, view, audio, get world() { return world; }, get mode() { return mode; }, input, begin, settings, music };
 
   let last = performance.now();
   function frame(now) {
