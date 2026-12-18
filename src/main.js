@@ -32,11 +32,14 @@ import { RANKS } from './sim/style.js';
 import { LEVELS } from './sim/levels.js';
 import { PUZZLES, MOVE_LABEL } from './sim/puzzles.js';
 import { ARENAS, SURV, loadSurvivalBest, saveSurvivalBest } from './sim/survival.js';
+import { STORMS, UPGRADES, pickUpgrade, loadStormBest, saveStormBest, xpFor } from './sim/inkstorm.js';
+import { showStormList, showStormIntro, updateStormStrip, showPick, hidePick, showOverrun } from './view/stormui.js';
 import { showPuzzleList, showPuzzleIntro, hidePuzzleIntro, updateRuleStrip, showArenaList, showArenaIntro, updateSurvivalStrip, showSurvived } from './view/puzzleui.js';
 // every playable level: the tutorials and stages, then the puzzles
-const ALL = [...LEVELS, ...PUZZLES, ...ARENAS];
+const ALL = [...LEVELS, ...PUZZLES, ...ARENAS, ...STORMS];
 const isPuzzle = i => i >= LEVELS.length && i < LEVELS.length + PUZZLES.length;
-const isArena = i => i >= LEVELS.length + PUZZLES.length;
+const isArena = i => i >= LEVELS.length + PUZZLES.length && i < LEVELS.length + PUZZLES.length + ARENAS.length;
+const isStorm = i => i >= LEVELS.length + PUZZLES.length + ARENAS.length;
 import { loadBest } from './sim/run.js';
 import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
 
@@ -209,11 +212,12 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     settingsUI.close();
     hud.show('menu', false); hud.show('results', false); hud.show('pause', false);
     // a puzzle you have not just been playing stops on a card that explains it; Start captures the mouse
-    if ((isPuzzle(i) || isArena(i)) && introFor !== i) {
+    if ((isPuzzle(i) || isArena(i) || isStorm(i)) && introFor !== i) {
       introFor = i; setPaused(world, true);
       try { document.exitPointerLock(); } catch { /* not locked */ }
       const go = () => { setPaused(world, !input.active); requestLock(); };
-      if (isArena(i)) showArenaIntro(ALL[i], loadSurvivalBest(ALL[i].id, storage), go);
+      if (isStorm(i)) showStormIntro(ALL[i], loadStormBest(ALL[i].id, storage), go);
+      else if (isArena(i)) showArenaIntro(ALL[i], loadSurvivalBest(ALL[i].id, storage), go);
       else showPuzzleIntro(ALL[i], i - LEVELS.length + 1, go);
       return;
     }
@@ -242,9 +246,9 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     clearTimeout(lockTimer);
     lockTimer = setTimeout(() => { if (mode === 'play' && !input.st.locked) playFree(); }, 400);
   }
-  input.onEscape(() => { if (mode === 'play') showPause(); });
+  input.onEscape(() => { if (mode === 'play' && !world.storm?.picking) showPause(); });
   function openMenu() {
-    mode = 'menu'; introFor = -1; hidePuzzleIntro();
+    mode = 'menu'; introFor = -1; hidePuzzleIntro(); hidePick();
     music.setMode('menu');
     hud.show('results', false); hud.show('pause', false);
     try { document.exitPointerLock(); } catch { /* not locked */ }
@@ -252,6 +256,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     hud.showLevelSelect(LEVELS, LEVELS.map(l => loadBest(l.id, storage)), pick);
     showPuzzleList(PUZZLES, PUZZLES.map(l => loadBest(l.id, storage)), k => pick(LEVELS.length + k));
     showArenaList(ARENAS, ARENAS.map(a => loadSurvivalBest(a.id, storage)), k => pick(LEVELS.length + PUZZLES.length + k));
+    showStormList(STORMS, STORMS.map(a => loadStormBest(a.id, storage)), k => pick(LEVELS.length + PUZZLES.length + ARENAS.length + k));
   }
   function finish() {
     mode = 'results';
@@ -286,7 +291,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   $('menuCustom').addEventListener('click', () => { audio.unlock(); hud.show('menu', false); customUI.open(); });
   $('menuBoards').addEventListener('click', () => { hud.show('menu', false); boardUI.open(); });
   $('resRetry').addEventListener('click', () => begin(world.index));
-  const nextIndex = () => isArena(world.index) ? world.index : Math.min((isPuzzle(world.index) ? LEVELS.length + PUZZLES.length : LEVELS.length) - 1, world.index + 1);
+  const nextIndex = () => isArena(world.index) || isStorm(world.index) ? world.index : Math.min((isPuzzle(world.index) ? LEVELS.length + PUZZLES.length : LEVELS.length) - 1, world.index + 1);
   $('resNext').addEventListener('click', () => begin(nextIndex()));
   $('resMenu').addEventListener('click', openMenu);
   $('resWatch').addEventListener('click', () => { if (world.result?.ghost) watch(world.index, world.result.ghost, 'your run'); });
@@ -295,18 +300,18 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   input.onLockChange(locked => {
     if (mode !== 'play') return;
     if (locked) { setPaused(world, false); hud.show('pause', false); music.setMode('play'); }
-    else if (!settingsUI.isOpen && !input.st.free) showPause();
+    else if (!settingsUI.isOpen && !input.st.free && !world.storm?.picking) showPause();
   });
 
   const SOUND = new Set(['breakWall', 'deflectSwing', 'parry', 'grappleJump', 'pierce', 'jump', 'airJump', 'strike', 'kill', 'whiff', 'dash', 'slam', 'slamLand', 'stomp', 'breakFloor', 'grapple', 'blocked', 'death', 'gateOpen', 'finish', 'noInk', 'land', 'mantle', 'bonus']);   // rankUp is played above, only for the higher ranks
   function handle(e) {
-    if (SOUND.has(e.type)) audio.play(e.type);
+    if (SOUND.has(e.type) && !e.quiet) audio.play(e.type);
     fx.onEvent(e, world);
     const bk = e.type === 'slamLand' ? BURST.slam : BURST[e.type];
     if (bk) burst = Math.max(burst, bk);
     cam.onEvent(e, world);
     arms.onEvent(e);
-    if (['strike', 'kill', 'whiff', 'pierce', 'deflectSwing'].includes(e.type)) {
+    if (['strike', 'kill', 'whiff', 'pierce', 'deflectSwing'].includes(e.type) && !e.quiet) {
       // the hand(s) that swung add their weapon's own sound
       const hit = e.type === 'kill' || e.type === 'pierce', sides = arms.swingSide === 'both' ? ['L', 'R'] : [arms.swingSide];
       for (const s of sides) audio.weapon(movesetOf(arms.weaponIn(s)).sound, hit);
@@ -317,7 +322,11 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     if (e.type === 'gateOpen') hud.flash('EXIT OPEN', 1);
     if (e.type === 'bonus') hud.bonusFlash();
     if (e.type === 'bonus') hud.flash(`BONUS  \u2212${(TUNE.bonusTime * e.count).toFixed(1)}s`, 0.7);
-    if (e.type === 'death' && world.surv) {
+    if (e.type === 'death' && world.storm) {
+      const S = world.storm, run = { time: world.time, kills: S.kills, level: S.level }, was = loadStormBest(world.level.id, storage), improved = saveStormBest(world.level.id, run, storage);
+      hud.flash('OVERRUN', 1);
+      setTimeout(() => { if (mode !== 'play' || !world.storm || world.state !== 'dead') return; mode = 'results'; music.setMode('menu'); try { document.exitPointerLock(); } catch { /* not locked */ } showOverrun(world.level, run, improved ? run : was, improved); }, 900);
+    } else if (e.type === 'death' && world.surv) {
       const t = world.time, best = loadSurvivalBest(world.level.id, storage), improved = saveSurvivalBest(world.level.id, t, storage);
       hud.flash(e.cause === 'fall' ? 'FELL' : 'CAUGHT', 1);
       setTimeout(() => { if (mode !== 'play' || !world.surv || world.state !== 'dead') return; mode = 'results'; music.setMode('menu'); try { document.exitPointerLock(); } catch { /* not locked */ } showSurvived(world.level, t, improved ? t : best, improved); }, 900);
@@ -325,6 +334,12 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     if (e.type === 'bounce') audio.play(e.big ? 'bounceBig' : 'bounce');
     if (e.type === 'hookSnap' || e.type === 'hookWait' || e.type === 'spit' || e.type === 'caught') audio.play(e.type);
     if (e.type === 'spawn' && Math.random() < 0.5) audio.play('spawn');
+    if (['inkShot', 'charge', 'levelUp', 'chest', 'hurt', 'bruteSpawn', 'hitBrute', 'dashWait'].includes(e.type)) audio.play(e.type);
+    if (e.type === 'hurt') hud.flash(`${'\u2665'.repeat(Math.max(0, e.hp))}`, 0.5);
+    if (e.type === 'pick') {   // a level or a chest: the run waits while you choose
+      try { document.exitPointerLock(); } catch { /* not locked */ }
+      showPick(e, UPGRADES, id => { if (pickUpgrade(world, id)) { hidePick(); requestLock(); } });
+    }
   }
 
   const start = (data = {}) => {
@@ -365,7 +380,8 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     view.sync(world, t);
     arms.update(world, view.camera, yaw, pitch, dt, t, look);
     const gm = ghostView.update(world, view.camera.position, dt, settings.ghost && mode === 'play');
-    if (world.surv) updateSurvivalStrip(mode === 'play' ? world : null, SURV); else updateRuleStrip(mode === 'play' ? world : null);
+    if (world.storm) updateStormStrip(mode === 'play' ? world : null, xpFor);
+    else if (world.surv) updateSurvivalStrip(mode === 'play' ? world : null, SURV); else updateRuleStrip(mode === 'play' ? world : null);
     hud.update(world, view.camera, mode === 'play' || mode === 'replay' ? look.speedK : 0, dt, settings, gm);
     film.update(dt);
     // speed blur and lines, pulled toward where you are heading

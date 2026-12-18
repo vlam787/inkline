@@ -11,13 +11,14 @@ export function createEnemy(def, id) {
 /** Which attacks can kill this enemy: a mirror turret only falls to its own shot deflected back. */
 export function killableBy(enemy, via) {
   if (enemy.type === 'mite' || enemy.type === 'spitter') return false;   // the survival swarm cannot be killed
+  if (enemy.type === 'grub' || enemy.type === 'brute') return false;     // Inkstorm's horde dies to swings and shots only
   if (enemy.type === 'mirror') return via === 'deflect';
   if (enemy.type === 'carapace') return via === 'stomp' || via === 'slam';   // armoured: land on its crown, or Slam
   return true;
 }
 
 export function canStrike(enemy, playerPos) {
-  if (enemy.type === 'mirror' || enemy.type === 'carapace' || enemy.type === 'mite' || enemy.type === 'spitter') return false;
+  if (['mirror', 'carapace', 'mite', 'spitter', 'grub', 'brute'].includes(enemy.type)) return false;
   if (enemy.type !== 'shield') return true;
   if (playerPos.y - enemy.pos.y >= 1) return true;
   const dx = playerPos.x - enemy.pos.x, dz = playerPos.z - enemy.pos.z;
@@ -76,6 +77,7 @@ export function updateProjectiles(list, playerPos, blocks, h, deflect = null) {
   const kills = [], parried = []; let caught = 0;
   for (let i = list.length - 1; i >= 0; i--) {
     const pr = list[i];
+    if (pr.friendly) continue;   // your own ink shots (Inkstorm) move themselves
     if (pr.reflected) {
       const t = pr.target;
       if (!t || !t.alive) { list.splice(i, 1); continue; }

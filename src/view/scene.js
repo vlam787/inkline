@@ -152,6 +152,18 @@ function makeEnemy(type, M) {
       const d = new THREE.Mesh(new THREE.ConeGeometry(0.06, l, 8).rotateX(Math.PI), M.liquid); d.position.set(x, -r - l / 2 + 0.08, 0.05); body.add(d);
     }
     if (type === 'floater') { const tail = new THREE.Mesh(new THREE.ConeGeometry(0.12, 1.4, 10).rotateX(Math.PI), M.liquid); tail.position.y = -r - 0.6; body.add(tail); }
+  } else if (type === 'grub') {
+    // Inkstorm horde: a squat ink slug that hops at you
+    const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 0.5, 6, 14).rotateX(Math.PI / 2), M.liquid); m.scale.set(1, 0.75, 1); body.add(m);
+    const o = new THREE.Mesh(new THREE.CapsuleGeometry(0.37, 0.52, 4, 10).rotateX(Math.PI / 2), M.outline); o.scale.set(1, 0.75, 1); body.add(o);
+    body.add(slit(0.2, 0.1, 0.6));
+  } else if (type === 'brute') {
+    // Inkstorm mini-boss: a hulking blot with two horns and a wide red eye
+    body.add(new THREE.Mesh(new THREE.IcosahedronGeometry(1.3, 4), M.liquid));
+    body.add(new THREE.Mesh(new THREE.IcosahedronGeometry(1.38, 2), M.outline));
+    body.add(slit(0.9, 0.25, 1.24));
+    for (const s of [-1, 1]) { const horn = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.1, 8), M.solid); horn.position.set(s * 0.75, 1.15, 0.2); horn.rotation.z = -s * 0.45; body.add(horn); }
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.03, 6, 72), M.glow); halo.rotation.x = Math.PI / 2; orbit.add(halo);
   } else if (type === 'mite') {
     // survival swarm: a small faceted ink burr, spines out, one red eye. It cannot be killed, only stood on
     body.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 1), M.liquid));

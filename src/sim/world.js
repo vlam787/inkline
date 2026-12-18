@@ -4,6 +4,7 @@ import { createPlayer, updatePlayer } from './player.js';
 import { createEnemy, canStrike, updateEnemies, updateProjectiles } from './enemies.js';
 import { medalFor, loadBest, saveBest } from './run.js';
 import { initSurvival, survivalBefore, survivalAfter } from './survival.js';
+import { initStorm, stormBefore, stormAfter } from './inkstorm.js';
 import { GF, createRecorder, recordGhost, finishGhost, loadGhost, saveGhost } from './ghost.js';
 import { createStyle, updateStyle } from './style.js';
 
@@ -27,8 +28,9 @@ function build(world) {
   world.ghostIdx = 0;
   world.gateOpen = !!world.level.puzzle;   // a puzzle's gate is open from the start: reaching it is the goal
   world.uses = {};
-  world.surv = null;
+  world.surv = null; world.storm = null;
   if (world.level.survival) initSurvival(world);
+  if (world.level.inkstorm) initStorm(world);
   world.state = 'ready';
   world.hitStop = 0;
   world.result = null;
@@ -79,6 +81,7 @@ function die(world, cause, evs) {
 export function stepWorld(world, input, frameDt) {
   const out = [];
   if (world.paused || world.state === 'dead' || world.state === 'finished') return out;
+  if (world.storm?.picking) return out;   // choosing an upgrade: the run waits
   // remember edge-triggered presses until a sim step consumes them
   for (const k of PRESS) if (input[k]) world.pending[k] = true;
   if (world.state === 'ready') {
@@ -96,7 +99,7 @@ export function stepWorld(world, input, frameDt) {
     world.pending = {};
     const forbidden = [];
     if (rulesOf(world)) for (const [move, key] of Object.entries(PRESS_OF)) if (stepIn[key] && usesLeft(world, move) <= 0) { stepIn[key] = false; forbidden.push({ type: 'forbidden', move }); }
-    const pre = world.surv ? survivalBefore(world, stepIn, h) : [];
+    const pre = world.surv ? survivalBefore(world, stepIn, h) : world.storm ? stormBefore(world, stepIn, h) : [];
     const ctx = { blocks: world.blocks, enemies: world.enemies, anchors: world.anchors, canStrike, aim: world.aim };
     const evs = updatePlayer(world.player, stepIn, ctx, h);
     // deflect: a short window to catch shots, then a cooldown
@@ -105,7 +108,9 @@ export function stepWorld(world, input, frameDt) {
     if (stepIn.deflectPressed && P0.deflectCd <= 0 && !P0.dead) { P0.deflectT = TUNE.deflectWindow; P0.deflectCd = TUNE.deflectMissCooldown; evs.push({ type: 'deflectSwing' }); }
     if (rulesOf(world)) { for (const e of evs) { const m = USE_OF_EVENT[e.type]; if (m) world.uses[m] = (world.uses[m] || 0) + 1; } evs.push(...forbidden); }
     if (world.surv) evs.push(...pre, ...survivalAfter(world, evs, h));
+    const stormEvs = world.storm ? [...pre, ...stormAfter(world, [...evs, ...pre], h)] : null;
     if (evs.some(e => e.type === 'kill' || (e.type === 'slamLand' && e.kills.length))) world.hitStop = TUNE.hitStop;
+    if (stormEvs) evs.push(...stormEvs);   // after the hit stop check: a horde mode can't freeze on every kill
     // bonus kills: optional risky targets that take time off the clock
     const bonusKills = evs.filter(e => e.type === 'kill' && e.enemy.bonus).length + evs.filter(e => e.type === 'slamLand').reduce((n, e) => n + e.kills.filter(k => k.bonus).length, 0);
     if (bonusKills) { world.time = Math.max(0, world.time - TUNE.bonusTime * bonusKills); evs.push({ type: 'bonus', count: bonusKills }); }
@@ -134,10 +139,10 @@ export function stepWorld(world, input, frameDt) {
       if (e.bonus) { world.time = Math.max(0, world.time - TUNE.bonusTime); evs.push({ type: 'bonus', count: 1 }); }
     }
     if (returned.length) evs.push(...updateStyle(world.style, evs.filter(e => e.type === 'kill' && e.via === 'deflect'), Math.hypot(bv.x, bv.z), 0));
-    if (world.player.dead) die(world, world.surv ? 'caught' : 'hazard', evs);
+    if (world.player.dead) die(world, world.surv ? 'caught' : world.storm ? 'overrun' : 'hazard', evs);
     else if (hitPlayer) die(world, 'shot', evs);
     else if (pos.y < world.level.killY) die(world, 'fall', evs);
-    if (world.state === 'running' && !world.surv) {
+    if (world.state === 'running' && !world.surv && !world.storm) {
       if (!world.gateOpen && world.enemies.every(e => !e.alive || e.bonus)) { world.gateOpen = true; evs.push({ type: 'gateOpen' }); }
       if (world.gateOpen && inGate(pos, world.level.gate)) {
         const medal = medalFor(world.time, world.level.medals);

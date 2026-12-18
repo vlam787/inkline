@@ -15,7 +15,7 @@ export function medalTag(m) { const s = el('span', `medal m-${m}`, MEDAL_NAME[m]
 
 /** Next medal worth chasing: Gold until earned, then the hidden Ace. */
 function nextTarget(level, best) {
-  if (level.survival) return 'Survive';
+  if (level.survival || level.inkstorm) return 'Survive';
   if (best && best.medal === 'ace') return `Best ${fmt(best.time)} · Ace`;
   if (best && best.medal === 'gold') return `Ace ${fmt(level.medals.ace)}`;
   return `Gold ${fmt(level.medals.gold)}`;

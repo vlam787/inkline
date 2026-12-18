@@ -45,3 +45,4 @@ and `git checkout main` to come back to the latest.
 | v3.5 | Watch any ghost in first person: Watch on each leaderboard row and on the results card; pause, restart, 1/4x to 2x |
 | v3.6 | Puzzle mode: six puzzles with move limits (no jumping, two Dashes, three strikes...), an intro card before each, a moves-left strip; bests saved locally |
 | v3.7 | Survival mode: The Inkwell arena with lifts and sliding platforms; an unkillable swarm (mites chase, spitters shoot); bounce on heads, Slam to launch; Dashes recharge, the hook lets go after 1.5 s and recharges for 3 s; longest run saved locally |
+| v3.8 | Inkstorm (in development): horde mode on The Blotted Field. Melee swing arc, Dash on a cooldown, kills charge piercing ink shots, hearts, XP levels with a pick of three upgrades, Brutes that drop chests |

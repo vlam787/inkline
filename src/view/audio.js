@@ -188,6 +188,15 @@ export function createAudio() {
     breakFloor: () => { thump(140, 32, 0.5, 0.9); crunchBurst(R(380, 520), 0.35, 1.0, 0, 0.9); crunchBurst(R(900, 1300), 0.22, 0.7, 0.05, 0.7); sweep('bandpass', 3000, 400, 0.28, 0.45, 0.8, 0, true); sweep('highpass', 6000, 3000, 0.15, 0.15, 1, 0.04); duck(0.5); },
     grapple: () => { sweep('bandpass', 1200, 5000, 0.12, 0.18, 4); ring(R(2200, 2800), 0.18, 0.04); tone('square', 180, 120, 0.05, 0.05); },
     pierce: () => { click(0.4, 2600); thump(160, 38, 0.3, 0.75); crunchBurst(R(1100, 1400), 0.1, 1.0, 0, 0.8); duck(0.55); },
+    // ---- inkstorm ----
+    inkShot: () => { sweep('bandpass', R(2500, 3200), R(700, 900), 0.16, 0.35, 4); thump(R(140, 160), 70, 0.1, 0.4); },
+    charge: () => { tone('sine', R(880, 920), R(1300, 1400), 0.12, 0.08); },
+    levelUp: () => { for (const [i, f] of [[0, 523], [1, 659], [2, 784], [3, 1047]]) tone('triangle', f, f, 0.18, 0.12, i * 0.07); },
+    chest: () => { for (const [i, f] of [[0, 392], [1, 523], [2, 659], [3, 784], [4, 1047]]) tone('square', f, f, 0.14, 0.06, i * 0.06); ring(2093, 0.6, 0.08, 0.3); },
+    hurt: () => { thump(90, 40, 0.25, 0.9); crunchBurst(R(500, 700), 0.1, 0.8); duck(0.5, 0.3); },
+    bruteSpawn: () => { thump(60, 30, 0.8, 0.9); sweep('lowpass', 120, 600, 0.8, 0.3, 3, 0, true, 0.5, 0.4); },
+    hitBrute: () => { thump(R(90, 110), 50, 0.1, 0.6); click(0.4, R(1200, 1600)); },
+    dashWait: () => { click(0.2, 600); },
     // ---- survival ----
     bounce: () => { thump(R(170, 200), 70, 0.14, 0.7); sweep('bandpass', R(500, 700), R(2600, 3200), 0.16, 0.3, 3); click(0.3, R(2600, 3000)); },   // springing off a head
     bounceBig: () => { thump(110, 40, 0.3, 0.9); sweep('bandpass', 300, 4200, 0.3, 0.4, 2); ring(R(700, 800), 0.4, 0.1); duck(0.4, 0.25); },
