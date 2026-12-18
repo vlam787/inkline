@@ -11,11 +11,12 @@ export function createEnemy(def, id) {
 /** Which attacks can kill this enemy: a mirror turret only falls to its own shot deflected back. */
 export function killableBy(enemy, via) {
   if (enemy.type === 'mirror') return via === 'deflect';
+  if (enemy.type === 'carapace') return via === 'stomp' || via === 'slam';   // armoured: land on its crown, or Slam
   return true;
 }
 
 export function canStrike(enemy, playerPos) {
-  if (enemy.type === 'mirror') return false;
+  if (enemy.type === 'mirror' || enemy.type === 'carapace') return false;
   if (enemy.type !== 'shield') return true;
   if (playerPos.y - enemy.pos.y >= 1) return true;
   const dx = playerPos.x - enemy.pos.x, dz = playerPos.z - enemy.pos.z;

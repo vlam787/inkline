@@ -261,12 +261,21 @@ export function updatePlayer(p, input, ctx, h) {
     }
   }
   if (p.dash) {
-    // a Dash Line cuts through anything in its way, shields included
+    // a Dash Line cuts through anything in its way, shields included; a Carapace's armour throws you back
     for (const e of ctx.enemies) {
       if (!e.alive) continue;
       const dx = e.pos.x - b.pos.x, dz = e.pos.z - b.pos.z;
-      if (Math.hypot(dx, dz) <= TUNE.dashHitRadius && Math.abs(e.pos.y - b.pos.y) <= 1.6) killEnemy(p, e, evs, 'dash');
+      if (Math.hypot(dx, dz) > TUNE.dashHitRadius || Math.abs(e.pos.y - b.pos.y) > 1.6) continue;
+      if (e.type === 'carapace') {
+        const l = Math.hypot(dx, dz) || 1;
+        b.vel.x = -dx / l * 7; b.vel.z = -dz / l * 7; b.vel.y = 5; b.onGround = false;
+        evs.push({ type: 'blocked', enemy: e });
+        p.dash = null; break;
+      }
+      killEnemy(p, e, evs, 'dash');
     }
+  }
+  if (p.dash) {
     p.dash.t -= h; if (p.dash.t <= 0) p.dash = null;
   }
   if (p.slamming && b.onGround) {
@@ -285,6 +294,20 @@ export function updatePlayer(p, input, ctx, h) {
       b.vel.y = input.jumpHeld ? TUNE.jumpVel * 1.2 : 0;
       if (input.jumpHeld) { b.onGround = false; p.jumped = false; }
       evs.push({ type: 'slamLand', kills });
+    }
+  }
+  // --- a stomp: come down on a Carapace's crown. It costs nothing, kills it, and bounces you up ---
+  if (!b.onGround && b.vel.y < 0 && !p.slamming) {
+    const feet = b.pos.y - TUNE.bodyHalf.y;
+    for (const e of ctx.enemies) {
+      if (!e.alive || e.type !== 'carapace') continue;
+      const crown = e.pos.y + TUNE.crownHeight;
+      if (Math.hypot(e.pos.x - b.pos.x, e.pos.z - b.pos.z) > TUNE.stompRadius || feet > crown + 0.35 || feet < crown - 0.9) continue;
+      if (killEnemy(p, e, evs, 'stomp')) {
+        b.vel.y = TUNE.stompBounce; p.jumped = false; p.airStrokeUsed = false;
+        evs.push({ type: 'stomp', enemy: e });
+        break;
+      }
     }
   }
   if (b.onGround && b.vel.y <= 0) { p.jumped = false; p.airStrokeUsed = false; }

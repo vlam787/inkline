@@ -24,6 +24,9 @@ export const TUNE = {
   dashTaper: 0.4,         // share of the speed above a normal dash that eases off during the dash
   overspeedBleed: 0.22,   // s: after a dash, speed above a normal dash fades with this time constant
   dashHitRadius: 1.5,     // m: a dash knocks out any enemy this close
+  stompRadius: 1.2,       // m: land this close to a Carapace's crown (across) to stomp it
+  crownHeight: 0.55,      // m above a Carapace's centre: the top of its crown
+  stompBounce: 13,        // m/s up after a stomp
   crackSpeed: 24,         // m/s: hitting a cracked wall this fast (or mid-dash) smashes it
   slamRadius: 3,          // m
   slamSpeed: 50,          // m/s downward

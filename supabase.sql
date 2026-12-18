@@ -19,16 +19,22 @@ alter table public.runs add constraint runs_level_time_ok check (
       when 'first-line' then 5.2
       when 'ink-well' then 6.7
       when 'full-page' then 7.7
+      when 'hook-and-eye' then 4
+      when 'hard-cover' then 2.5
+      when 'return-address' then 3.2
       when 'switchback' then 5
       when 'breakthrough' then 4.7
       when 'kerning' then 6.5
       when 'spiral-bound' then 6.5
+      when 'hanging-indent' then 5.5
       when 'folio' then 6.5
       when 'watermark' then 7.2
       when 'gatefold' then 6
+      when 'ligature' then 6.2
       when 'colophon' then 6.7
       when 'errata' then 6.7
       when 'signature' then 7.2
+      when 'leading' then 8
       when 'bleedthrough' then 9.2
       when 'last-proof' then 15.5
       else null end

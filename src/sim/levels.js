@@ -1,5 +1,6 @@
 import { TUNE } from './config.js';
 import { STAGE_DEFS } from './stages.js';
+import { course } from './course.js';
 
 // Levels are built from "beats": short pieces that each teach or test one thing.
 // Forward is -z. The builder keeps a cursor: the z where the last platform ended and its top height.
@@ -233,7 +234,44 @@ function stretch(l, k) {
 }
 for (const l of TUTORIALS) { delete l.z; delete l.top; delete l.lastLen; stretch(l, LEVEL_STRETCH); l.shortcuts = []; }
 
-const ALL = [...TUTORIALS, ...STAGES];
+// ---- the v3.1 tutorials: one move each, built at today's speed with the course builder (so not stretched) ----
+const lesson = (id, name, startInk, clean, hint, build) => {
+  const B = build(course(`${id}-`)).done(), tops = B.blocks.map(b => b.max[1]);
+  const l = { id, name, startInk, killY: Math.floor(Math.min(...tops)) - 18, spawn: [0, HY, 0], hint, ...B, medals: medalsFrom(clean), tutorial: true };
+  recentre(l); return l;
+};
+const LESSONS = [
+  lesson('hook-and-eye', 'Hook and Eye', 1, 10.1,
+    'E = Grapple. Look at a ring or beam and hold E to swing; let go past it, or jump off for a boost. To climb, Up Stroke at the top of the swing.',
+    C => C.pad(16)
+      .pad(14, { blots: [[0.6]] })
+      .rings(1, 16, 7, 16).bonus(-14, 4, 3)
+      .pad(12, { blots: [[0.5]] })
+      .rings(2, 16, 7, 16).bonus(-3, -4, 4)
+      .swing(20, { height: 9, land: 16, hookFrom: 13 }).bonus(-20, 0, -2)
+      .pad(20, { blots: [[0.25]] })
+      .swing(24, { height: 14, rise: 7, land: 14, hookFrom: 13 })
+      .gate()),
+  lesson('hard-cover', 'Hard Cover', 0, 7.1,
+    'Shells shrug off strikes and Dashes. Jump and land on the glowing crown to crack them: it costs no Ink, gives you one, and bounces you up.',
+    C => C.pad(16)
+      .pad(20).carapace(0.6).bonus(-4, 5, 3)
+      .pad(18, { blots: [[0.3]] }).carapace(0.75).bonus(-2, -5, 3)
+      .ledge(3.5, 18).carapace(0.7).bonus(4, 0, 5)
+      .pad(10)
+      .gate()),
+  lesson('return-address', 'Return Address', 1, 8.6,
+    'Mirrors only die to their own shot. Right-click (Deflect) just as a shot reaches you to send it straight back. It works on every shot.',
+    C => C.pad(24).mirror(10, 0, 0).bonus(-6, 5, 3)
+      .pad(20, { blots: [[0.3]] }).mirror(12, 3, 2).bonus(-6, -5, 3)
+      .pad(20).mirror(10, -3, 3).bonus(4, 4, 4)
+      .pad(14)
+      .gate()),
+];
+
+/** how many levels at the front of the list are tutorials */
+export const TUTORIAL_COUNT = TUTORIALS.length + LESSONS.length;
+const ALL = [...TUTORIALS, ...LESSONS, ...STAGES];
 export const LEVELS = ALL;
 
 const H = TUNE.bodyHalf;

@@ -32,6 +32,7 @@ function landing(blocks, pos, vel) {
  * route: array of steps
  *  { kill: i }            strike enemy i (by index)
  *  { slamKill: i }        slam onto enemy i
+ *  { stomp: i }           jump and land on enemy i's crown (a Carapace)
  *  { to: [x,y,z] }        walk/jump to a point
  *  { slam: [x,z] }        go above x,z and slam (breaks scribble floors)
  *  { grapple: 'id' }      grapple the anchor with this id
@@ -50,7 +51,7 @@ export function runRoute(level, route, { maxTime = 120, debug = false, storage }
     const gate = w.level.gate;
     let goal, wantEnemy = null, anchor = null;
     if (!step) goal = { x: (gate.min[0] + gate.max[0]) / 2, y: gate.min[1] + HY, z: (gate.min[2] + gate.max[2]) / 2 };
-    else if (step.kill !== undefined || step.slamKill !== undefined || step.killAbove !== undefined) { wantEnemy = w.enemies[step.kill ?? step.slamKill ?? step.killAbove]; goal = wantEnemy.pos; }
+    else if (step.kill !== undefined || step.slamKill !== undefined || step.killAbove !== undefined || step.stomp !== undefined) { wantEnemy = w.enemies[step.kill ?? step.slamKill ?? step.killAbove ?? step.stomp]; goal = wantEnemy.pos; }
     else if (step.to) goal = { x: step.to[0], y: step.to[1], z: step.to[2] };
     else if (step.slam) goal = { x: step.slam[0], y: pos.y, z: step.slam[1] };
     else if (step.grapple) { anchor = w.anchors.find(a => a.id === step.grapple); goal = anchor.pos; }
@@ -71,7 +72,12 @@ export function runRoute(level, route, { maxTime = 120, debug = false, storage }
 
     if (wantEnemy) {
       if (!wantEnemy.alive) { i++; continue; }
-      if (step.slamKill !== undefined) {
+      if (step.stomp !== undefined) {
+        // a full held jump carries about half a second per 14 m/s before it comes down through crown height
+        const sp = Math.hypot(b.vel.x, b.vel.z), reach = Math.max(3, sp * 0.5);
+        if (b.onGround && hd <= reach && hd > 1.5) inp.jumpPressed = true;
+        else if (onEdge) inp.jumpPressed = true;
+      } else if (step.slamKill !== undefined) {
         if (hd < 1.0 && !b.onGround && !p.slamming) inp.slamPressed = true;
         else if (b.onGround && hd < 3) inp.jumpPressed = true;
         else if (onEdge) inp.jumpPressed = true;
@@ -154,9 +160,11 @@ export function runRoute(level, route, { maxTime = 120, debug = false, storage }
           else inp.grappleHeld = false;                                          // already level with it: just let go
         }
       } else if (step.grapple && p.anchor === anchor && !p.lunge) { inp.grapplePressed = true; inp.grappleHeld = true; grappling = true; }
-      else if (step.hook && !b.onGround && !p.lunge && p.hookCd <= 0 && p.hookAim &&
+      else if (step.hook && !b.onGround && !p.lunge && p.hookCd <= 0 && p.hookAim && hd < (step.hookFrom ?? Infinity) &&
                Math.hypot(p.hookAim.x - goal.x, p.hookAim.y - goal.y, p.hookAim.z - goal.z) < 2) { inp.grapplePressed = true; inp.grappleHeld = true; grappling = true; }
       else if (onEdge) inp.jumpPressed = true;
+      // coming in hot (off another swing or the rings): ease off on the ground so the hook catches the beam
+      else if (step.hook && b.onGround && Math.hypot(b.vel.x, b.vel.z) > 17 && !grappling) inp.move = { x: 0, z: 0 };
     } else if (step && step.dashAt !== undefined) {
       if (pos.z < step.dashAt) {
         if (b.onGround) inp.jumpPressed = true; else if (b.vel.y < 4) { inp.dashPressed = true; i++; }

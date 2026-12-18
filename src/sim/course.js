@@ -91,14 +91,14 @@ export function course(prefix) {
       C.pad(len, { w }); return C;
     },
     /** a gap with a beam high over it: hook the beam's underside and swing across */
-    swing(gap, { height = 9, land = 12, rise = 0, beamW = 7 } = {}) {
+    swing(gap, { height = 9, land = 12, rise = 0, beamW = 7, hookFrom } = {}) {
       const y = c.top + height;
       rect(gap * 0.45 - 0.7, gap * 0.45 + 0.7, -beamW, beamW, y, y + 1.4);
-      L.route.push({ hook: pt(gap * 0.45, 0, y) });
+      L.route.push(hookFrom ? { hook: pt(gap * 0.45, 0, y), hookFrom } : { hook: pt(gap * 0.45, 0, y) });
       advance(gap); C.pad(land, { top: c.top + rise, w: 6 }); return C;
     },
     /** rings over a void: grapple from one to the next */
-    rings(count, spacing = 16, height = 7, land = 18) {
+    rings(count, spacing = 16, height = 7, land = 18, rise = 0) {
       let a = 0;
       for (let i = 0; i < count; i++) {
         a += spacing - (i === 0 ? 4 : 0);
@@ -106,7 +106,7 @@ export function course(prefix) {
         L.anchors.push({ id, pos: pt(a, 0, c.top + height) });
         L.route.push({ grapple: id });
       }
-      advance(a + 12); C.pad(land, { w: 6 }); return C;
+      advance(a + 12); C.pad(land, { w: 6, top: c.top + rise }); return C;
     },
     /** a scribbled floor over a lower chamber: Slam through, clear it, climb the steps back up */
     drop(len, below = 2) {
@@ -128,6 +128,8 @@ export function course(prefix) {
     },
     /** a sentry on the last platform (fraction of its length back from the cursor) */
     scribbler(f, b = 0) { L.route.push({ kill: enemy('scribbler', -c.lastLen * (1 - f), b, on(c.top)) }); return C; },
+    /** a Carapace on the last platform (fraction of its length back from the cursor): land on its crown */
+    carapace(f, b = 0) { L.route.push({ stomp: enemy('carapace', -c.lastLen * (1 - f), b, on(c.top)) }); return C; },
     /** a mirror turret only a deflected shot can kill: stand where it can see you and send its shot back */
     mirror(a, b = 0, dy = 0) { L.route.push({ deflect: enemy('mirror', a, b, on(c.top) + dy) }); return C; },
     /** low cover `from` metres into the last platform */

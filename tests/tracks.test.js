@@ -54,8 +54,8 @@ test('the first track is the original soundtrack, unchanged', () => {
 });
 
 test('tutorials keep the original track; stages rotate through all six with no repeats back to back', () => {
-  for (const i of [0, 1, 2]) assert.equal(stageTrack(i), TRACKS[0].id);
-  const stages = Array.from({ length: 12 }, (_, k) => stageTrack(k + 3));
+  for (const i of [0, 1, 2, 3, 4, 5]) assert.equal(stageTrack(i), TRACKS[0].id);
+  const stages = Array.from({ length: 15 }, (_, k) => stageTrack(k + 6));
   assert.equal(new Set(stages).size, 6);
   for (let k = 1; k < stages.length; k++) assert.notEqual(stages[k], stages[k - 1]);
 });

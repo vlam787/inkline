@@ -176,6 +176,26 @@ function makeEnemy(type, M) {
       const rim = new LineSegments2(plateRim(0.9 * grow, 0.7 * grow, 0.7 * grow, -0.6, 1.2), mat);
       rim.position.copy(plate.position); body.add(rim);
     }
+  } else if (type === 'carapace') {
+    // an armoured beetle-dome: overlapping ink plates, a red visor slit, stubby legs, and on top a glowing
+    // crown ring with a spike in it: the one place to hit it (land on it)
+    const shell = new THREE.Group(); shell.position.y = -0.35; body.add(shell);
+    shell.add(new THREE.Mesh(new THREE.SphereGeometry(0.85, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), M.solid));
+    shell.add(new THREE.Mesh(new THREE.SphereGeometry(0.9, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), M.hull));
+    for (let k = 0; k < 3; k++) {   // plate seams
+      const seam = new THREE.Mesh(new THREE.TorusGeometry(0.86 * Math.cos(0.35 + k * 0.38), 0.03, 6, 48), M.plate);
+      seam.rotation.x = Math.PI / 2; seam.position.y = 0.86 * Math.sin(0.35 + k * 0.38); shell.add(seam);
+    }
+    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.98, 0.16, 32, 1, true), M.solid); skirt.position.y = 0.02; shell.add(skirt);
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * Math.PI * 2 + Math.PI / 6, leg = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.45, 6).rotateX(Math.PI), M.solid);
+      leg.position.set(Math.cos(a) * 0.8, -0.15, Math.sin(a) * 0.8); leg.rotation.z = Math.cos(a) * 0.4; leg.rotation.x = -Math.sin(a) * 0.4; shell.add(leg);
+    }
+    const visor = slit(0.5, 0.3, 0.78); visor.position.y = -0.05; body.add(visor);
+    const crown = new THREE.Group(); crown.name = 'crown'; crown.position.y = 0.52; body.add(crown);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.07, 10, 40), M.glow); ring.rotation.x = Math.PI / 2; crown.add(ring);
+    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.38, 8), M.glow); spike.position.y = 0.12; crown.add(spike);
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.02, 6, 48), M.glow); halo.name = 'crownHalo'; halo.rotation.x = Math.PI / 2; crown.add(halo);
   } else if (type === 'mirror') {
     // a mirror turret: a pale faceted lens in a black frame, on a plinth, ringed by orbiting shards, with a red
     // eye that charges before each shot. Only its own shot sent back breaks it, so it looks hard and glassy
@@ -466,6 +486,11 @@ export function createScene(canvas) {
       if (e.type === 'blot') body.position.y = br * 0.06;
       orbit.rotation.y = t * 1.6 + e.pos.z;
       if (e.bonus) body.children.forEach(c => { if (c.name === 'bonusRing') c.rotation.z = t * (c.geometry.parameters.radius > 1.3 ? -1.1 : 0.8); });
+      if (e.type === 'carapace') {
+        g.rotation.y = 0;   // it doesn't turn to watch you
+        const halo = body.getObjectByName('crownHalo'), k = (t * 1.2 + e.pos.x * 0.1) % 1;
+        halo.scale.setScalar(0.7 + k * 1.1); halo.visible = k < 0.85;
+      }
       if (e.type === 'scribbler' || e.type === 'mirror') {
         const aim = body.getObjectByName('aim');
         look.set(pp.x, pp.y + 0.4, pp.z); aim.lookAt(look);

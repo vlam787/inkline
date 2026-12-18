@@ -8,6 +8,70 @@ import { course } from './course.js';
 const S = (id, name, startInk, clean, hint, build) => ({ id, name, startInk, clean, hint, build: () => build(course(`${id}-`)).done() });
 
 const DEFS = [
+  // ---- the grapple stages: every climb is a void you can't strike across with its far side 7 m or more higher.
+  //      A jump, Up Stroke and mantle reach about 6.3 m, so only a swing (plus the Up Stroke at its top) gets you up.
+  //      Each climb costs that 1 Ink, so a blot early on the pad before it refills you ----
+  S('hanging-indent', 'Hanging Indent', 1, 14.3, 'Hook the beams and swing up. A Dash will not get you there. Up Stroke at the top of the swing.', C => C
+    .pad(16)
+    .turn('right')
+    .pad(20, { blots: [[0.25]] }).bonus(-6, -6, 4)
+    .swing(24, { height: 14, rise: 7, land: 16, hookFrom: 13 })
+    .bonus(-24, 0, -3)                 // low under the beam: drop off the swing for it
+    .turn('left')
+    .pad(18, { blots: [[0.25]] })
+    .rings(2, 16, 9, 16, 7)
+    .bonus(-30, 5, 0)
+    .turn('left')
+    .pad(20, { blots: [[0.25]] })
+    .swing(26, { height: 16, rise: 8, land: 16, hookFrom: 13 })
+    .bonus(-4, 4, 5)
+    .turn('right')
+    .pad(18, { blots: [[0.25]] })
+    .swing(24, { height: 14, rise: 7, land: 12, hookFrom: 13 })
+    .gate()),
+
+  S('ligature', 'Ligature', 1, 15.1, 'Ring to beam to ring, climbing all the way. Land on the shell to crack it.', C => C
+    .pad(16)
+    .rings(2, 16, 9, 16, 7)
+    .bonus(-30, -5, 0)
+    .turn('left')
+    .pad(22, { blots: [[0.2]] }).carapace(0.5)
+    .swing(24, { height: 14, rise: 7, land: 16, hookFrom: 13 })
+    .bonus(-24, 0, -3)
+    .turn('right')
+    .pad(20, { blots: [[0.25]] })
+    .swing(26, { height: 15, rise: 7, land: 16, hookFrom: 13 })
+    .turn('right')
+    .pad(18, { blots: [[0.25]] })
+    .rings(3, 15, 9, 16, 7)
+    .bonus(-4, -4, 5)
+    .turn('left')
+    .pad(12, { blots: [[0.5]] })
+    .gate()),
+
+  S('leading', 'Leading', 1, 19.0, 'Two beams, three rings, the shell, and the highest swing yet.', C => C
+    .pad(16)
+    .swing(24, { height: 14, rise: 7, land: 16, hookFrom: 13 })
+    .bonus(-24, 0, -3)
+    .turn('left')
+    .pad(20, { blots: [[0.25]] })
+    .swing(24, { height: 14, rise: 7, land: 16, hookFrom: 13 })
+    .turn('right')
+    .pad(18, { blots: [[0.25]] })
+    .rings(3, 15, 9, 16, 7)
+    .bonus(-40, 5, 0)
+    .turn('right')
+    .pad(22, { blots: [[0.2]] }).carapace(0.5)
+    .pad(20, { blots: [[0.25]] })
+    .swing(26, { height: 16, rise: 8, land: 16, hookFrom: 13 })
+    .bonus(-4, 4, 5)
+    .turn('left')
+    .pad(18, { blots: [[0.25]] })
+    .rings(2, 16, 9, 16, 7)
+    .turn('left')
+    .pad(12, { blots: [[0.5]] })
+    .gate()),
+
   S('switchback', 'Switchback', 1, 12.91, 'Right, left, back the way you came. Or Dash straight across the gap.', C => C
     .pad(16)
     .turn('right')
@@ -313,6 +377,6 @@ const DEFS = [
 ];
 
 // easiest first: turns and cracks, then towers and swings, then everything at once
-const ORDER = ['switchback', 'breakthrough', 'kerning', 'spiral-bound', 'folio', 'watermark',
-  'gatefold', 'colophon', 'errata', 'signature', 'bleedthrough', 'last-proof'];
+const ORDER = ['switchback', 'breakthrough', 'kerning', 'spiral-bound', 'hanging-indent', 'folio', 'watermark', 'gatefold',
+  'ligature', 'colophon', 'errata', 'signature', 'leading', 'bleedthrough', 'last-proof'];
 export const STAGE_DEFS = ORDER.map(id => DEFS.find(d => d.id === id));

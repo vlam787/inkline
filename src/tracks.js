@@ -222,8 +222,9 @@ export const trackById = id => TRACKS.find(t => t.id === id) || null;
 
 // stages rotate through every track (two stages each); the tutorials keep the original
 const STAGE_ORDER = ['margin-glow', 'paper-cut', 'acid-overprint', 'blackletter', 'deadline-rush', 'wet-ink'];
-/** The track that belongs to the level at this index (0..2 are the tutorials). */
-export const stageTrack = index => index < 3 ? TRACKS[0].id : STAGE_ORDER[(index - 3) % STAGE_ORDER.length];
+/** The track that belongs to the level at this index (the first TUTORIALS are the tutorials). */
+export const TUTORIALS = 6;
+export const stageTrack = index => index < TUTORIALS ? TRACKS[0].id : STAGE_ORDER[(index - TUTORIALS) % STAGE_ORDER.length];
 
 /** The jukebox choice ('stage', or a track id that plays on every stage) → the track to play. */
 export const resolveTrack = (choice, index) => trackById(choice) ? choice : stageTrack(index);
