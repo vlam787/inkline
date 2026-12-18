@@ -23,6 +23,9 @@ function support(blocks, x, z, belowY) {
  *  { slam: [x,z] }        go above x,z and slam (breaks scribble floors)
  *  { grapple: 'id' }      grapple the anchor with this id
  *  { dashAt: z }          dash when passing z (for long gaps)
+ *  { dashFrom, dashTo, jump }  run to dashFrom, (jump,) then Dash toward dashTo (gaps, cracked walls)
+ *  { hook: [x,y,z] }      fire the grappling hook at that point (a beam) and swing on past it
+ *  { deflect: i }         face mirror turret i and send its shot back
  * Returns { finished, time, log, world }.
  */
 export function runRoute(level, route, { maxTime = 120, debug = false, storage } = {}) {
@@ -38,6 +41,9 @@ export function runRoute(level, route, { maxTime = 120, debug = false, storage }
     else if (step.to) goal = { x: step.to[0], y: step.to[1], z: step.to[2] };
     else if (step.slam) goal = { x: step.slam[0], y: pos.y, z: step.slam[1] };
     else if (step.grapple) { anchor = w.anchors.find(a => a.id === step.grapple); goal = anchor.pos; }
+    else if (step.hook) { anchor = { pos: { x: step.hook[0], y: step.hook[1], z: step.hook[2] } }; goal = anchor.pos; }
+    else if (step.dashFrom) { const q = (step.phase ?? 0) === 0 ? step.dashFrom : step.dashTo; goal = { x: q[0], y: q[1], z: q[2] }; }
+    else if (step.deflect !== undefined) { wantEnemy = null; goal = w.enemies[step.deflect].pos; }
     else if (step.dashAt !== undefined) goal = { x: 0, y: pos.y, z: step.dashAt - 10 };
     const dx = goal.x - pos.x, dy = goal.y - pos.y, dz = goal.z - pos.z;
     const hd = Math.hypot(dx, dz), d3 = Math.hypot(dx, dy, dz);
@@ -63,8 +69,9 @@ export function runRoute(level, route, { maxTime = 120, debug = false, storage }
       } else if (p.target === wantEnemy && !p.lunge) inp.strikePressed = true;
       else if (onEdge || (b.onGround && dy > 1.6 && hd < 6)) inp.jumpPressed = true;
     } else if (step && step.to) {
-      if (hd < 1.2 && Math.abs(dy) < 1.5) { i++; continue; }
-      if (onEdge || (b.onGround && dy > 0.8 && hd < 4)) inp.jumpPressed = true;
+      if ((hd < (step.corner ? 3 : 1.2)) && Math.abs(dy) < 1.5) { i++; continue; }
+      if (step.corner && b.onGround) { /* cutting a corner: never jump off its far side */ }
+      else if (onEdge || (b.onGround && dy > 0.8 && hd < 4)) inp.jumpPressed = true;
       // a ledge taller than a jump: Up Stroke near the apex
       else if (!b.onGround && dy > 1.6 && b.vel.y < 1.5 && !p.airStrokeUsed && p.ink > 0) inp.jumpPressed = true;
       const slow = Math.min(1, hd / 3); inp.move = { x: inp.move.x * slow, z: inp.move.z * slow };
@@ -73,7 +80,25 @@ export function runRoute(level, route, { maxTime = 120, debug = false, storage }
       else if (b.onGround && hd < 1.0 && step.started) { i++; continue; }
       else if (hd < 1.0 && !b.onGround && !step.started) { inp.slamPressed = true; step.started = true; }
       else if (b.onGround && hd < 2.5) inp.jumpPressed = true;
-    } else if (step && step.grapple) {
+    } else if (step && step.dashFrom) {
+      const ph = step.phase ?? 0;
+      if (ph === 0) {
+        if (hd < 1.5 && Math.abs(dy) < 1.5) {
+          if (step.jump) { if (b.onGround) { inp.jumpPressed = true; step.phase = 1; } }
+          else { inp.dashPressed = true; step.phase = 2; }
+        } else if (onEdge) inp.jumpPressed = true;
+      } else if (ph === 1) {
+        if (!b.onGround && b.vel.y < 4) { inp.dashPressed = true; step.phase = 2; }
+      } else if (!p.dash && t > 0) {
+        if (b.onGround || hd < 2) { step.phase = 0; i++; continue; }
+      }
+    } else if (step && step.deflect !== undefined) {
+      const e = w.enemies[step.deflect];
+      if (!e.alive) { i++; continue; }
+      if (hd < 11) inp.move = { x: 0, z: 0 };          // stand where it can see you
+      const near = w.projectiles.find(pr => !pr.reflected && Math.hypot(pr.pos.x - pos.x, pr.pos.y - pos.y, pr.pos.z - pos.z) < TUNE.deflectRadius * 0.8);
+      if (near && p.deflectCd <= 0) inp.deflectPressed = true;
+    } else if (step && (step.grapple || step.hook)) {
       // swing: hook the ring, hold E facing on down the course, let go past the ring as the arc levels out
       const hookPending = w.hitStop > 0 || (w.pending && w.pending.grapplePressed);   // the press waits out a hit stop
       if (grappling && !p.grapple && !hookPending) { grappling = false; i++; continue; }
@@ -85,7 +110,10 @@ export function runRoute(level, route, { maxTime = 120, debug = false, storage }
         const nextPos = !nx ? { x: (gate2.min[0] + gate2.max[0]) / 2, z: (gate2.min[2] + gate2.max[2]) / 2 }
           : nx.grapple ? w.anchors.find(a => a.id === nx.grapple).pos
           : nx.to ? { x: nx.to[0], z: nx.to[2] }
-          : (nx.kill ?? nx.slamKill ?? nx.killAbove) !== undefined ? w.enemies[nx.kill ?? nx.slamKill ?? nx.killAbove].pos
+          : nx.hook ? { x: nx.hook[0], z: nx.hook[2] }
+          : nx.dashFrom ? { x: nx.dashFrom[0], z: nx.dashFrom[2] }
+          : nx.slam ? { x: nx.slam[0], z: nx.slam[1] }
+          : (nx.kill ?? nx.slamKill ?? nx.killAbove ?? nx.deflect) !== undefined ? w.enemies[nx.kill ?? nx.slamKill ?? nx.killAbove ?? nx.deflect].pos
           : { x: anchor.pos.x, z: anchor.pos.z - 10 };
         let dirX = nextPos.x - anchor.pos.x, dirZ = nextPos.z - anchor.pos.z; const dl = Math.hypot(dirX, dirZ) || 1; dirX /= dl; dirZ /= dl;
         const ax = anchor.pos.x - pos.x, az = anchor.pos.z - pos.z;
@@ -96,7 +124,9 @@ export function runRoute(level, route, { maxTime = 120, debug = false, storage }
           if (step.jumpOff ?? (pos.y < anchor.pos.y)) inp.jumpPressed = true;   // still under the ring: jump off for the boost
           else inp.grappleHeld = false;                                          // already level with it: just let go
         }
-      } else if (p.anchor === anchor && !p.lunge) { inp.grapplePressed = true; inp.grappleHeld = true; grappling = true; }
+      } else if (step.grapple && p.anchor === anchor && !p.lunge) { inp.grapplePressed = true; inp.grappleHeld = true; grappling = true; }
+      else if (step.hook && !b.onGround && !p.lunge && p.hookCd <= 0 && p.hookAim &&
+               Math.hypot(p.hookAim.x - goal.x, p.hookAim.y - goal.y, p.hookAim.z - goal.z) < 2) { inp.grapplePressed = true; inp.grappleHeld = true; grappling = true; }
       else if (onEdge) inp.jumpPressed = true;
     } else if (step && step.dashAt !== undefined) {
       if (pos.z < step.dashAt) {
