@@ -17,6 +17,7 @@ export const SPEC = {
   muteUnfocused: { group: 'Audio', label: 'Mute when the game is not focused', type: 'bool', def: true },
   filmEffects:   { group: 'Display', label: 'Film grain and vignette', type: 'num', min: 0, max: 1, step: 0.05, def: 0.6 },
   speedLines:    { group: 'Display', label: 'Speed lines', type: 'bool', def: true },
+  motionBlur:    { group: 'Display', label: 'Motion blur and colour fringe', type: 'num', min: 0, max: 1, step: 0.05, def: 0.7 },
   quality:       { group: 'Display', label: 'Render quality', type: 'choice', options: ['low', 'medium', 'high'], def: 'high' },
   styleMeter:    { group: 'Display', label: 'Style, speed and combo meter', type: 'bool', def: true },
   ghost:         { group: 'Display', label: 'Ghost of your best run', type: 'bool', def: true },

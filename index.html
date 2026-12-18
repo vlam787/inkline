@@ -81,7 +81,7 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block}
 @keyframes spin{to{transform:rotate(360deg)}}
 #hint{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);max-width:min(660px,90vw);text-align:center;font-size:15px;padding:8px 18px}
 #flash{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);font:700 40px "Space Grotesk",sans-serif;letter-spacing:6px;text-transform:uppercase;color:var(--ink);text-shadow:0 0 14px var(--paper);opacity:0;transition:opacity .2s}
-#speedlines{position:absolute;inset:0;opacity:0;background-size:cover;background-position:center}
+#speedlines{position:absolute;inset:0;width:100%;height:100%}
 #inksplash{position:absolute;inset:0;opacity:0;background-size:cover;background-position:center;transition:opacity .45s ease-out}
 #film{position:fixed;inset:0;pointer-events:none}
 #grain{position:absolute;inset:-50%;opacity:.035;mix-blend-mode:multiply;background-size:220px 220px}
@@ -154,7 +154,7 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
 <div id="loading">LOADING</div>
 <canvas id="game"></canvas>
 <div id="hud">
-  <div id="speedlines"></div>
+  <canvas id="speedlines"></canvas>
   <div id="inksplash"></div>
   <div id="reticle"><i></i><i></i><i></i><i></i></div>
   <div id="target"><svg viewBox="0 0 64 64"><path d="M6 20V6h14M44 6h14v14M58 44v14H44M20 58H6V44"/></svg></div>
@@ -180,7 +180,7 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
 <div id="iris"></div>
 <div id="menu" class="overlay">
   <div class="card">
-    <div class="seal" aria-hidden="true">v1.4</div>
+    <div class="seal" aria-hidden="true">v2.0</div>
     <p class="presents">// SPEED · INK · KILL</p>
     <h1>INK<span>LINE</span></h1>
     <p class="sub">Kill to move. Move to kill. Every second counts.</p>

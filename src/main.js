@@ -8,6 +8,9 @@ import { createMusic } from './view/music.js';
 import { createMotes } from './view/motes.js';
 import { createHud } from './view/hud.js';
 import { createGhostView } from './view/ghost.js';
+import { createSpeedLines } from './view/speedlines.js';
+import { speedLook, vanishPoint, BURST } from './view/speedfx.js';
+import * as THREE from 'three';
 import { createBoard } from './online.js';
 import { ONLINE } from './online-config.js';
 import { createBoardUI } from './view/boardui.js';
@@ -37,6 +40,8 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   const music = createMusic(audio);
   const hud = createHud();
   const ghostView = createGhostView(view.scene);
+  const speedLines = createSpeedLines(document.getElementById('speedlines'));
+  let burst = 0; const heading = new THREE.Vector3();
   const boardUI = createBoardUI({ board: createBoard(ONLINE), levels: LEVELS, storage, onClose: () => openMenu() });
   const input = createInput(canvas, settings);
 
@@ -152,6 +157,8 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   function handle(e) {
     if (SOUND.has(e.type)) audio.play(e.type);
     fx.onEvent(e, world);
+    const bk = e.type === 'slamLand' ? BURST.slam : BURST[e.type];
+    if (bk) burst = Math.max(burst, bk);
     cam.onEvent(e, world);
     arms.onEvent(e);
     if (e.type === 'noInk') hud.noInk();
@@ -199,6 +206,16 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     const gm = ghostView.update(world, view.camera.position, dt, settings.ghost && mode === 'play');
     hud.update(world, view.camera, mode === 'play' ? look.speedK : 0, dt, settings, gm);
     film.update(dt);
+    // speed blur and lines, pulled toward where you are heading
+    burst = Math.max(0, burst - dt * 2.8);
+    const playing = mode === 'play' && world.state === 'running';
+    const sl = speedLook({ speedK: playing ? look.speedK : 0, burst: playing ? burst : 0 }, settings);
+    const v = world.player.body.vel;
+    if (Math.hypot(v.x, v.y, v.z) > 2) heading.set(v.x, v.y * 0.5, v.z).normalize().multiplyScalar(20).add(view.camera.position).project(view.camera);
+    else heading.set(0, 0, 0);
+    const vp = vanishPoint(heading);
+    view.post.set(settings.quality === 'low' ? { blur: 0, aberr: 0 } : sl, vp);
+    speedLines.update(dt, sl.lines, vp);
     view.render(mode === 'play' && world.state !== 'dead' ? arms : null);
     requestAnimationFrame(frame);
   }

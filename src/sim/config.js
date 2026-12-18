@@ -18,6 +18,9 @@ export const TUNE = {
   maxInk: 3,
   dashTime: 0.18,         // s
   dashSpeed: 35,          // m/s
+  dashChainWindow: 0.4,   // s after a dash or strike in which another dash counts as a chain
+  dashChainBonus: 3,      // m/s added by each chained dash
+  dashMaxSpeed: 47,       // m/s: chained dashes stop adding here
   dashHitRadius: 1.5,     // m: a dash knocks out any enemy this close
   slamRadius: 3,          // m
   slamSpeed: 50,          // m/s downward

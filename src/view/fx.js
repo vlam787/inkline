@@ -199,7 +199,6 @@ export function createFx(scene) {
   // ---------- screen ink ----------
   const art = screenArt();
   const sl = document.getElementById('speedlines'), sp = document.getElementById('inksplash');
-  if (sl) sl.style.backgroundImage = `url(${art.streaks})`;
   if (sp) sp.style.backgroundImage = `url(${art.splash})`;
   function screenSplash(k) {
     if (!sp || reduced) return;

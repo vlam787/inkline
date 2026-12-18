@@ -337,3 +337,32 @@ test('a wall far above your reach is not mantled', () => {
   const evs = run(p, ctx, 1.6, { jumpPressed: true }, { move: { x: 0, z: -1 }, jumpHeld: true });
   assert.equal(has(evs, 'mantle'), false);
 });
+
+test('a second dash right after a dash-kill extends the dash and adds a little speed', () => {
+  const p = grounded(2);
+  const ctx = ctxOf({ enemies: [enemy(0, HY, -3)] });
+  const evs = run(p, ctx, 0.12, { dashPressed: true, move: { x: 0, z: -1 } }, { move: { x: 0, z: -1 } });
+  assert.ok(evs.some(e => e.type === 'kill' && e.via === 'dash'), 'killed on the way through');
+  const tBefore = p.dash.t;
+  run(p, ctx, h, { dashPressed: true, move: { x: 0, z: -1 } }, { move: { x: 0, z: -1 } });
+  assert.ok(p.dash.t > tBefore, 'the dash got longer');
+  run(p, ctx, 0.05, {}, { move: { x: 0, z: -1 } });
+  assert.ok(Math.abs(hs(p) - (TUNE.dashSpeed + TUNE.dashChainBonus)) < 1e-6, `hs ${hs(p)}`);
+});
+
+test('chained dashes keep stacking speed up to a cap, and the chain resets after a pause', () => {
+  const p = grounded(TUNE.maxInk);
+  const ctx = ctxOf({ blocks: [{ min: [-1000, -1, -1000], max: [1000, 0, 1000], kind: 'solid', id: 'f' }] });
+  for (let i = 0; i < 8; i++) { p.ink = TUNE.maxInk; run(p, ctx, 0.1, { dashPressed: true, move: { x: 0, z: -1 } }, { move: { x: 0, z: -1 } }); }
+  assert.ok(Math.abs(hs(p) - TUNE.dashMaxSpeed) < 1e-6, `capped at ${hs(p)}`);
+  run(p, ctx, 1.5);   // stop and wait: the chain is over and friction has slowed you down
+  p.ink = 1; run(p, ctx, 0.05, { dashPressed: true, move: { x: 0, z: -1 } }, { move: { x: 0, z: -1 } });
+  assert.ok(Math.abs(hs(p) - TUNE.dashSpeed) < 1e-6, `fresh dash ${hs(p)}`);
+});
+
+test('a dash never slows you down: it keeps any faster speed you already had in that direction', () => {
+  const p = grounded(1);
+  p.body.vel.z = -40; p.body.onGround = false;
+  run(p, ctxOf(), 0.05, { dashPressed: true, move: { x: 0, z: -1 } }, { move: { x: 0, z: -1 } });
+  assert.ok(hs(p) >= 40 - 1e-6 && hs(p) <= TUNE.dashMaxSpeed, `hs ${hs(p)}`);
+});

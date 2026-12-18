@@ -1,0 +1,31 @@
+# INKLINE versions
+
+Every version is a git tag. To look at or play an old one:
+
+```
+git checkout v1.2
+```
+
+and `git checkout main` to come back to the latest.
+
+| Tag | What changed |
+|---|---|
+| v0.1 | First playable: third-person stickman, dash-strike, ink strokes, three levels, sketchbook look |
+| v0.2 | Faster tuning, levels stretched to match, smoother rendering |
+| v0.3 | First person, rubber-hose cartoon look |
+| v0.4 | Settings menu (sensitivity, aim assist and more), first original score |
+| v0.5 | Fast score, ink-wash restyle, ink trail and splats, shield pierce and Dash Line kills |
+| v0.6 | Modern ink look, ink hands and enemies, darker punchier score |
+| v0.7 | Blade hands, randomised slash effects and layered sound effects |
+| v0.8 | Running animation for the blades |
+| v0.9 | Punchier sound with music ducking, impact shake, 3-minute score, clearer visuals |
+| v1.0 | Momentum-carrying strikes, mantle, bonus targets, new kill sounds |
+| v1.1 | Plays without mouse capture when the page refuses it |
+| v1.2 | Ghost of your best run, style rank meter with speed and combo |
+| v1.3 | Rank colours, pulsing red at SSS |
+| v1.4 | Animated ghost runner |
+| v1.5 | Gold flashes for bonus kills, yours and the ghost's |
+| v1.6 | Ten new stages, tutorials, online leaderboard, mouse stays captured |
+| v1.7 | Mutes when the game is not focused |
+| v1.8 | Two more stages: Smudge and Deadline |
+| v2.0 | Cyberpunk city backdrop, motion blur and animated speed lines, chained dashes that keep and build speed |

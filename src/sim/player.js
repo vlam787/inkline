@@ -73,6 +73,7 @@ export function updatePlayer(p, input, ctx, h) {
   if (p.dead) return evs;
   const b = p.body, canStrike = ctx.canStrike || anyStrike;
 
+  p.sinceBurst = p.dash || p.lunge ? 0 : (p.sinceBurst ?? 99) + h;
   p.jumpBuffer = input.jumpPressed ? TUNE.jumpBuffer : Math.max(0, p.jumpBuffer - h);
   p.strikeCooldown = Math.max(0, p.strikeCooldown - h);
   p.target = pickTarget(b.pos, input.forward, ctx.enemies, ctx.blocks, { ...(ctx.aim || {}), keep: p.target });
@@ -94,7 +95,10 @@ export function updatePlayer(p, input, ctx, h) {
   if (input.dashPressed && !p.lunge && spendInk(p, evs)) {
     const m = input.move;
     const dir = Math.hypot(m.x, m.z) > 0.1 ? hdir(v(m.x, 0, m.z), p.facing) : hdir(input.forward, p.facing);
-    p.dash = { t: TUNE.dashTime, dir }; p.grapple = null; p.slamming = false;
+    // a dash keeps any faster speed you already had that way; chained onto a dash or strike it adds a little more
+    const along = b.vel.x * dir.x + b.vel.z * dir.z, chained = p.sinceBurst < TUNE.dashChainWindow;
+    const speed = Math.min(TUNE.dashMaxSpeed, Math.max(TUNE.dashSpeed, along) + (chained ? TUNE.dashChainBonus : 0));
+    p.dash = { t: TUNE.dashTime + (p.dash ? Math.max(0, p.dash.t) : 0), dir, speed }; p.grapple = null; p.slamming = false;
     evs.push({ type: 'dash', dir });
   }
   if (input.slamPressed && !b.onGround && !p.slamming && !p.lunge && spendInk(p, evs)) {
@@ -131,7 +135,7 @@ export function updatePlayer(p, input, ctx, h) {
     const nv = scale(dir, p.lunge.speed);
     b.vel.x = nv.x; b.vel.y = nv.y; b.vel.z = nv.z; b.gravityScale = 0;
   } else if (p.dash) {
-    b.vel.x = p.dash.dir.x * TUNE.dashSpeed; b.vel.z = p.dash.dir.z * TUNE.dashSpeed; b.vel.y = 0; b.gravityScale = 0;
+    b.vel.x = p.dash.dir.x * p.dash.speed; b.vel.z = p.dash.dir.z * p.dash.speed; b.vel.y = 0; b.gravityScale = 0;
   } else if (p.grapple) {
     const nv = scale(norm(sub(p.grapple.anchor.pos, b.pos)), TUNE.grappleSpeed);
     b.vel.x = nv.x; b.vel.y = nv.y; b.vel.z = nv.z; b.gravityScale = 0;

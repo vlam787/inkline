@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { createCity } from './city.js';
+import { createPost } from './post.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
@@ -199,6 +201,10 @@ function skylineTex(seed, tone, density) {
       else { g.rect(x, top, bw, bh); }
       g.fill();
       if (r() < 0.15) g.fillRect(x + bw / 2 - 1, top - 40 * r() - 10, 2, 50);   // mast
+      const fill = g.fillStyle;
+      if (r() < 0.55) for (let wy = top + 6; wy < h * 0.8; wy += 7) for (let wx = x + 3; wx < x + bw - 3; wx += 6) if (r() < 0.22) { g.fillStyle = r() < 0.08 ? 'rgba(224,48,30,.85)' : 'rgba(201,164,92,.7)'; g.fillRect(wx, wy, 2, 3); }
+      if (r() < 0.25) { g.fillStyle = 'rgba(224,48,30,.8)'; g.fillRect(r() < 0.5 ? x : x + bw - 2, top, 2, bh * 0.7); }
+      g.fillStyle = fill;
       x += bw + gap;
     }
   });
@@ -222,6 +228,7 @@ export function createScene(canvas) {
   scene.background = new THREE.Color(COL.fog);
   scene.fog = new THREE.Fog(COL.fog, FOG_NEAR, FOG_FAR);
   const camera = new THREE.PerspectiveCamera(88, 1, 0.05, 1200);
+  const post = createPost(renderer);
   camera.rotation.order = 'YXZ';
 
   const inkFog = { fog: true, fogColor: COL.fog, fogNear: FOG_NEAR, fogFar: FOG_FAR };
@@ -272,37 +279,9 @@ export function createScene(canvas) {
     s.userData = { base: s.position.clone(), ph: i * 1.7 };
     scene.add(s); mists.push(s);
   }
-  // monoliths standing in the mist: ink dark at the top, fading downward; some carry a red light line
-  const monoMat = new THREE.ShaderMaterial({
-    uniforms: { ink: { value: new THREE.Color(COL.spire) }, paper: { value: new THREE.Color(COL.fog) }, fogNear: { value: 60 }, fogFar: { value: 420 } },
-    vertexShader: `varying vec3 vW; varying float vH; attribute float aH;
-      void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; vH = aH; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `uniform vec3 ink, paper; uniform float fogNear, fogFar; varying vec3 vW; varying float vH;
-      ${GLSL_NOISE}
-      void main(){
-        float streak = noise(vec2((vW.x + vW.z) * 0.6, vW.y * 0.05));
-        vec3 c = mix(ink, paper, clamp(smoothstep(0.0, 0.9, 1.0 - vH) * 0.9 + (streak - 0.5) * 0.18, 0.0, 1.0));
-        c = mix(c, paper, smoothstep(fogNear, fogFar, length(cameraPosition - vW)));
-        gl_FragColor = vec4(c, 1.0);
-        #include <colorspace_fragment>
-      }`,
-  });
-  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 40; i++) {
-    const side = i % 2 ? 1 : -1, ht = 40 + rnd() * 120, wd = 3 + rnd() * 9, dp = 3 + rnd() * 9;
-    const geo = new THREE.BoxGeometry(wd, ht, dp, 1, 4, 1);
-    const pos = geo.attributes.position, hs = new Float32Array(pos.count);
-    for (let k = 0; k < pos.count; k++) hs[k] = pos.getY(k) / ht + 0.5;
-    geo.setAttribute('aH', new THREE.BufferAttribute(hs, 1));
-    const mono = new THREE.Mesh(geo, monoMat);
-    mono.position.set(side * (90 + rnd() * 170), -50 + ht / 2, 60 - i * 17 - rnd() * 10);
-    mono.rotation.y = rnd() * Math.PI; mono.rotation.z = (rnd() - 0.5) * 0.12;
-    scene.add(mono);
-    if (rnd() < 0.3) {
-      const line = new THREE.Mesh(new THREE.BoxGeometry(0.25, ht * 0.5, 0.25), M.glow);
-      line.position.set(wd / 2 + 0.05, ht * 0.2, 0); mono.add(line);
-    }
-  }
+  // the city around the course (towers, neon, traffic, hologram): see city.js
+  const city = createCity(scene, { fogNear: 70, fogFar: 560 });
+
   // the bottomless pit: a sea of mist with slow ink swirls
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), new THREE.ShaderMaterial({
     uniforms: { time: { value: 0 }, fogColor: { value: new THREE.Color(COL.fog) } },
@@ -449,6 +428,7 @@ export function createScene(canvas) {
     for (const c of mists) { const u = c.userData; c.position.set(u.base.x + Math.sin(t * 0.05 + u.ph) * 6, u.base.y + Math.sin(t * 0.3 + u.ph) * 0.6, u.base.z); }
     for (const b of blooms) { const u = b.userData; b.material.rotation = t * 0.01 + u.ph; b.scale.setScalar(u.k * (1 + 0.04 * Math.sin(t * 0.1 + u.ph))); }
     skyRoot.position.set(pp.x, 0, pp.z);
+    city.update(camera.position, t);
     sea.material.uniforms.time.value = t;
     const gy = groundBelow(pp, world.blocks);
     if (gy === null) shadow.visible = false;
@@ -467,7 +447,7 @@ export function createScene(canvas) {
   }
   /** draws the world, then (if given) the first-person hands on top */
   function render(overlay) {
-    renderer.clear(); renderer.render(scene, camera);
+    post.render(scene, camera);
     if (overlay) { renderer.clearDepth(); renderer.render(overlay.scene, overlay.camera); }
   }
   function resize() {
@@ -475,9 +455,10 @@ export function createScene(canvas) {
     renderer.setSize(w, h, false);
     camera.aspect = w / h; camera.updateProjectionMatrix();
     M.line.resolution.set(w, h);
+    city.resize(h);
   }
   resize();
   addEventListener('resize', resize);
 
-  return { renderer, scene, camera, M, build, sync, resize, setQuality, render };
+  return { renderer, scene, camera, M, build, sync, resize, setQuality, render, post };
 }

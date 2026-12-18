@@ -103,7 +103,6 @@ export function createHud() {
       const hint = $('hint');
       hint.style.display = world.state === 'ready' && world.level.hint ? 'block' : 'none';
       hint.textContent = world.level.hint;
-      $('speedlines').style.opacity = String(Math.max(0, Math.min(0.55, speedK * 0.8 - 0.15)));
       if (flashT > 0) { flashT -= dt; if (flashT <= 0) $('flash').style.opacity = '0'; }
     },
     flash(text, secs = 0.8) { const f = $('flash'); f.textContent = text; f.style.opacity = '1'; flashT = secs; },
