@@ -252,7 +252,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
       const go = () => { setPaused(world, !input.active); requestLock(); };
       if (isStorm(i)) showStormIntro(ALL[i], loadStormBest(ALL[i].id, storage), go);
       else if (isArena(i)) showArenaIntro(ALL[i], loadSurvivalBest(ALL[i].id, storage), go);
-      else showPuzzleIntro(ALL[i], i - LEVELS.length + 1, go);
+      else showPuzzleIntro(ALL[i], PUZZLES.slice(0, i - LEVELS.length + 1).filter(p => !!p.puzzle.practice === !!ALL[i].puzzle.practice).length, go);
       return;
     }
     // stay paused until the mouse is actually captured; show the pause card if that is refused

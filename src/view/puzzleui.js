@@ -18,8 +18,10 @@ function ruleChips(rules) {
 export function showPuzzleList(puzzles, bests, onPick) {
   const list = $('puzzleList'); list.replaceChildren();
   puzzles.forEach((p, i) => {
-    const b = el('button', 'lv'); b.id = `lv-${p.id}`;
-    b.append(el('span', 'n', `P${i + 1}. ${p.name}`));
+    const prev = puzzles[i - 1];
+    if (i === 0 || !!prev.puzzle.practice !== !!p.puzzle.practice) list.append(el('div', 'lvgroup', p.puzzle.practice ? 'Practice' : 'Puzzles'));
+    const b = el('button', p.puzzle.practice ? 'lv tut' : 'lv'); b.id = `lv-${p.id}`;
+    b.append(el('span', 'n', `${puzzleLabel(puzzles, i)}. ${p.name}`));
     b.append(ruleChips(p.puzzle.rules));
     const best = bests[i], line = el('span', 'b', best ? `best ${fmt(best.time)} ` : 'not solved yet');
     if (best && best.medal) line.append(medalTag(best.medal));
@@ -29,9 +31,15 @@ export function showPuzzleList(puzzles, bests, onPick) {
   });
 }
 
+/** Practice ones are numbered Pr1.., the real puzzles P1.. */
+export function puzzleLabel(puzzles, i) {
+  const same = puzzles.slice(0, i + 1).filter(p => !!p.puzzle.practice === !!puzzles[i].puzzle.practice).length;
+  return puzzles[i].puzzle.practice ? `Pr${same}` : `P${same}`;
+}
+
 /** the card before a puzzle starts; onStart runs on the click that captures the mouse */
 export function showPuzzleIntro(level, num, onStart) {
-  $('pzTitle').textContent = `Puzzle ${num}: ${level.name}`;  $('pzGateNote').hidden = false;
+  $('pzTitle').textContent = `${level.puzzle.practice ? 'Practice' : 'Puzzle'} ${num}: ${level.name}`;  $('pzGateNote').hidden = false;
   $('pzText').textContent = level.puzzle.intro;
   const r = $('pzRules'); r.replaceChildren(ruleChips(level.puzzle.rules));
   $('pzStart').onclick = () => { $('puzzleIntro').classList.remove('show'); onStart(); };
