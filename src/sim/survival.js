@@ -14,6 +14,7 @@ const HY = TUNE.bodyHalf.y;
 export const SURV = {
   dashCharges: 2,        // Ink here is Dash charges: this many at most
   dashRecharge: 2.6,     // s to refill one
+  dashScale: 0.7,        // a Dash here is this much as fast (so as far) as in the stages
   hookMax: 1.5,          // s the hook holds before it lets go by itself
   hookCooldown: 3,       // s before it fires again
   slamBounce: 17,        // m/s up off a Slam onto one (the only way to bounce)

@@ -102,3 +102,39 @@ test('a replay shows the run clock, with time taken off for bonus kills, not jus
   assert.ok(Math.abs(r.clock - 0) < 0.05, `clock ${r.clock}`);
   assert.ok(Math.abs(rp.t - 1.5) < 0.02);
 });
+
+// ---- an older replay (no hook points) of a quick hook at the floor, as runners do at the start of a stage ----
+import { createWorld, stepWorld } from '../src/sim/world.js';
+import { TUNE as T } from '../src/sim/config.js';
+function tapRun(forward, { jump = false, anchors = [] } = {}) {
+  const HY = T.bodyHalf.y, h = 1 / 120;
+  const level = { id: 'hk', name: 'H', startInk: 3, killY: -10, spawn: [0, HY, 0], hint: '', anchors,
+    blocks: [{ id: 'f', kind: 'solid', min: [-50, -1, -200], max: [50, 0, 50] }, { id: 'w', kind: 'solid', min: [-50, 0, -201], max: [50, 30, -200] }],
+    enemies: [], gate: { min: [-1.5, 0, -190.6], max: [1.5, 3.5, -189.4] }, medals: { bronze: 90, silver: 60, gold: 45, ace: 35 } };
+  const w = createWorld(level); let point = null;
+  for (let k = 0; k < 240; k++) {
+    const tap = k === 150;
+    const evs = stepWorld(w, { move: { x: 0, z: -1 }, forward: k >= 140 ? forward : { x: 0, y: 0, z: -1 }, jumpPressed: jump && k === 120, jumpHeld: jump && k < 135,
+      strikePressed: false, dashPressed: false, slamPressed: false, grapplePressed: tap, grappleHeld: tap }, h);
+    point = evs.find(e => e.type === 'grapple')?.point ?? point;
+  }
+  const g = finishGhost(w.rec, w.time); delete g.hooks;
+  const rp = createReplay(g, w.blocks, w.anchors); let seen = null;
+  for (let i = 0; i < 300 && !seen; i++) seen = stepReplay(rp, 1 / 120).hook;
+  return { point, seen, miss: Math.hypot(seen.x - point.x, seen.y - point.y, seen.z - point.z) };
+}
+const look = deg => ({ x: Math.sin(0.3) * Math.cos(deg * Math.PI / 180), y: Math.sin(deg * Math.PI / 180), z: -Math.cos(0.3) * Math.cos(deg * Math.PI / 180) });
+
+test('an older replay puts a quick hook at the floor on the floor, near where it caught', () => {
+  for (const deg of [-30, -50, -70]) for (const jump of [false, true]) {
+    const r = tapRun(look(deg), { jump });
+    assert.ok(Math.abs(r.seen.y - r.point.y) < 0.05, `${deg} ${jump}: on the floor (${r.seen.y.toFixed(2)})`);
+    assert.ok(r.miss < 1.5, `${deg}° ${jump ? 'in the air' : 'running'}: ${r.miss.toFixed(2)} m out`);
+  }
+});
+
+test('an older replay hooks the ring the runner caught', () => {
+  const r = tapRun(look(15), { anchors: [{ id: 'r', pos: [5, 7, -32] }] });
+  assert.deepEqual([r.point.x, r.point.y, r.point.z], [5, 7, -32]);
+  assert.ok(r.miss < 0.01, `${r.miss.toFixed(2)} m out`);
+});

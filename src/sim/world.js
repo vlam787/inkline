@@ -3,8 +3,8 @@ import { fixedSteps, resetAccumulator } from './physics.js';
 import { createPlayer, updatePlayer } from './player.js';
 import { createEnemy, canStrike, updateEnemies, updateProjectiles } from './enemies.js';
 import { medalFor, loadBest, saveBest } from './run.js';
-import { initSurvival, survivalBefore, survivalAfter } from './survival.js';
-import { initStorm, stormBefore, stormAfter } from './inkstorm.js';
+import { SURV, initSurvival, survivalBefore, survivalAfter } from './survival.js';
+import { STORM, initStorm, stormBefore, stormAfter } from './inkstorm.js';
 import { GF, createRecorder, recordGhost, finishGhost, loadGhost, saveGhost } from './ghost.js';
 import { createStyle, updateStyle } from './style.js';
 
@@ -100,7 +100,8 @@ export function stepWorld(world, input, frameDt) {
     const forbidden = [];
     if (rulesOf(world)) for (const [move, key] of Object.entries(PRESS_OF)) if (stepIn[key] && usesLeft(world, move) <= 0) { stepIn[key] = false; forbidden.push({ type: 'forbidden', move }); }
     const pre = world.surv ? survivalBefore(world, stepIn, h) : world.storm ? stormBefore(world, stepIn, h) : [];
-    const ctx = { blocks: world.blocks, enemies: world.enemies, anchors: world.anchors, canStrike, aim: world.aim };
+    const ctx = { blocks: world.blocks, enemies: world.enemies, anchors: world.anchors, canStrike, aim: world.aim,
+      dashScale: world.surv ? SURV.dashScale : world.storm ? STORM.dashScale : 1 };
     const evs = updatePlayer(world.player, stepIn, ctx, h);
     // deflect: a short window to catch shots, then a cooldown
     const P0 = world.player;

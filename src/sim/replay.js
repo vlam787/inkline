@@ -7,9 +7,9 @@ import { TUNE } from './config.js';
 export const REPLAY_SPEEDS = [0, 0.25, 0.5, 1, 2];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-/** blocks: the level's, to guess where the hook caught in an older replay that did not record it */
-export function createReplay(ghost, blocks = []) {
-  return { g: ghost, blocks, t: 0, speed: 1, i: 0, prevFlags: GF.ground, prev: null, pitch: 0, hook: null, hookUntil: 0 };
+/** blocks and anchors (rings): the level's, to work out where the hook caught in an older replay that did not record it */
+export function createReplay(ghost, blocks = [], anchors = []) {
+  return { g: ghost, blocks, anchors, t: 0, speed: 1, i: 0, prevFlags: GF.ground, prev: null, pitch: 0, hook: null, hookUntil: 0 };
 }
 
 const at = (g, i, k) => g.f[Math.max(0, Math.min(g.n - 1, i)) * g.stride + k];
@@ -19,15 +19,41 @@ function hookPoint(rp, i) {
   let best = null, bd = 0.12;
   for (let k = 0; k < H.length; k += 4) { const d = Math.abs(H[k] - t); if (d < bd) { bd = d; best = { x: H[k + 1], y: H[k + 2], z: H[k + 3] }; } }
   if (best) return best;
-  // older replays: the hook yanks you toward it, so the change in velocity (less gravity) points at it
+  // older replays have no points: work out the aim from the samples
   const vel = (a, b) => { const dt = Math.max(1e-3, at(g, b, 0) - at(g, a, 0)); return [2, 3, 4].map(k => (at(g, b, k) - at(g, a, k)) / dt); };
-  const vb = vel(i - 2, i), va = vel(i, i + 2), span = (at(g, i + 2, 0) - at(g, i - 2, 0)) / 2;
-  const d = [va[0] - vb[0], va[1] - vb[1] + TUNE.gravity * span, va[2] - vb[2]], L = Math.hypot(...d);
-  if (L < 1e-3) return null;
-  const o = { x: at(g, i, 2), y: at(g, i, 3), z: at(g, i, 4) }, u = d.map(v => v / L), R = TUNE.grappleRange;
-  const far = { x: o.x + u[0] * R, y: o.y + u[1] * R, z: o.z + u[2] * R };
-  const f = rayHit(o, far, rp.blocks || []), k = f === null ? 8 / R : f;
-  return { x: o.x + u[0] * R * k, y: o.y + u[1] * R * k, z: o.z + u[2] * R * k };
+  const groundAt = k => ghostFlags(g, Math.max(0, Math.min(g.n - 1, k))) & GF.ground;
+  const j = !groundAt(i - 1) && groundAt(i + 2) ? i + 1 : i + 2;      // pulled down onto the floor: read the pull before the landing ate it
+  const vb = vel(i - 2, i), va = vel(i, j), span = (at(g, j, 0) - at(g, i - 2, 0)) / 2;
+  const d = [va[0] - vb[0], va[1] - vb[1] + TUNE.gravity * span, va[2] - vb[2]];
+  const o = { x: at(g, i, 2), y: at(g, i, 3), z: at(g, i, 4) };     // about where the hook was fired from
+  // on the ground the floor eats any downward pull: still grounded after it and not lifted, the hook went into the
+  // floor in front, along the way the runner faced, and the steeper it pointed down the less it pushed them on
+  const pinned = groundAt(i - 1) && groundAt(i + 1) && va[1] - vb[1] < 1;
+  let u, eye = o;
+  if (pinned) {
+    let hx = d[0], hz = d[2];
+    if (g.stride >= 7) { const yaw = at(g, i - 1, 5), fx = Math.sin(yaw), fz = Math.cos(yaw); if (fx * d[0] + fz * d[2] > -0.5) { hx = fx; hz = fz; } }
+    const hl = Math.hypot(hx, hz) || 1; hx /= hl; hz /= hl;
+    const pitch = -Math.acos(clamp((d[0] * hx + d[2] * hz - 2.5) / TUNE.grappleYank, 0.17, 0.94));
+    u = [hx * Math.cos(pitch), Math.sin(pitch), hz * Math.cos(pitch)]; eye = { x: o.x, y: o.y + 0.6, z: o.z };
+  } else {
+    // in the air the yank shows whole: the change in velocity (less gravity) points at the hook
+    const L = Math.hypot(...d); if (L < 1e-3) return null;
+    u = d.map(v => v / L);
+  }
+  const R = TUNE.grappleRange;
+  // a ring in the aim cone wins, as it does in play
+  let ring = null, rc = Math.cos(TUNE.grappleConeDeg * Math.PI / 180) - 0.15;
+  for (const a of rp.anchors || []) {
+    const t = [a.pos.x - o.x, a.pos.y - o.y, a.pos.z - o.z], L = Math.hypot(...t);
+    if (L > R || L < 1e-3) continue;
+    const c = (t[0] * u[0] + t[1] * u[1] + t[2] * u[2]) / L;
+    if (c > rc) { rc = c; ring = a.pos; }
+  }
+  if (ring) return { ...ring };
+  const far = { x: eye.x + u[0] * R, y: eye.y + u[1] * R, z: eye.z + u[2] * R };
+  const f = rayHit(eye, far, rp.blocks || []), k = f === null ? 8 / R : f;
+  return { x: eye.x + u[0] * R * k, y: eye.y + u[1] * R * k, z: eye.z + u[2] * R * k };
 }
 
 /**

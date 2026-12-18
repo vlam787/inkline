@@ -132,7 +132,7 @@ export function updatePlayer(p, input, ctx, h) {
     const along = b.vel.x * dir.x + b.vel.z * dir.z, chained = p.sinceBurst < TUNE.dashChainWindow;
     const speed = Math.min(TUNE.dashMaxSpeed, Math.max(TUNE.dashSpeed, along) + (chained ? TUNE.dashChainBonus : 0));
     p.overspeed = speed > TUNE.dashSpeed;
-    p.dash = { t: TUNE.dashTime, dir, speed }; p.grapple = null; p.slamming = false;   // a chain restarts the dash, it never stacks
+    p.dash = { t: TUNE.dashTime, dir, speed, scale: ctx.dashScale ?? 1 }; p.grapple = null; p.slamming = false;   // a chain restarts the dash, it never stacks
     evs.push({ type: 'dash', dir });
   }
   if (input.slamPressed && !b.onGround && !p.slamming && !p.lunge && spendInk(p, evs)) {
@@ -185,7 +185,7 @@ export function updatePlayer(p, input, ctx, h) {
   } else if (p.dash) {
     const D = p.dash, over = Math.max(0, D.speed - TUNE.dashSpeed), prog = 1 - Math.max(0, D.t) / TUNE.dashTime;
     const sp = TUNE.dashSpeed + over * (1 - TUNE.dashTaper * prog) + Math.min(0, D.speed - TUNE.dashSpeed);   // extra speed eases off
-    b.vel.x = D.dir.x * sp; b.vel.z = D.dir.z * sp; b.vel.y = 0; b.gravityScale = 0;
+    b.vel.x = D.dir.x * sp * D.scale; b.vel.z = D.dir.z * sp * D.scale; b.vel.y = 0; b.gravityScale = 0;
   } else if (p.grapple) {
     // a real rope: gravity and your facing swing you; the rope only pulls when taut, and slowly reels in
     const G = p.grapple; G.t += h;

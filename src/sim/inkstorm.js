@@ -11,6 +11,7 @@ export const STORM = {
   hp: 5, grace: 1.0, knock: 9,
   swing: { reach: 3.4, arc: 75, cooldown: 0.34, dy: 2.6 },
   dashCooldown: 1.4,
+  dashScale: 0.7,        // a Dash here is this much as fast (so as far) as in the stages
   killsPerCharge: 4, charges: 4,
   shot: { speed: 42, life: 0.9, radius: 1.1, pierce: 3 },
   grub: { speed0: 3.4, speedMax: 7, ramp: 0.02, sep: 1.3 },

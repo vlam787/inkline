@@ -145,7 +145,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     if (!ghost) return;
     replayFrom = mode === 'results' ? 'results' : 'menu';
     rival = null; load(i);
-    replay = createReplay(ghost, world.blocks); replay.label = label; replay.from = replayFrom;
+    replay = createReplay(ghost, world.blocks, world.anchors); replay.label = label; replay.from = replayFrom;
     world.state = 'replay';
     mode = 'replay';
     try { document.exitPointerLock(); } catch { /* not locked */ }

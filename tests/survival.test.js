@@ -245,3 +245,25 @@ test('without a fixed seed each run is different', () => {
   const a = createWorld(l).surv.seed, b = createWorld(structuredClone(l)).surv.seed;
   assert.notEqual(a, b);
 });
+
+test('the Dash is weaker in Survival and Inkstorm than in the stages', async () => {
+  const { STORMS } = await import('../src/sim/inkstorm.js');
+  const { LEVELS } = await import('../src/sim/levels.js');
+  // dash straight along open floor from standing; how far does it carry in its first 0.25 s?
+  const reach = l => {
+    const w = createWorld(structuredClone(l)); if (l.survival) { l.survival.seed = 3; }
+    steps(w, h, inp({ move: { x: 0.05, z: 0 } }));
+    for (const e of w.enemies) e.alive = false; if (w.surv) w.surv.noSpawn = true;
+    w.player.body.vel = { x: 0, y: 0, z: 0 };
+    const p0 = { ...w.player.body.pos }, f = { x: 0, y: 0, z: -1 };
+    steps(w, h, inp({ dashPressed: true, forward: f }));
+    let top = 0; for (let k = 0; k < 30; k++) { steps(w, h, inp({ forward: f })); top = Math.max(top, Math.hypot(w.player.body.vel.x, w.player.body.vel.z)); }
+    return { top, far: Math.hypot(w.player.body.pos.x - p0.x, w.player.body.pos.z - p0.z) };
+  };
+  const stage = reach(LEVELS.find(l => !l.tutorial)), surv = reach(ARENAS[0]), storm = reach(STORMS[0]);
+  assert.ok(Math.abs(stage.top - TUNE.dashSpeed) < 0.5, `stage dash ${stage.top}`);
+  for (const [name, r] of [['survival', surv], ['inkstorm', storm]]) {
+    assert.ok(Math.abs(r.top - TUNE.dashSpeed * SURV.dashScale) < 0.5, `${name} dash ${r.top.toFixed(1)} m/s`);
+    assert.ok(r.far < stage.far * 0.8, `${name} carries ${r.far.toFixed(1)} m against ${stage.far.toFixed(1)}`);
+  }
+});
