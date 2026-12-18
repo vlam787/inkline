@@ -75,7 +75,7 @@ export function updatePlayer(p, input, ctx, h) {
 
   p.jumpBuffer = input.jumpPressed ? TUNE.jumpBuffer : Math.max(0, p.jumpBuffer - h);
   p.strikeCooldown = Math.max(0, p.strikeCooldown - h);
-  p.target = pickTarget(b.pos, input.forward, ctx.enemies, ctx.blocks);
+  p.target = pickTarget(b.pos, input.forward, ctx.enemies, ctx.blocks, { ...(ctx.aim || {}), keep: p.target });
   p.anchor = pickAnchor(b.pos, input.forward, ctx.anchors, ctx.blocks);
 
   // --- actions that start this step ---

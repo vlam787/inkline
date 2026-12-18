@@ -73,7 +73,7 @@ export function stepWorld(world, input, frameDt) {
     world.prevPos = { ...world.player.body.pos };
     const stepIn = { ...input, ...Object.fromEntries(PRESS.map(k => [k, !!world.pending[k]])) };
     world.pending = {};
-    const ctx = { blocks: world.blocks, enemies: world.enemies, anchors: world.anchors, canStrike };
+    const ctx = { blocks: world.blocks, enemies: world.enemies, anchors: world.anchors, canStrike, aim: world.aim };
     const evs = updatePlayer(world.player, stepIn, ctx, h);
     if (evs.some(e => e.type === 'kill' || (e.type === 'slamLand' && e.kills.length))) world.hitStop = TUNE.hitStop;
     const pos = world.player.body.pos;

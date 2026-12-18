@@ -44,21 +44,36 @@ export function rayHit(a, b, blocks) {
   return best;
 }
 
-function pickInCone(origin, forward, items, blocks, range, coneDeg, ok) {
-  const cosMax = Math.cos(coneDeg * Math.PI / 180), f = norm(forward);
-  let best = null, bestD = Infinity;
+const STICKY = 1.25; // a held target stays picked until it leaves a cone this much wider
+
+/** Angle (degrees) between forward and the direction to p, and the distance; null if out of range. */
+function aimOf(origin, f, p, range) {
+  const to = sub(p, origin), d = len(to);
+  if (d > range || d < 1e-6) return null;
+  return { ang: Math.acos(Math.max(-1, Math.min(1, dot(to, f) / d))) * 180 / Math.PI, d };
+}
+
+/** Best item in the cone: closest to the crosshair first, distance second. */
+function pickInCone(origin, forward, items, blocks, range, coneDeg, ok, keep = null) {
+  const f = norm(forward);
+  if (keep && items.includes(keep) && ok(keep)) {
+    const a = aimOf(origin, f, keep.pos, range);
+    if (a && a.ang <= coneDeg * STICKY && lineOfSight(origin, keep.pos, blocks)) return keep;
+  }
+  let best = null, bestS = Infinity;
   for (const it of items) {
     if (!ok(it)) continue;
-    const to = sub(it.pos, origin), d = len(to);
-    if (d > range || d < 1e-6) continue;
-    if (dot(to, f) / d < cosMax) continue;
-    if (d < bestD && lineOfSight(origin, it.pos, blocks)) { best = it; bestD = d; }
+    const a = aimOf(origin, f, it.pos, range);
+    if (!a || a.ang > coneDeg) continue;
+    const score = a.ang / coneDeg + 0.35 * a.d / range;
+    if (score < bestS && lineOfSight(origin, it.pos, blocks)) { best = it; bestS = score; }
   }
   return best;
 }
 
-export const pickTarget = (origin, forward, enemies, blocks) =>
-  pickInCone(origin, forward, enemies, blocks, TUNE.strikeRange, TUNE.strikeConeDeg, e => e.alive);
+/** aim: { coneDeg, range, keep } — the aim-assist setting and the currently held target. */
+export const pickTarget = (origin, forward, enemies, blocks, aim = {}) =>
+  pickInCone(origin, forward, enemies, blocks, aim.range ?? TUNE.strikeRange, aim.coneDeg ?? TUNE.strikeConeDeg, e => e.alive, aim.keep);
 
 export const pickAnchor = (origin, forward, anchors, blocks) =>
   pickInCone(origin, forward, anchors, blocks, TUNE.grappleRange, TUNE.grappleConeDeg, () => true);

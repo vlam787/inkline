@@ -168,7 +168,7 @@ const fullPage = (() => {
   return {
     id: 'full-page', name: 'Full Page', startInk: 1, killY: -24, spawn: [0, HY, 0],
     hint: 'C or right-click in the air = Scribble Slam: smash scribbled floors. E = Grapple to life rings.',
-    ...L, medals: medalsFrom(22.55),
+    ...L, medals: medalsFrom(19.89),
   };
 })();
 
