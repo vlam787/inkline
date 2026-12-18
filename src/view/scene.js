@@ -200,13 +200,13 @@ function makeEnemy(type, M) {
 /** A puffy cartoon cloud on a canvas, used as a billboard. */
 const cloudTex = seed => canvasTex(512, 256, (g, w, h) => {
   let s = seed * 97 + 13; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  const puffs = []; for (let i = 0; i < 7; i++) puffs.push([60 + i * 62 + r() * 20, 150 - Math.sin(i / 6 * Math.PI) * 50 - r() * 20, 50 + r() * 30]);
+  const puffs = []; for (let i = 0; i < 7; i++) puffs.push([115 + i * 47 + r() * 10, 150 - Math.sin(i / 6 * Math.PI) * 45 - r() * 15, 40 + r() * 25]);
   g.lineWidth = 12; g.strokeStyle = hex(COL.ink);
   for (const [x, y, rr] of puffs) { g.beginPath(); g.arc(x, y, rr, 0, Math.PI * 2); g.stroke(); }
   g.fillStyle = hex(COL.white);
   for (const [x, y, rr] of puffs) { g.beginPath(); g.arc(x, y, rr, 0, Math.PI * 2); g.fill(); }
-  g.fillRect(60, 150, 380, 40); g.fillStyle = hex(COL.white);
-  g.strokeStyle = hex(COL.ink); g.beginPath(); g.moveTo(30, 192); g.lineTo(470, 192); g.stroke();
+  g.fillRect(110, 150, 300, 40);
+  g.strokeStyle = hex(COL.ink); g.beginPath(); g.moveTo(80, 192); g.lineTo(440, 192); g.stroke();
 });
 
 const bannerTex = text => canvasTex(512, 128, (g, w, h) => {
@@ -249,7 +249,7 @@ export function createScene(canvas) {
   for (let i = 0; i < 26; i++) {
     const s = new THREE.Sprite(cloudMats[i % 3]);
     const side = i % 2 ? 1 : -1;
-    s.position.set(side * (60 + (i * 37) % 140), 25 + (i * 23) % 60, 40 - i * 22);
+    s.position.set(side * (110 + (i * 37) % 160), 40 + (i * 23) % 70, 40 - i * 22);
     const k = 30 + (i * 13) % 30; s.scale.set(k, k / 2, 1);
     s.userData = { base: s.position.clone(), ph: i * 1.7 };
     scene.add(s); clouds.push(s);
