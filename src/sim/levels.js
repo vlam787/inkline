@@ -8,7 +8,7 @@ import { course } from './course.js';
 const HY = TUNE.bodyHalf.y;
 const half = x => Math.round(x * 2) / 2;
 /** Medal times from a clean route-bot run (see tests/routes.test.js): gold = clean x1.10, silver = gold x1.35, bronze = gold x1.8, ace = clean x0.92. */
-function medalsFrom(clean) {
+export function medalsFrom(clean) {
   const gold = half(clean * 1.1);
   return { bronze: half(gold * 1.8), silver: half(gold * 1.35), gold, ace: half(clean * 0.92) };
 }
@@ -198,7 +198,7 @@ const fullPage = (() => {
 
 // ---------------- stages (v3): built with the turning, climbing course builder in course.js ----------------
 /** move a level sideways so it is centred on x = 0, between the city's two rows of buildings */
-function recentre(l) {
+export function recentre(l) {
   const xs = l.blocks.flatMap(b => [b.min[0], b.max[0]]), dx = -(Math.min(...xs) + Math.max(...xs)) / 2;
   const sx = p => { if (p) p[0] += dx; };
   for (const b of l.blocks) { b.min[0] += dx; b.max[0] += dx; }

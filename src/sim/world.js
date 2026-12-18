@@ -24,7 +24,8 @@ function build(world) {
   world.rec = createRecorder();
   world.style = createStyle();
   world.ghostIdx = 0;
-  world.gateOpen = false;
+  world.gateOpen = !!world.level.puzzle;   // a puzzle's gate is open from the start: reaching it is the goal
+  world.uses = {};
   world.state = 'ready';
   world.hitStop = 0;
   world.result = null;
@@ -49,6 +50,15 @@ export function renderPos(world) {
 }
 export const setPaused = (world, p) => { world.paused = p; };
 
+// ---- puzzle rules: how many times each move may be used (no rule: unlimited; 0: not allowed) ----
+const PRESS_OF = { jump: 'jumpPressed', dash: 'dashPressed', strike: 'strikePressed', slam: 'slamPressed', grapple: 'grapplePressed', deflect: 'deflectPressed' };
+const USE_OF_EVENT = { jump: 'jump', airJump: 'jump', grappleJump: 'jump', dash: 'dash', strike: 'strike', slam: 'slam', grapple: 'grapple', deflectSwing: 'deflect' };
+/** uses left of a move in this level: Infinity when it has no limit */
+export function usesLeft(world, move) {
+  const r = world.level.puzzle?.rules;
+  if (!r || r[move] === undefined) return Infinity;
+  return Math.max(0, r[move] - (world.uses[move] || 0));
+}
 const hasAction = i => PRESS.some(k => i[k]) || Math.hypot(i.move.x, i.move.z) > 0.01;
 
 function inGate(pos, g) {
@@ -80,12 +90,15 @@ export function stepWorld(world, input, frameDt) {
     world.prevPos = { ...world.player.body.pos };
     const stepIn = { ...input, ...Object.fromEntries(PRESS.map(k => [k, !!world.pending[k]])) };
     world.pending = {};
+    const forbidden = [];
+    if (world.level.puzzle) for (const [move, key] of Object.entries(PRESS_OF)) if (stepIn[key] && usesLeft(world, move) <= 0) { stepIn[key] = false; forbidden.push({ type: 'forbidden', move }); }
     const ctx = { blocks: world.blocks, enemies: world.enemies, anchors: world.anchors, canStrike, aim: world.aim };
     const evs = updatePlayer(world.player, stepIn, ctx, h);
     // deflect: a short window to catch shots, then a cooldown
     const P0 = world.player;
     P0.deflectT = Math.max(0, P0.deflectT - h); P0.deflectCd = Math.max(0, P0.deflectCd - h);
     if (stepIn.deflectPressed && P0.deflectCd <= 0 && !P0.dead) { P0.deflectT = TUNE.deflectWindow; P0.deflectCd = TUNE.deflectMissCooldown; evs.push({ type: 'deflectSwing' }); }
+    if (world.level.puzzle) { for (const e of evs) { const m = USE_OF_EVENT[e.type]; if (m) world.uses[m] = (world.uses[m] || 0) + 1; } evs.push(...forbidden); }
     if (evs.some(e => e.type === 'kill' || (e.type === 'slamLand' && e.kills.length))) world.hitStop = TUNE.hitStop;
     // bonus kills: optional risky targets that take time off the clock
     const bonusKills = evs.filter(e => e.type === 'kill' && e.enemy.bonus).length + evs.filter(e => e.type === 'slamLand').reduce((n, e) => n + e.kills.filter(k => k.bonus).length, 0);

@@ -30,6 +30,11 @@ import { loadSettings, saveSettings, aimFor, mutedWhenAway } from './settings.js
 import { TUNE } from './sim/config.js';
 import { RANKS } from './sim/style.js';
 import { LEVELS } from './sim/levels.js';
+import { PUZZLES, MOVE_LABEL } from './sim/puzzles.js';
+import { showPuzzleList, showPuzzleIntro, hidePuzzleIntro, updateRuleStrip } from './view/puzzleui.js';
+// every playable level: the tutorials and stages, then the puzzles
+const ALL = [...LEVELS, ...PUZZLES];
+const isPuzzle = i => i >= LEVELS.length;
 import { loadBest } from './sim/run.js';
 import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
 
@@ -83,8 +88,8 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   // rival: another player's ghost picked from a leaderboard; it stays for retries of that stage
   let rival = null;
   const boardUI = createBoardUI({ board: createBoard(ONLINE), levels: LEVELS, storage, onClose: () => openMenu(),
-    onRace: (levelId, ghost) => { const i = LEVELS.findIndex(l => l.id === levelId); if (i < 0) return; rival = { level: levelId, ghost }; begin(i); },
-    onWatch: (levelId, ghost, label) => { const i = LEVELS.findIndex(l => l.id === levelId); if (i >= 0) watch(i, ghost, label); } });
+    onRace: (levelId, ghost) => { const i = ALL.findIndex(l => l.id === levelId); if (i < 0) return; rival = { level: levelId, ghost }; begin(i); },
+    onWatch: (levelId, ghost, label) => { const i = ALL.findIndex(l => l.id === levelId); if (i >= 0) watch(i, ghost, label); } });
   let binds = loadBinds(storage);
   const input = createInput(canvas, settings, () => binds);
   // the controls list on the menu shows your keys
@@ -109,7 +114,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     settingsUI.close();
     for (const o of ['menu', 'results', 'pause', 'boards']) hud.show(o, false);
     music.setMode('play'); film.iris('in', 0.5);
-    $('rpWho').textContent = `Watching ${label} · ${LEVELS[i].name}`;
+    $('rpWho').textContent = `Watching ${label} · ${ALL[i].name}`;
     setSpeed(1); rpBar.classList.add('show');
   }
   function setSpeed(s) { if (!replay) return; replay.speed = s; for (const b of rpBar.querySelectorAll('[data-speed]')) b.classList.toggle('on', Number(b.dataset.speed) === s); $('rpPause').textContent = s === 0 ? 'Play' : 'Pause'; if (s) replay.lastSpeed = s; }
@@ -177,7 +182,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     cam.reset(); arms.reset(); fx.clear(); deadT = 0;
   }
   function load(i) {
-    world = createWorld(LEVELS[i], storage);
+    world = createWorld(ALL[i], storage);
     world.index = i;
     world.aim = aimFor(settings.aimAssist);
     view.build(world);
@@ -191,7 +196,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   function begin(i) {
     audio.unlock();
     if (i !== world.index) load(i); else doRestart();
-    if (rival && rival.level !== LEVELS[i].id) rival = null;
+    if (rival && rival.level !== ALL[i].id) rival = null;
     if (rival) { world.ghost = rival.ghost; world.ghostIdx = 0; }
     mode = 'play';
     const track = resolveTrack(jukebox, i), changed = track !== music.track.id;
@@ -201,10 +206,18 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     film.iris('in', 0.5);
     settingsUI.close();
     hud.show('menu', false); hud.show('results', false); hud.show('pause', false);
+    // a puzzle you have not just been playing stops on a card that explains it; Start captures the mouse
+    if (isPuzzle(i) && introFor !== i) {
+      introFor = i; setPaused(world, true);
+      try { document.exitPointerLock(); } catch { /* not locked */ }
+      showPuzzleIntro(ALL[i], i - LEVELS.length + 1, () => { setPaused(world, !input.active); requestLock(); });
+      return;
+    }
     // stay paused until the mouse is actually captured; show the pause card if that is refused
     setPaused(world, !input.active);
     requestLock();
   }
+  let introFor = -1;
   let lockTimer = 0;
   let lockRefused = false;   // this page will not capture the mouse (some embedded browsers refuse)
   function showPause() {
@@ -227,19 +240,22 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   }
   input.onEscape(() => { if (mode === 'play') showPause(); });
   function openMenu() {
-    mode = 'menu';
+    mode = 'menu'; introFor = -1; hidePuzzleIntro();
     music.setMode('menu');
     hud.show('results', false); hud.show('pause', false);
     try { document.exitPointerLock(); } catch { /* not locked */ }
-    hud.showLevelSelect(LEVELS, LEVELS.map(l => loadBest(l.id, storage)), i => { rival = null; if (world && i === world.index) load(i); begin(i); });
+    const pick = i => { rival = null; if (world && i === world.index) load(i); begin(i); };
+    hud.showLevelSelect(LEVELS, LEVELS.map(l => loadBest(l.id, storage)), pick);
+    showPuzzleList(PUZZLES, PUZZLES.map(l => loadBest(l.id, storage)), k => pick(LEVELS.length + k));
   }
   function finish() {
     mode = 'results';
     music.setMode('menu');
     try { document.exitPointerLock(); } catch { /* not locked */ }
-    const hasNext = world.index < LEVELS.length - 1;
+    const hasNext = isPuzzle(world.index) ? world.index < ALL.length - 1 : world.index < LEVELS.length - 1;
     hud.showResults(world.result, world.level, world.best, hasNext);
-    boardUI.onFinish(world.level, { ...world.result, rank: RANKS[world.result.topRank]?.letter });
+    if (!isPuzzle(world.index)) boardUI.onFinish(world.level, { ...world.result, rank: RANKS[world.result.topRank]?.letter });
+    else $('resBoard').replaceChildren();
   }
   function openSettings(from) {
     audio.unlock();
@@ -264,7 +280,8 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   $('menuCustom').addEventListener('click', () => { audio.unlock(); hud.show('menu', false); customUI.open(); });
   $('menuBoards').addEventListener('click', () => { hud.show('menu', false); boardUI.open(); });
   $('resRetry').addEventListener('click', () => begin(world.index));
-  $('resNext').addEventListener('click', () => begin(Math.min(LEVELS.length - 1, world.index + 1)));
+  const nextIndex = () => Math.min((isPuzzle(world.index) ? ALL : LEVELS).length - 1, world.index + 1);
+  $('resNext').addEventListener('click', () => begin(nextIndex()));
   $('resMenu').addEventListener('click', openMenu);
   $('resWatch').addEventListener('click', () => { if (world.result?.ghost) watch(world.index, world.result.ghost, 'your run'); });
   // the first click anywhere starts the menu music (browsers block sound until then)
@@ -289,6 +306,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
       for (const s of sides) audio.weapon(movesetOf(arms.weaponIn(s)).sound, hit);
     }
     if (e.type === 'noInk') hud.noInk();
+    if (e.type === 'forbidden') { audio.play('noInk'); hud.flash(world.level.puzzle.rules[e.move] === 0 ? `No ${MOVE_LABEL[e.move]}` : `Out of ${MOVE_LABEL[e.move]}`, 0.7); }
     if (e.type === 'rankUp' && e.rank >= 3) audio.play('rankUp');
     if (e.type === 'gateOpen') hud.flash('EXIT OPEN', 1);
     if (e.type === 'bonus') hud.bonusFlash();
@@ -297,7 +315,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   }
 
   const start = (data = {}) => {
-    load(Number.isInteger(data.level) && LEVELS[data.level] ? data.level : 0);
+    load(Number.isInteger(data.level) && ALL[data.level] ? data.level : 0);
     applySettings(false);
     $('loading').remove();
     openMenu();
@@ -321,7 +339,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
       if (world.state === 'finished') finish();
     } else if (mode === 'results') {
       if (inp.restart || inp.enter) begin(world.index);
-      else if (inp.next && world.index < LEVELS.length - 1) begin(world.index + 1);
+      else if (inp.next && nextIndex() > world.index) begin(nextIndex());
     }
     const s = fx.update(dt, world), shake = { x: s.x * settings.shake, y: s.y * settings.shake, r: (s.r || 0) * settings.shake, p: (s.p || 0) * settings.shake };
     const yaw = rp ? rp.yaw : input.st.yaw, pitch = rp ? rp.pitch : input.st.pitch;
@@ -334,6 +352,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     view.sync(world, t);
     arms.update(world, view.camera, yaw, pitch, dt, t, look);
     const gm = ghostView.update(world, view.camera.position, dt, settings.ghost && mode === 'play');
+    updateRuleStrip(mode === 'play' ? world : null);
     hud.update(world, view.camera, mode === 'play' || mode === 'replay' ? look.speedK : 0, dt, settings, gm);
     film.update(dt);
     // speed blur and lines, pulled toward where you are heading

@@ -11,7 +11,7 @@ export function fmt(t) {
 const MEDAL_NAME = { ace: 'Ace', gold: 'Gold', silver: 'Silver', bronze: 'Bronze' };
 
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
-function medalTag(m) { const s = el('span', `medal m-${m}`, MEDAL_NAME[m]); return s; }
+export function medalTag(m) { const s = el('span', `medal m-${m}`, MEDAL_NAME[m]); return s; }
 
 /** Next medal worth chasing: Gold until earned, then the hidden Ace. */
 function nextTarget(level, best) {

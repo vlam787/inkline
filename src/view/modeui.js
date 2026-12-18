@@ -4,7 +4,7 @@ import { MODES, modeById, loadMode, saveMode } from '../modes.js';
 
 export function createModeTabs(storage) {
   const $ = id => document.getElementById(id);
-  const tabs = $('modeTabs'), list = $('levelList'), soon = $('modeSoon');
+  const tabs = $('modeTabs'), list = $('levelList'), plist = $('puzzleList'), soon = $('modeSoon');
   let cur = loadMode(storage);
   for (const m of MODES) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'modeTab'; b.dataset.mode = m.id;
@@ -16,8 +16,8 @@ export function createModeTabs(storage) {
   function select(id) {
     cur = id; saveMode(id, storage);
     for (const b of tabs.children) { const on = b.dataset.mode === id; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
-    const m = modeById(id), playable = id === 'stages';
-    list.hidden = !playable; soon.hidden = playable;
+    const m = modeById(id), playable = id === 'stages' || id === 'puzzle';
+    list.hidden = id !== 'stages'; plist.hidden = id !== 'puzzle'; soon.hidden = playable;
     if (!playable) { soon.querySelector('h3').textContent = m.name; soon.querySelector('p').textContent = m.blurb; }
   }
   select(cur);

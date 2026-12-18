@@ -118,6 +118,9 @@ button.small{font:600 12px "JetBrains Mono",monospace;padding:4px 10px;min-heigh
 #rpWho{color:var(--red);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rpTrack{height:4px;background:rgba(0,0,0,.12)}#rpFill{height:100%;width:0;background:var(--red)}
 .rpBtns{display:flex;flex-wrap:wrap;gap:6px}.rpBtns button{min-height:34px;padding:5px 10px;font-size:13px}.rpBtns button.on{background:var(--ink);color:var(--paper)}#rpExit{margin-left:auto}
+.rules{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0}.rule{font:700 11px "JetBrains Mono",monospace;letter-spacing:1px;text-transform:uppercase;padding:3px 7px;border:1.5px solid var(--ink);background:var(--paper)}.rule.no{border-color:var(--red);color:var(--red);text-decoration:line-through}
+#ruleStrip{position:absolute;left:50%;top:86px;transform:translateX(-50%);justify-content:center}
+.pzText{font:500 18px/1.45 "Space Grotesk",sans-serif;max-width:46ch}
 .overlay{position:fixed;inset:0;display:none;grid-template-columns:minmax(0,1fr);place-items:safe center;background:rgba(232,230,225,.72);backdrop-filter:blur(6px);pointer-events:auto;padding:16px;overflow:auto}
 .overlay.show{display:grid}
 .card{position:relative;background:var(--paper);border:1.5px solid var(--ink);padding:30px 34px;max-width:780px;width:100%;text-align:left;box-shadow:10px 10px 0 var(--ink)}
@@ -221,6 +224,7 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
   <div id="hint" class="plate"></div>
   <div id="nowPlaying" aria-live="polite"></div>
   <div id="flash"></div>
+  <div id="ruleStrip" class="rules" hidden></div>
   <div id="replayBar" role="toolbar" aria-label="Replay">
     <div class="rpTop"><span id="rpWho"></span><span id="rpTime">0:00.00</span></div>
     <div class="rpTrack"><div id="rpFill"></div></div>
@@ -233,12 +237,13 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
 <div id="iris"></div>
 <div id="menu" class="overlay">
   <div class="card">
-    <div class="seal" aria-hidden="true">v3.5</div>
+    <div class="seal" aria-hidden="true">v3.6</div>
     <p class="presents">// SPEED · INK · KILL</p>
     <h1>INK<span>LINE</span></h1>
     <p class="sub">Kill to move. Move to kill. Every second counts.</p>
     <div id="modeTabs" class="modeTabs" role="tablist" aria-label="Game modes"></div>
     <div class="levels" id="levelList"></div>
+    <div class="levels" id="puzzleList" hidden></div>
     <div id="modeSoon" class="modeSoon" hidden><h3></h3><p></p><p class="next">Coming in the next updates.</p></div>
     <div class="pickers">
       <label class="jukebox"><span>♪ Music</span><select id="jukebox" aria-label="Music for the stages"></select></label>
@@ -293,6 +298,15 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
     <h2>Settings</h2>
     <div id="settingsBody"></div>
     <div class="row"><button id="setBack">Done</button><button id="setReset">Reset to defaults</button></div>
+  </div>
+</div>
+<div id="puzzleIntro" class="overlay">
+  <div class="card">
+    <h2 id="pzTitle"></h2>
+    <p id="pzText" class="pzText"></p>
+    <div id="pzRules"></div>
+    <p class="note">Reach the gate. It is open from the start. A move you have used up just won't fire.</p>
+    <div class="row"><button id="pzStart">Start</button></div>
   </div>
 </div>
 <div id="results" class="overlay">
