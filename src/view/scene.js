@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createCity } from './city.js';
 import { createPost } from './post.js';
+import { crackTexture, createRubble } from './rubble.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
@@ -31,16 +32,6 @@ function canvasTex(w, h, draw) {
 }
 const hex = c => `#${c.toString(16).padStart(6, '0')}`;
 
-const scribbleTex = () => canvasTex(256, 256, (g, w, h) => {
-  g.fillStyle = hex(COL.top); g.fillRect(0, 0, w, h);
-  g.strokeStyle = 'rgba(13,12,11,.75)'; g.lineWidth = 6; g.lineCap = 'round';
-  let s = 7; const r = () => (s = (s * 9301 + 49297) % 233280) / 233280;
-  for (let k = 0; k < 22; k++) {
-    g.beginPath(); let x = r() * w, y = r() * h; g.moveTo(x, y);
-    for (let i = 0; i < 8; i++) { x += (r() - 0.5) * 90; y += (r() - 0.5) * 90; g.lineTo(x, y); }
-    g.stroke();
-  }
-});
 
 const GLSL_NOISE = `
   float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -78,7 +69,7 @@ function inkBlockMaterial(scribbleMap) {
           float across = 1.0 - smoothstep(0.0, 0.035, abs(fract(uv.y * 0.5) - 0.5) * 2.0 - 0.965);
           float seamZ = smoothstep(0.985, 1.0, abs(fract(uv.y * 0.5) - 0.5) * 2.0);
           float seamX = smoothstep(0.988, 1.0, abs(fract(uv.x * 0.25) - 0.5) * 2.0);
-          c = mix(c, ink, max(seamZ, seamX) * 0.28);
+          c = mix(c, ink, max(seamZ, seamX) * 0.28 * (1.0 - useMap));
           // every other panel a shade darker: a strong cue for speed
           c *= 1.0 - 0.035 * step(0.5, fract(uv.y * 0.25));
         } else if (n.y < -0.5) {
@@ -235,7 +226,7 @@ export function createScene(canvas) {
   const M = {
     ink: new THREE.MeshBasicMaterial({ color: COL.ink }), white: new THREE.MeshBasicMaterial({ color: COL.white }),
     hull: new THREE.MeshBasicMaterial({ color: COL.ink, side: THREE.BackSide }),
-    block: inkBlockMaterial(null), scribble: inkBlockMaterial(scribbleTex()),
+    block: inkBlockMaterial(null), scribble: inkBlockMaterial(crackTexture()),
     line: new LineMaterial({ color: COL.ink, linewidth: 2.6 }),
     red: makeGlow(COL.red), glow: makeGlow(COL.red),
     liquid: makeInkMaterial({ wobble: 0.06, freq: 2.2 }), solid: makeInkMaterial({ rim: 0.6 }),
@@ -306,6 +297,8 @@ export function createScene(canvas) {
   document.fonts?.load('600 64px "Space Grotesk"', 'EXIT LOCKED').then(() => { gateOpenMat?.map.userData.redraw(); gateShutMat?.map.userData.redraw(); }).catch(() => {});
 
   // ---------- the level ----------
+  const rubble = createRubble(scene, M.scribble.uniforms.map.value, { side: COL.side, dark: COL.under, ink: COL.ink });
+  let lastSync = null;
   let level = null;
   const dyn = new THREE.Group(); scene.add(dyn);
   const blockViews = [], enemyViews = new Map(), anchorViews = new Map(), projPool = [];
@@ -314,6 +307,7 @@ export function createScene(canvas) {
   function clear() {
     for (const o of [...dyn.children]) { dyn.remove(o); o.traverse(x => x.geometry && x.geometry.dispose()); }
     for (const v of blockViews) v.lines.geometry.dispose();
+    rubble.clear();
     blockViews.length = 0; enemyViews.clear(); anchorViews.clear(); projPool.length = 0;
   }
 
@@ -388,8 +382,15 @@ export function createScene(canvas) {
   const look = new THREE.Vector3();
   function sync(world, t) {
     tickInk(t);
-    for (const v of blockViews) { const vis = !v.b.broken; v.mesh.visible = vis; v.lines.visible = vis; }
     const pp = renderPos(world);
+    const sdt = lastSync === null ? 0 : Math.max(0, Math.min(0.05, t - lastSync)); lastSync = t;
+    for (const v of blockViews) {
+      const vis = !v.b.broken; v.mesh.visible = vis; v.lines.visible = vis;
+      if (v.b.broken && !v.wasBroken) rubble.shatter(v.b, { x: pp.x, z: pp.z }, (x, y, z) => groundBelow({ x, y: y + 0.85, z }, world.blocks));   // break apart, don't just vanish
+      if (!v.b.broken && v.wasBroken) rubble.clear();                             // restart: floors are whole again
+      v.wasBroken = !!v.b.broken;
+    }
+    rubble.update(sdt);
     for (const e of world.enemies) {
       const g = enemyViews.get(e.id); if (!g) continue;
       if (!e.alive) { g.visible = false; continue; }
