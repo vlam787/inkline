@@ -7,16 +7,16 @@
 <meta name="claude:search" content="INKLINE is a fast first-person speedrun action game with a modern ink look: a pale concrete world of slabs and monoliths, black liquid-ink enemies with red eyes, and the player's own hands made of ink. You run, jump and dash-strike to clear short levels as fast as possible for medals, spending Ink on movement strokes. Ink trails, droplets and splashes on every action, a dark punchy electronic soundtrack, and full settings for mouse sensitivity, aim assist, field of view and volume. A parkour time-attack platformer.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Oxanium:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <style>
 :root{--paper:#f3f2ef;--paper2:#e8e6e1;--ink:#0d0c0b;--ink2:#4a4845;--wash:#9a978f;--red:#e0301e;--red-rgb:224,48,30;--red-hot:#ff4a33;--gold:#c9a45c;color-scheme:light}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%;background:var(--paper2);color:var(--ink);overflow:hidden;font:17px/1.45 "Space Grotesk","Segoe UI",system-ui,sans-serif}
+html,body{margin:0;height:100%;background:var(--paper2);color:var(--ink);overflow:hidden;font:17px/1.45 "Oxanium","Segoe UI",system-ui,sans-serif}
 canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block}
 #hud{position:fixed;inset:0;pointer-events:none;user-select:none}
 .mono{font-family:"JetBrains Mono",ui-monospace,monospace}
 .plate{background:rgba(13,12,11,.82);color:var(--paper);border-left:3px solid var(--red);backdrop-filter:blur(4px)}
-#timer{position:absolute;top:14px;left:50%;transform:translateX(-50%);font:700 46px/1 "JetBrains Mono",monospace;letter-spacing:-1px;color:var(--ink);text-shadow:0 0 12px rgba(243,242,239,.9)}
+#timer{position:absolute;top:14px;left:50%;transform:translateX(-50%);font:700 46px/1 "Oxanium",monospace;font-variant-numeric:tabular-nums;letter-spacing:0;color:var(--ink);text-shadow:0 0 12px rgba(243,242,239,.9)}
 #medalLine{position:absolute;top:68px;left:50%;transform:translateX(-50%);font:500 13px "JetBrains Mono",monospace;letter-spacing:1px;padding:3px 12px;text-transform:uppercase}
 #ghostDelta{position:absolute;top:98px;left:50%;transform:translateX(-50%);font:700 18px "JetBrains Mono",monospace;text-shadow:0 0 8px var(--paper);opacity:0;transition:opacity .2s}
 #ghostDelta.ahead{color:var(--ink)}#ghostDelta.behind{color:var(--red)}
@@ -27,23 +27,37 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block}
 #ghostTag{position:absolute;transform:translate(-50%,-100%);font:700 11px "JetBrains Mono",monospace;letter-spacing:2px;color:var(--red);text-shadow:0 0 6px var(--paper);white-space:nowrap;display:none;pointer-events:none}
 #style{position:absolute;top:18px;right:24px;width:220px;text-align:right;pointer-events:none}
 #rank{display:flex;align-items:baseline;justify-content:flex-end;gap:10px}
-#rankL{font:700 68px/0.9 "Space Grotesk",sans-serif;font-style:italic;letter-spacing:-3px;color:var(--ink);text-shadow:3px 3px 0 var(--paper),0 0 18px rgba(243,242,239,.9);display:inline-block;transform:skewX(-10deg);transform-origin:right bottom}
+#rankL{font:700 68px/0.9 "Oxanium",sans-serif;font-style:italic;letter-spacing:-3px;color:var(--ink);text-shadow:3px 3px 0 var(--paper),0 0 18px rgba(243,242,239,.9);display:inline-block;transform:skewX(-10deg);transform-origin:right bottom}
 #rankL.hot{color:var(--red)}
 #rankL.ink-pop{animation:rpop .35s cubic-bezier(.2,1.6,.4,1)}
 @keyframes rpop{0%{transform:skewX(-10deg) scale(1.6) rotate(-6deg)}100%{transform:skewX(-10deg) scale(1)}}
 #rankW{font:700 12px "JetBrains Mono",monospace;letter-spacing:4px;text-transform:uppercase;color:var(--ink2);text-shadow:0 0 6px var(--paper)}
-#style .bar{height:6px;margin:6px 0 12px auto;background:rgba(13,12,11,.14);transform:skewX(-20deg)}
+#style .bar{height:8px;margin:6px 0 12px auto;background:rgba(13,12,11,.15);transform:skewX(-24deg)}
+#rank{position:relative}
+#rankL{font-size:84px;font-weight:800}
+#style .slash{position:absolute;right:-26px;top:34px;width:270px;height:13px;background:var(--red);transform:rotate(-14deg) scaleX(0);transform-origin:right;opacity:0;pointer-events:none}
+#style.up #rankL{animation:aSlam .42s cubic-bezier(.15,1.5,.4,1)}
+#style.up .slash{animation:aSlash .45s ease-out}
+#style.shake{animation:aShake .3s linear}
+#style.down #rankL{animation:aDrop .26s ease-in forwards}
+#style.hot:not(.up):not(.down) #rankL{animation:aJit .12s steps(2) infinite;text-shadow:4px 4px 0 var(--paper),-3px 0 0 rgba(var(--red-rgb),.55),3px 0 0 rgba(201,164,92,.75)}
+#style.r6:not(.up):not(.down) #rankL{text-shadow:4px 4px 0 var(--ink),-4px 0 0 rgba(var(--red-rgb),.7),4px 0 0 rgba(201,164,92,.9),0 0 26px rgba(var(--red-rgb),.6)}
+@keyframes aSlam{0%{transform:skewX(-10deg) scale(2.8) translateX(-40px);opacity:0;filter:blur(6px)}55%{transform:skewX(-10deg) scale(.88);opacity:1;filter:none}100%{transform:skewX(-10deg) scale(1)}}
+@keyframes aSlash{0%{transform:rotate(-14deg) scaleX(0);opacity:.95}40%{transform:rotate(-14deg) scaleX(1);opacity:.95}100%{transform:rotate(-14deg) scaleX(1);opacity:0}}
+@keyframes aDrop{0%{transform:skewX(-10deg)}100%{transform:skewX(-10deg) translateY(60px) rotate(12deg);opacity:0}}
+@keyframes aJit{0%{transform:skewX(-10deg) translate(0,0)}50%{transform:skewX(-10deg) translate(1px,-1px)}100%{transform:skewX(-10deg) translate(-1px,1px)}}
+@keyframes aShake{0%,100%{transform:translate(0,0)}20%{transform:translate(-7px,3px)}40%{transform:translate(6px,-4px)}60%{transform:translate(-4px,2px)}80%{transform:translate(3px,-1px)}}
 #style .bar i{display:block;height:100%;width:0;background:var(--ink);margin-left:auto}
 #style .bar.hot i{background:var(--red)}
 #style .bar.thin{height:3px;margin-top:4px}
 #spd,#combo{display:flex;align-items:baseline;justify-content:flex-end;gap:6px;text-shadow:0 0 8px var(--paper)}
-#spd b{font:700 34px/1 "JetBrains Mono",monospace;letter-spacing:-1px}
+#spd b{font:700 34px/1 "Oxanium",monospace;font-variant-numeric:tabular-nums;letter-spacing:0}
 #spd small,#combo small{font:700 11px "JetBrains Mono",monospace;letter-spacing:3px;text-transform:uppercase;color:var(--ink2)}
 #spdSegs{display:flex;justify-content:flex-end;gap:3px;margin:5px 0 12px}
 #spdSegs i{width:12px;height:8px;background:rgba(13,12,11,.14);transform:skewX(-20deg)}
 #spdSegs i.on{background:var(--ink)}#spdSegs i.on.red{background:var(--red)}
 #combo{transition:opacity .2s}#combo.off{opacity:.3}
-#combo b{font:700 30px/1 "Space Grotesk",sans-serif;font-style:italic;color:var(--red);display:inline-block}
+#combo b{font:700 30px/1 "Oxanium",sans-serif;font-style:italic;color:var(--red);display:inline-block}
 #combo b::before{content:"\00d7";font-size:.7em;margin-right:2px}
 #combo b.ink-pop{animation:cpop .25s ease-out}
 @keyframes cpop{0%{transform:scale(1.5)}100%{transform:scale(1)}}
@@ -54,7 +68,6 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block}
 #style .bar:not(.thin) i,#style .bar.hot:not(.thin) i{background:var(--rc);transition:background .2s}
 #style.r5 #rankL{text-shadow:3px 3px 0 var(--gold),0 0 18px rgba(243,242,239,.9)}
 #style.r5 .bar:not(.thin) i{box-shadow:0 0 0 1px var(--gold)}
-#style.r6 #rankL{animation:sss .45s ease-in-out infinite alternate}
 #style.r6 #rankW{animation:sssC .45s ease-in-out infinite alternate}
 #style.r6 .bar:not(.thin) i{animation:sssBar .3s steps(2) infinite}
 #style.r6 #combo b{animation:sssC .45s ease-in-out infinite alternate}
@@ -67,8 +80,20 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block}
 #inkRing path.on{stroke:var(--red);stroke-width:3.5}
 #inkRing.flash{animation:shake .2s}#inkRing.flash path{stroke:var(--red)}
 @keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
-#enemies{position:absolute;right:22px;bottom:22px;font:500 12px "JetBrains Mono",monospace;letter-spacing:2px;text-transform:uppercase;padding:8px 16px;display:flex;align-items:center;gap:10px}
-#enemies b{font:700 26px "JetBrains Mono",monospace;color:var(--red);letter-spacing:0}
+#enemies{position:absolute;right:20px;bottom:20px;width:150px;height:150px;pointer-events:none}
+#enemies svg{position:absolute;inset:0;overflow:visible}
+#enemies .seg{fill:none;stroke-width:14;transition:stroke .25s}
+#enemies .seg.live{stroke:var(--red)}#enemies .seg.dead{stroke:rgba(13,12,11,.2)}
+#enemies .face{position:absolute;inset:24px;border-radius:50%;background:rgba(13,12,11,.86);display:grid;place-items:center;align-content:center;color:var(--paper)}
+#enemies b{font:800 46px/1 "Oxanium",sans-serif;color:var(--paper);font-variant-numeric:tabular-nums}
+#enemies .lbl{font:700 9px "JetBrains Mono",monospace;letter-spacing:3px;color:var(--wash);text-transform:uppercase}
+#enemies.hit .face{animation:dialHit .3s ease-out}
+#enemies.open .lbl{display:none}
+#enemies.open b{font-size:28px;letter-spacing:1px;color:var(--red)}
+#enemies.open .seg{stroke:var(--red)}
+#enemies.open{animation:exitPulse .7s ease-in-out infinite alternate}
+@keyframes dialHit{0%{transform:scale(1.12)}100%{transform:scale(1)}}
+@keyframes exitPulse{0%{transform:scale(1);filter:drop-shadow(0 0 0 rgba(var(--red-rgb),0))}100%{transform:scale(1.1);filter:drop-shadow(0 0 14px rgba(var(--red-rgb),.85))}}
 #reticle{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 2px rgba(243,242,239,.8)}
 #reticle i{display:none}
 #target{position:absolute;width:64px;height:64px;margin:-32px;display:none}
@@ -104,7 +129,7 @@ button.small{font:600 12px "JetBrains Mono",monospace;padding:4px 10px;min-heigh
 #accentReset{font:600 12px "JetBrains Mono",monospace;background:var(--paper2);border:1.5px solid var(--ink);padding:4px 10px;cursor:pointer;color:var(--ink)}
 .jukebox select{flex:1;max-width:460px;font:500 14px "JetBrains Mono",monospace;letter-spacing:0;text-transform:none;padding:6px 8px;border:1.5px solid var(--ink);background:var(--paper2);color:var(--ink)}
 #hint{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);max-width:min(660px,90vw);text-align:center;font-size:15px;padding:8px 18px}
-#flash{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);font:700 40px "Space Grotesk",sans-serif;letter-spacing:6px;text-transform:uppercase;color:var(--ink);text-shadow:0 0 14px var(--paper);opacity:0;transition:opacity .2s}
+#flash{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);font:700 40px "Oxanium",sans-serif;letter-spacing:6px;text-transform:uppercase;color:var(--ink);text-shadow:0 0 14px var(--paper);opacity:0;transition:opacity .2s}
 #speedlines{position:absolute;inset:0;width:100%;height:100%}
 #inksplash{position:absolute;inset:0;opacity:0;background-size:cover;background-position:center;transition:opacity .45s ease-out}
 #film{position:fixed;inset:0;pointer-events:none}
@@ -121,37 +146,37 @@ button.small{font:600 12px "JetBrains Mono",monospace;padding:4px 10px;min-heigh
 .rpBtns{display:flex;flex-wrap:wrap;gap:6px}.rpBtns button{min-height:34px;padding:5px 10px;font-size:13px}.rpBtns button.on{background:var(--ink);color:var(--paper)}#rpExit{margin-left:auto}
 .rules{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0}.rule{font:700 11px "JetBrains Mono",monospace;letter-spacing:1px;text-transform:uppercase;padding:3px 7px;border:1.5px solid var(--ink);background:var(--paper)}.rule.no{border-color:var(--red);color:var(--red);text-decoration:line-through}
 #ruleStrip{position:absolute;left:50%;top:86px;transform:translateX(-50%);justify-content:center}
-.pickOpts{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));text-align:left}.pickOpts button{display:grid;gap:4px;align-content:start}.pickOpts .n{font:700 20px "Space Grotesk",sans-serif}.pickOpts .b{font:500 13px/1.35 "JetBrains Mono",monospace;color:var(--ink2)}
-.pzText{font:500 18px/1.45 "Space Grotesk",sans-serif;max-width:46ch}
+.pickOpts{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));text-align:left}.pickOpts button{display:grid;gap:4px;align-content:start}.pickOpts .n{font:700 20px "Oxanium",sans-serif}.pickOpts .b{font:500 13px/1.35 "JetBrains Mono",monospace;color:var(--ink2)}
+.pzText{font:500 18px/1.45 "Oxanium",sans-serif;max-width:46ch}
 .overlay{position:fixed;inset:0;display:none;grid-template-columns:minmax(0,1fr);place-items:safe center;background:rgba(232,230,225,.72);backdrop-filter:blur(6px);pointer-events:auto;padding:16px;overflow:auto}
 .overlay.show{display:grid}
 .card{position:relative;background:var(--paper);border:1.5px solid var(--ink);padding:30px 34px;max-width:780px;width:100%;text-align:left;box-shadow:10px 10px 0 var(--ink)}
 .card::before{content:"";position:absolute;left:-1.5px;top:-1.5px;width:42%;height:5px;background:var(--red)}
 .seal{position:absolute;top:24px;right:28px;font:700 11px "JetBrains Mono",monospace;letter-spacing:2px;color:var(--ink2)}
-h1{font:700 clamp(54px,11vw,108px)/.9 "Space Grotesk",sans-serif;letter-spacing:-4px;margin:0;color:var(--ink)}
+h1{font:700 clamp(54px,11vw,108px)/.9 "Oxanium",sans-serif;letter-spacing:-4px;margin:0;color:var(--ink)}
 h1 span{color:var(--red)}
 .presents{font:700 12px "JetBrains Mono",monospace;letter-spacing:4px;margin:0 0 10px;color:var(--red)}
-h2{font:700 38px/1.05 "Space Grotesk",sans-serif;letter-spacing:-1px;margin:0 0 10px}
+h2{font:700 38px/1.05 "Oxanium",sans-serif;letter-spacing:-1px;margin:0 0 10px}
 .sub{font-size:17px;margin:10px 0 20px;color:var(--ink2)}
 .levels{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));text-align:left}
 .levels[hidden]{display:none}
 button{font:inherit;font-size:16px;font-weight:600;color:var(--ink);background:var(--paper);border:1.5px solid var(--ink);border-radius:0;padding:10px 16px;cursor:pointer;min-height:44px;transition:background .1s,color .1s,transform .1s}
 button:hover,button:focus-visible{background:var(--ink);color:var(--paper);outline:none;transform:translate(-2px,-2px);box-shadow:4px 4px 0 var(--red)}
 .lv{display:grid;gap:2px}
-.lv .n{font:700 22px/1.1 "Space Grotesk",sans-serif;letter-spacing:-.5px}
+.lv .n{font:700 22px/1.1 "Oxanium",sans-serif;letter-spacing:-.5px}
 .lv .b{font:500 13px "JetBrains Mono",monospace}
 .modeTabs{display:flex;flex-wrap:wrap;gap:0;margin:4px 0 14px;border-bottom:2px solid var(--ink)}
 button.modeTab{position:relative;font:700 14px "JetBrains Mono",monospace;letter-spacing:2px;text-transform:uppercase;padding:9px 16px;min-height:0;border:none;border-bottom:4px solid transparent;background:none;box-shadow:none;color:var(--ink2);margin-bottom:-2px}
 button.modeTab:hover{color:var(--ink)}
 button.modeTab.on{color:var(--ink);border-bottom-color:var(--red)}
 .devTag{display:block;font:600 9px "JetBrains Mono",monospace;letter-spacing:1px;color:var(--red);text-transform:uppercase}
-.modeSoon{border:1.5px dashed var(--ink);padding:22px 20px;text-align:left}.modeSoon h3{margin:0 0 6px;font:700 26px "Space Grotesk",sans-serif}.modeSoon p{margin:0;color:var(--ink2)}.modeSoon .next{margin-top:10px;font:600 12px "JetBrains Mono",monospace;letter-spacing:2px;text-transform:uppercase;color:var(--red)}
+.modeSoon{border:1.5px dashed var(--ink);padding:22px 20px;text-align:left}.modeSoon h3{margin:0 0 6px;font:700 26px "Oxanium",sans-serif}.modeSoon p{margin:0;color:var(--ink2)}.modeSoon .next{margin-top:10px;font:600 12px "JetBrains Mono",monospace;letter-spacing:2px;text-transform:uppercase;color:var(--red)}
 .lvgroup{grid-column:1/-1;font:700 12px "JetBrains Mono",monospace;letter-spacing:4px;text-transform:uppercase;color:var(--red);margin:8px 0 -2px;border-bottom:1.5px solid var(--ink);padding-bottom:4px}
 .lv.tut .n{font-size:18px}
 .board{list-style:none;margin:10px 0 0;padding:0;font:500 15px "JetBrains Mono",monospace;max-height:44vh;overflow:auto}
 .board li{display:grid;grid-template-columns:2.2em 1fr auto;gap:2px 12px;padding:6px 8px;border-bottom:1px solid rgba(13,12,11,.12);align-items:baseline}
 .board li .pos{font-weight:700;color:var(--ink2)}.board li:first-child .pos{color:var(--red)}
-.board li .who{font-family:"Space Grotesk",sans-serif;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.board li .who{font-family:"Oxanium",sans-serif;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .board li .tm{font-weight:700}
 .board li .ex{grid-column:2/-1;font-size:11px;letter-spacing:2px;color:var(--ink2)}
 .board li.me{background:var(--ink);color:var(--paper)}.board li.me .pos,.board li.me .ex{color:var(--paper)}
@@ -166,7 +191,7 @@ button.modeTab.on{color:var(--ink);border-bottom-color:var(--red)}
 #levelCard .lcHint{margin-top:10px;font-size:13px}
 .bh{font:700 12px "JetBrains Mono",monospace;letter-spacing:4px;text-transform:uppercase;color:var(--red);margin-top:18px}
 .nameRow{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}
-.nameRow input{font:600 16px "Space Grotesk",sans-serif;padding:10px 12px;border:1.5px solid var(--ink);background:var(--paper);color:var(--ink);min-height:44px;flex:1 1 180px;border-radius:0}
+.nameRow input{font:600 16px "Oxanium",sans-serif;padding:10px 12px;border:1.5px solid var(--ink);background:var(--paper);color:var(--ink);min-height:44px;flex:1 1 180px;border-radius:0}
 .nameRow input:focus{outline:2px solid var(--red);outline-offset:1px}
 .tabs{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
 .tabs button{font-size:13px;padding:6px 10px;min-height:36px}
@@ -220,6 +245,7 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
   <div id="ghostDelta"></div>
   <div id="ghostTag">BEST</div>
   <div id="style" class="r0">
+    <i class="slash"></i>
     <div id="rank"><b id="rankL">D</b><span id="rankW">Drift</span></div>
     <div class="bar"><i id="rankFill"></i></div>
     <div id="spd"><b id="spdN">0</b><small>m/s</small></div>
@@ -227,7 +253,7 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
     <div id="combo"><b id="comboN">0</b><small>combo</small></div>
     <div class="bar thin"><i id="comboFill"></i></div>
   </div>
-  <div id="enemies" class="plate">targets <b id="enemyCount">0</b></div>
+  <div id="enemies"><svg id="enemyDial" viewBox="0 0 150 150" aria-hidden="true"></svg><div class="face"><b id="enemyCount">0</b><span class="lbl">left</span></div></div>
   <div id="hint" class="plate"></div>
   <div id="nowPlaying" aria-live="polite"></div>
   <div id="flash"></div>
@@ -244,7 +270,7 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
 <div id="iris"></div>
 <div id="menu" class="overlay">
   <div class="card">
-    <div class="seal" aria-hidden="true">v4.2</div>
+    <div class="seal" aria-hidden="true">v4.3</div>
     <p class="presents">// SPEED · INK · KILL</p>
     <h1>INK<span>LINE</span></h1>
     <p class="sub">Kill to move. Move to kill. Every second counts.</p>

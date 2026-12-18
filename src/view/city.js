@@ -15,7 +15,7 @@ function signAtlas() {
   let red = accent.hex;
   const draw = () => {
   const cell = (i, draw) => { g.save(); g.translate((i % 2) * 512, (i >> 1) * 512); g.fillStyle = ink; g.fillRect(0, 0, 512, 512); draw(); g.restore(); };
-  const word = (t, x, y, size, col) => { g.fillStyle = col; g.font = `700 ${size}px "Space Grotesk","Segoe UI",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, x, y); };
+  const word = (t, x, y, size, col) => { g.fillStyle = col; g.font = `700 ${size}px "Oxanium","Segoe UI",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, x, y); };
   cell(0, () => { word('INK', 256, 150, 190, red); word('LINE', 256, 330, 150, paper); g.fillStyle = red; g.fillRect(60, 440, 392, 14); });
   cell(1, () => { g.strokeStyle = red; g.lineWidth = 26; for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(90, 70 + k * 110); g.lineTo(256, 150 + k * 110); g.lineTo(422, 70 + k * 110); g.stroke(); } });
   cell(2, () => { g.fillStyle = paper; g.beginPath(); g.arc(256, 210, 150, 0, Math.PI * 2); g.fill(); g.fillStyle = ink; g.fillRect(96, 195, 320, 34); g.fillStyle = red; g.fillRect(200, 196, 112, 32); word('07', 256, 440, 90, red); });

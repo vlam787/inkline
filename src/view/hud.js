@@ -34,7 +34,14 @@ export function createHud() {
   const SEGS = 12, SEG_MAX = 40;   // speed bar: 12 segments up to 40 m/s
   const segs = [];
   for (let i = 0; i < SEGS; i++) { const s = document.createElement('i'); $('spdSegs').append(s); segs.push(s); }
-  let lastRank = -1, lastCombo = 0, shownSpeed = 0, goldT = 0;
+  let lastRank = -1, lastCombo = 0, shownSpeed = 0, goldT = 0, rankT = 0, upT = 0;
+  // enemy dial: one ring segment per enemy, rebuilt when the stage's enemy count changes
+  let dialTotal = -1, dialLeft = -1;
+  function buildDial(total) {
+    const svg = $('enemyDial'), r = 66, C = 2 * Math.PI * r, gap = total > 30 ? 1.5 : total > 16 ? 2.5 : 4, seg = Math.max(0.5, C / Math.max(1, total) - gap);
+    svg.innerHTML = Array.from({ length: total }, (_, i) => `<circle class="seg live" cx="75" cy="75" r="${r}" stroke-dasharray="${seg.toFixed(2)} ${(C - seg).toFixed(2)}" stroke-dashoffset="${(-(i * C / total) + C / 4).toFixed(2)}"/>`).join('');
+    dialTotal = total; dialLeft = -1;
+  }
   const pop = (node, cls) => { node.classList.remove(cls); void node.offsetWidth; node.classList.add(cls); };
 
   function mark(node, pos, camera) {
@@ -58,7 +65,16 @@ export function createHud() {
         segs.forEach((s, i) => { s.classList.toggle('on', i < lit); s.classList.toggle('red', i >= SEGS * 0.66); });
         const R = RANKS[st.rank], hot = st.rank >= 4;
         const L = $('rankL');
-        if (st.rank !== lastRank) { L.textContent = R.letter; $('rankW').textContent = R.word; meter.className = `r${st.rank}`; if (st.rank > lastRank && lastRank >= 0 && st.rank < RANKS.length - 1) pop(L, 'ink-pop'); lastRank = st.rank; }
+        if (st.rank !== lastRank) {
+          // rank up: the letter slams in with a red slash and the meter shakes; rank down: it drops away first
+          const up = lastRank >= 0 && st.rank > lastRank, down = lastRank >= 0 && st.rank < lastRank;
+          const set = () => { L.textContent = R.letter; $('rankW').textContent = R.word; };
+          clearTimeout(rankT); clearTimeout(upT);
+          meter.className = `r${st.rank}${hot ? ' hot' : ''}`;
+          if (down) { meter.classList.add('down'); rankT = setTimeout(() => { set(); meter.classList.remove('down'); }, 260); }
+          else { set(); if (up) { pop(meter, 'up'); pop(meter, 'shake'); upT = setTimeout(() => meter.classList.remove('up', 'shake'), 460); } }
+          lastRank = st.rank;
+        }
         L.classList.toggle('hot', hot);
         $('rankFill').style.width = `${(st.rank === RANKS.length - 1 ? 100 : st.fill * 100).toFixed(1)}%`;   // SSS: full bar
         $('rankFill').parentElement.classList.toggle('hot', hot);
@@ -94,8 +110,16 @@ export function createHud() {
       $('medalLine').textContent = nextTarget(world.level, world.best);
       blobs.forEach((b, i) => b.classList.toggle('on', i < world.player.ink));
       const left = world.enemies.filter(e => e.alive && !e.bonus).length;
-      $('enemyCount').textContent = left ? String(left) : 'EXIT';
-      $('enemies').classList.toggle('open', !left);
+      const dial = $('enemies'), total = world.enemies.filter(e => !e.bonus).length;
+      dial.style.display = world.surv || world.storm || !total ? 'none' : '';
+      if (total !== dialTotal) buildDial(total);
+      if (left !== dialLeft) {
+        $('enemyCount').textContent = left ? String(left) : 'EXIT';
+        dial.classList.toggle('open', !left);
+        [...$('enemyDial').children].forEach((c, i) => { c.classList.toggle('live', i < left); c.classList.toggle('dead', i >= left); });
+        if (dialLeft >= 0 && left < dialLeft && left) pop(dial, 'hit');
+        dialLeft = left;
+      }
       const p = world.player, live = world.state === 'running' || world.state === 'ready';
       mark($('target'), live && p.target ? p.target.pos : null, camera);
       mark($('anchorMark'), live && p.anchor ? p.anchor.pos : null, camera);

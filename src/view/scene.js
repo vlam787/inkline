@@ -298,7 +298,7 @@ const gateTex = (text, open) => canvasTex(512, 384, (g, w, h) => {
   g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = 2;
   for (let y = 8; y < h; y += 12) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
   g.fillStyle = '#f3efe6'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.font = '600 64px "Space Grotesk", "Segoe UI", sans-serif';
+  g.font = '600 64px "Oxanium", "Segoe UI", sans-serif';
   if ('letterSpacing' in g) g.letterSpacing = '14px';
   g.fillText(text, w / 2 + 7, h / 2);
 });
@@ -389,7 +389,7 @@ export function createScene(canvas) {
 
   // the exit label uses a web font: redraw once it has loaded
   let gateOpenMat = null, gateShutMat = null;
-  document.fonts?.load('600 64px "Space Grotesk"', 'EXIT LOCKED').then(() => { gateOpenMat?.map.userData.redraw(); gateShutMat?.map.userData.redraw(); }).catch(() => {});
+  document.fonts?.load('600 64px "Oxanium"', 'EXIT LOCKED').then(() => { gateOpenMat?.map.userData.redraw(); gateShutMat?.map.userData.redraw(); }).catch(() => {});
 
   // ---------- the level ----------
   const rubble = createRubble(scene, M.scribble.uniforms.map.value, { side: COL.side, dark: COL.under, ink: COL.ink });
