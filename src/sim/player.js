@@ -29,11 +29,11 @@ function spendInk(p, evs) {
   p.ink -= 1; return true;
 }
 
-function killEnemy(p, e, evs) {
+function killEnemy(p, e, evs, via = 'strike') {
   e.alive = false;
   p.ink = Math.min(TUNE.maxInk, p.ink + 1);
   p.airStrokeUsed = false;
-  evs.push({ type: 'kill', enemy: e });
+  evs.push({ type: 'kill', enemy: e, via });
 }
 
 function hdir(vec, fallbackYaw) {
@@ -149,7 +149,10 @@ export function updatePlayer(p, input, ctx, h) {
     L.t += h;
     if (d <= 1.2 || d < L.speed * h) {
       p.lunge = null;
-      if (L.allowed) {
+      // a shield you hit head-on: with Ink you punch straight through it (the kill refunds the Ink)
+      const pierce = !L.allowed && p.ink >= 1;
+      if (pierce) { p.ink -= 1; evs.push({ type: 'pierce', enemy: L.target }); }
+      if (L.allowed || pierce) {
         const hd = hdir(to, p.facing);
         const s = Math.max(TUNE.strikeMinSpeed, L.keep);
         b.vel.x = hd.x * s; b.vel.z = hd.z * s; b.vel.y = TUNE.strikePop;
@@ -164,7 +167,15 @@ export function updatePlayer(p, input, ctx, h) {
       p.lunge = null;
     }
   }
-  if (p.dash) { p.dash.t -= h; if (p.dash.t <= 0) p.dash = null; }
+  if (p.dash) {
+    // a Dash Line cuts through anything in its way, shields included
+    for (const e of ctx.enemies) {
+      if (!e.alive) continue;
+      const dx = e.pos.x - b.pos.x, dz = e.pos.z - b.pos.z;
+      if (Math.hypot(dx, dz) <= TUNE.dashHitRadius && Math.abs(e.pos.y - b.pos.y) <= 1.6) killEnemy(p, e, evs, 'dash');
+    }
+    p.dash.t -= h; if (p.dash.t <= 0) p.dash = null;
+  }
   if (p.grapple) {
     const G = p.grapple; G.t += h;
     if (len(sub(G.anchor.pos, b.pos)) < 1.5 || G.t > 1.2) { p.grapple = null; b.vel.y += 4; p.airStrokeUsed = false; }

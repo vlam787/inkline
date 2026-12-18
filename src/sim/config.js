@@ -14,6 +14,7 @@ export const TUNE = {
   maxInk: 3,
   dashTime: 0.18,         // s
   dashSpeed: 35,          // m/s
+  dashHitRadius: 1.5,     // m: a dash knocks out any enemy this close
   slamRadius: 3,          // m
   slamSpeed: 50,          // m/s downward
   grappleRange: 28,       // m

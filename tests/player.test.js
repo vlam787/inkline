@@ -259,3 +259,26 @@ test('grapple exit is not cut by releasing jump', () => {
   updatePlayer(p, inp({ jumpHeld: false, forward: fwd }), ctx, h);
   assert.ok(p.body.vel.y > exitVy * 0.75 - 1, `exit ${exitVy} now ${p.body.vel.y}`);
 });
+
+test('with Ink, a strike into a shield pierces it: kill, no bounce back, Ink spent then refunded', () => {
+  const p = grounded(1); p.body.vel.z = -16;
+  const e = { ...enemy(0, HY, -6), type: 'shield' };
+  const ctx = ctxOf({ enemies: [e], canStrike: () => false });
+  const evs = run(p, ctx, 0.3, { strikePressed: true }, { move: { x: 0, z: -1 } });
+  assert.ok(has(evs, 'pierce'));
+  assert.equal(e.alive, false);
+  assert.equal(has(evs, 'blocked'), false);
+  assert.equal(p.ink, 1, 'spent 1 to pierce, got 1 back for the kill');
+  assert.ok(p.body.vel.z < -10, `still moving forward: ${p.body.vel.z}`);
+});
+
+test('dashing through any enemy, shields included, knocks it out and keeps the dash going', () => {
+  const p = grounded(1);
+  const e = { ...enemy(0, HY, -3), type: 'shield', facing: 0 };
+  const ctx = ctxOf({ enemies: [e], canStrike: () => false });
+  const evs = run(p, ctx, 0.2, { dashPressed: true, move: { x: 0, z: -1 } }, { move: { x: 0, z: -1 } });
+  assert.equal(e.alive, false);
+  const k = evs.find(x => x.type === 'kill');
+  assert.equal(k.via, 'dash');
+  assert.ok(p.body.pos.z < -3, `passed through: z ${p.body.pos.z}`);
+});
