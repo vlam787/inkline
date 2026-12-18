@@ -13,7 +13,7 @@ import { ONLINE } from './online-config.js';
 import { createBoardUI } from './view/boardui.js';
 import { createSettingsUI } from './view/settingsui.js';
 import { createInput } from './input.js';
-import { loadSettings, saveSettings, aimFor } from './settings.js';
+import { loadSettings, saveSettings, aimFor, mutedWhenAway } from './settings.js';
 import { TUNE } from './sim/config.js';
 import { RANKS } from './sim/style.js';
 import { LEVELS } from './sim/levels.js';
@@ -45,8 +45,11 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   const hot = window.claude?.hot;
 
   let saveTimer = 0;
+  const updateAway = () => audio.setAway(mutedWhenAway(settings, { hidden: document.hidden, focused: document.hasFocus() }));
+  addEventListener('blur', updateAway); addEventListener('focus', updateAway); document.addEventListener('visibilitychange', updateAway);
   function applySettings(save = true) {
     audio.setVolumes(settings);
+    updateAway();
     film.setStrength(settings.filmEffects);
     view.setQuality(settings.quality);
     if (world) world.aim = aimFor(settings.aimAssist);

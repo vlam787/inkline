@@ -14,12 +14,16 @@ export const SPEC = {
   masterVolume:  { group: 'Audio', label: 'Master volume', type: 'num', min: 0, max: 1, step: 0.05, def: 0.8 },
   musicVolume:   { group: 'Audio', label: 'Music volume', type: 'num', min: 0, max: 1, step: 0.05, def: 0.7 },
   sfxVolume:     { group: 'Audio', label: 'Effects volume', type: 'num', min: 0, max: 1, step: 0.05, def: 0.9 },
+  muteUnfocused: { group: 'Audio', label: 'Mute when the game is not focused', type: 'bool', def: true },
   filmEffects:   { group: 'Display', label: 'Film grain and vignette', type: 'num', min: 0, max: 1, step: 0.05, def: 0.6 },
   speedLines:    { group: 'Display', label: 'Speed lines', type: 'bool', def: true },
   quality:       { group: 'Display', label: 'Render quality', type: 'choice', options: ['low', 'medium', 'high'], def: 'high' },
   styleMeter:    { group: 'Display', label: 'Style, speed and combo meter', type: 'bool', def: true },
   ghost:         { group: 'Display', label: 'Ghost of your best run', type: 'bool', def: true },
 };
+/** Silence everything while the tab is hidden or the window has lost focus (if that setting is on). */
+export const mutedWhenAway = (settings, { hidden, focused }) => !!settings.muteUnfocused && (hidden || !focused);
+
 export const DEFAULTS = Object.freeze(Object.fromEntries(Object.entries(SPEC).map(([k, s]) => [k, s.def])));
 
 /** Coerce one value to what SPEC allows, or the default. */

@@ -1,7 +1,7 @@
 // Sound effects, all synthesized and randomised: blade swishes, layered hits with a punchy body thump,
 // whooshes for movement. Hits briefly duck the music so they cut through.
 export function createAudio() {
-  let ctx = null, master = null, sfxBus = null, musicBus = null, musicDuck = null, noise = null, windF = null, windG = null, lastNoInk = 0;
+  let ctx = null, focusGate = null, away = false, master = null, sfxBus = null, musicBus = null, musicDuck = null, noise = null, windF = null, windG = null, lastNoInk = 0;
   const vol = { master: 0.8, sfx: 0.9, music: 0.7 };
   const listeners = [];
   function applyVolumes() {
@@ -17,7 +17,9 @@ export function createAudio() {
       if (!ctx) {
         ctx = new (window.AudioContext || window.webkitAudioContext)();
         master = ctx.createGain();
-        const comp = ctx.createDynamicsCompressor(); master.connect(comp).connect(ctx.destination);
+        // last stage before the speakers: fades everything out while the game is not focused
+        focusGate = ctx.createGain(); focusGate.gain.value = away ? 0 : 1;
+        const comp = ctx.createDynamicsCompressor(); master.connect(comp).connect(focusGate).connect(ctx.destination);
         // effects through their own fast compressor: loud and punchy without clipping
         const sfxComp = ctx.createDynamicsCompressor();
         sfxComp.threshold.value = -16; sfxComp.knee.value = 4; sfxComp.ratio.value = 6; sfxComp.attack.value = 0.002; sfxComp.release.value = 0.12;
@@ -194,6 +196,8 @@ export function createAudio() {
       windG.gain.setTargetAtTime(0.018 * k * k, t, 0.2);
       windF.frequency.setTargetAtTime(300 + 700 * k, t, 0.2);
     },
+    /** true: fade all sound out (window or tab not focused); false: fade back in */
+    setAway(on) { away = !!on; if (!ctx) return; focusGate.gain.cancelScheduledValues(ctx.currentTime); focusGate.gain.setTargetAtTime(away ? 0 : 1, ctx.currentTime, away ? 0.05 : 0.12); },
     setVolumes(v) { vol.master = v.masterVolume; vol.sfx = v.sfxVolume; vol.music = v.musicVolume; applyVolumes(); },
     /** for checking in the console: play every effect, return the ones that throw */
     selfTest() { if (!ctx) return ['no audio yet']; const bad = []; for (const k of Object.keys(SFX)) { try { SFX[k](); } catch (e) { bad.push(`${k}: ${e.message}`); } } return bad; },

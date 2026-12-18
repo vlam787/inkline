@@ -33,3 +33,12 @@ test('aim assist levels widen the strike cone', () => {
   const cones = ['off', 'low', 'normal', 'high'].map(a => aimFor(a).coneDeg);
   for (let i = 1; i < cones.length; i++) assert.ok(cones[i] > cones[i - 1]);
 });
+
+import { mutedWhenAway } from '../src/settings.js';
+test('sound mutes when the game is hidden or loses focus, unless that setting is off', () => {
+  assert.equal(DEFAULTS.muteUnfocused, true);
+  assert.equal(mutedWhenAway({ muteUnfocused: true }, { hidden: false, focused: true }), false);
+  assert.equal(mutedWhenAway({ muteUnfocused: true }, { hidden: false, focused: false }), true);
+  assert.equal(mutedWhenAway({ muteUnfocused: true }, { hidden: true, focused: true }), true);
+  assert.equal(mutedWhenAway({ muteUnfocused: false }, { hidden: true, focused: false }), false);
+});
