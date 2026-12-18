@@ -6,7 +6,7 @@ import { medalFor, loadBest, saveBest } from './run.js';
 import { GF, createRecorder, recordGhost, finishGhost, loadGhost, saveGhost } from './ghost.js';
 import { createStyle, updateStyle } from './style.js';
 
-const PRESS = ['jumpPressed', 'strikePressed', 'dashPressed', 'slamPressed', 'grapplePressed'];
+const PRESS = ['jumpPressed', 'strikePressed', 'dashPressed', 'slamPressed', 'grapplePressed', 'deflectPressed'];
 const H = TUNE.bodyHalf;
 
 function build(world) {
@@ -82,6 +82,10 @@ export function stepWorld(world, input, frameDt) {
     world.pending = {};
     const ctx = { blocks: world.blocks, enemies: world.enemies, anchors: world.anchors, canStrike, aim: world.aim };
     const evs = updatePlayer(world.player, stepIn, ctx, h);
+    // deflect: a short window to catch shots, then a cooldown
+    const P0 = world.player;
+    P0.deflectT = Math.max(0, P0.deflectT - h); P0.deflectCd = Math.max(0, P0.deflectCd - h);
+    if (stepIn.deflectPressed && P0.deflectCd <= 0 && !P0.dead) { P0.deflectT = TUNE.deflectWindow; P0.deflectCd = TUNE.deflectCooldown; evs.push({ type: 'deflectSwing' }); }
     if (evs.some(e => e.type === 'kill' || (e.type === 'slamLand' && e.kills.length))) world.hitStop = TUNE.hitStop;
     // bonus kills: optional risky targets that take time off the clock
     const bonusKills = evs.filter(e => e.type === 'kill' && e.enemy.bonus).length + evs.filter(e => e.type === 'slamLand').reduce((n, e) => n + e.kills.filter(k => k.bonus).length, 0);
@@ -98,7 +102,17 @@ export function stepWorld(world, input, frameDt) {
     const bv = world.player.body.vel;
     evs.push(...updateStyle(world.style, evs, Math.hypot(bv.x, bv.z), h));
     world.projectiles.push(...updateEnemies(world.enemies, pos, world.blocks, h));
-    const { hitPlayer } = updateProjectiles(world.projectiles, pos, world.blocks, h);
+    const { hitPlayer, kills: returned, parried } = updateProjectiles(world.projectiles, pos, world.blocks, h,
+      { active: world.player.deflectT > 0, forward: stepIn.forward, enemies: world.enemies });
+    for (const q of parried) evs.push({ type: 'parry', pos: q });
+    for (const e of returned) {
+      // a returned shot is a kill like any other: Ink back, Up Stroke back, style, hit stop
+      world.player.ink = Math.min(TUNE.maxInk, world.player.ink + 1); world.player.airStrokeUsed = false;
+      evs.push({ type: 'kill', enemy: e, via: 'deflect' });
+      world.hitStop = TUNE.hitStop;
+      if (e.bonus) { world.time = Math.max(0, world.time - TUNE.bonusTime); evs.push({ type: 'bonus', count: 1 }); }
+    }
+    if (returned.length) evs.push(...updateStyle(world.style, evs.filter(e => e.type === 'kill' && e.via === 'deflect'), Math.hypot(bv.x, bv.z), 0));
     if (world.player.dead) die(world, 'hazard', evs);
     else if (hitPlayer) die(world, 'shot', evs);
     else if (pos.y < world.level.killY) die(world, 'fall', evs);

@@ -37,7 +37,7 @@ export function createInput(canvas, settings = { sensitivity: 1, invertY: false,
   canvas.addEventListener('mousedown', e => {
     if (!active()) return;
     if (e.button === 0) press('strike');
-    if (e.button === 2) press('slam');
+    if (e.button === 2) press('deflect');
   });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   addEventListener('mousemove', e => {
@@ -86,7 +86,7 @@ export function createInput(canvas, settings = { sensitivity: 1, invertY: false,
         move: { x: mx, z: mz },
         jumpPressed: !!pressed.jump, jumpHeld: held.has('Space'),
         strikePressed: !!pressed.strike, dashPressed: !!pressed.dash, slamPressed: !!pressed.slam,
-        grapplePressed: !!pressed.grapple,
+        grapplePressed: !!pressed.grapple, deflectPressed: !!pressed.deflect,
         forward: { x: Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: Math.cos(yaw) * Math.cos(pitch) },
         restart: !!pressed.restart, next: !!pressed.next, enter: !!pressed.enter,
       };

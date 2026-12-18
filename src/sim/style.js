@@ -23,6 +23,7 @@ export function updateStyle(s, evs, speed, dt) {
       s.bestCombo = Math.max(s.bestCombo, s.combo);
       let pts = 45 + 12 * Math.min(s.combo, 12);
       if (e.via === 'dash' || e.via === 'slam') pts += 25;
+      if (e.via === 'deflect') pts += 60;   // sending a shot back is the flashiest kill
       if (e.enemy && e.enemy.bonus) pts += 150;   // the risky ones are what gets you to the top
       s.points += pts;
     }

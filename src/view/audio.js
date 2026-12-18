@@ -159,6 +159,8 @@ export function createAudio() {
     strike: () => { thump(R(100, 120), 60, 0.08, 0.3); sweep('bandpass', R(600, 900), R(2500, 3500), 0.12, 0.2, 2); },   // the lunge launching
     kill: () => hit(1),
     whiff: () => swish(0.2),
+    deflectSwing: () => { swish(0.18); sweep('bandpass', R(900, 1200), R(3500, 4500), 0.08, 0.12, 3); },
+    parry: () => { click(0.45, R(2800, 3400)); ring(R(1700, 2100), 0.25, 0.07); thump(150, 70, 0.06, 0.3); },
     dash: () => {
       sweep('bandpass', R(300, 450), R(4000, 6000), 0.2, 0.18, 2.5);
       sweep('lowpass', 200, 1400, 0.22, 0.15, 1, 0, true);

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createEnemy, canStrike, updateEnemies, updateProjectiles } from '../src/sim/enemies.js';
+import { createEnemy, canStrike, killableBy, updateEnemies, updateProjectiles } from '../src/sim/enemies.js';
+import { TUNE } from '../src/sim/config.js';
 
 const h = 1 / 120;
 // shield facing +z (facing angle 0 → looks toward +z)
@@ -31,10 +32,11 @@ function fireTimes(playerPos, blocks = []) {
   }
   return times;
 }
-test('scribbler fires every 2 s in range', () => {
-  const t = fireTimes({ x: 0, y: 1, z: 20 });
-  assert.equal(t.length, 2);
-  assert.ok(Math.abs(t[0] - 2) < 0.02 && Math.abs(t[1] - 4) < 0.02, JSON.stringify(t));
+test('scribblers shoot faster than before, so deflecting pays off', () => {
+  assert.ok(TUNE.scribblerPeriod < 2 && TUNE.projectileSpeed >= 13);
+  const P = TUNE.scribblerPeriod, t = fireTimes({ x: 0, y: 1, z: 20 });
+  assert.equal(t.length, Math.floor(4.5 / P));
+  assert.ok(Math.abs(t[0] - P) < 0.02 && Math.abs(t[1] - 2 * P) < 0.02, JSON.stringify(t));
   assert.equal(fireTimes({ x: 0, y: 1, z: 35 }).length, 0);
 });
 test('scribbler holds fire without line of sight', () => {
@@ -60,4 +62,53 @@ test('shield turns toward player slowly', () => {
   const s = shield();
   updateEnemies([s], { x: 0, y: 1, z: -5 }, [], 0.5);
   assert.ok(Math.abs(s.facing) > 0.7 && Math.abs(s.facing) < 0.8, `facing ${s.facing}`);
+});
+
+
+// ---------- deflect ----------
+const me = { x: 0, y: 1, z: 0 };
+const toward = (from, to) => { const d = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z }, l = Math.hypot(d.x, d.y, d.z); return { x: d.x / l, y: d.y / l, z: d.z / l }; };
+const turn = (f, deg) => { const a = deg * Math.PI / 180; return { x: f.x * Math.cos(a) + f.z * Math.sin(a), y: f.y, z: -f.x * Math.sin(a) + f.z * Math.cos(a) }; };
+/** a shooter 12 m down -z, its shot 3 m out flying at you; run until done */
+function duel(forward, active = true, type = 'scribbler') {
+  const shooter = createEnemy({ type, pos: [0, 1, -12] }, 'sh');
+  const list = [{ pos: { x: 0, y: 1, z: -3 }, vel: { x: 0, y: 0, z: TUNE.projectileSpeed }, age: 0, from: 'sh' }];
+  let hitPlayer = false; const kills = [], parried = [];
+  for (let i = 0; i < 240 && list.length; i++) {
+    const r = updateProjectiles(list, me, [], h, { active, forward, enemies: [shooter] });
+    hitPlayer ||= r.hitPlayer; kills.push(...r.kills); parried.push(...r.parried);
+  }
+  return { shooter, hitPlayer, kills, parried };
+}
+
+test('a shot caught in the deflect window while facing its shooter flies back and kills it', () => {
+  const r = duel(toward(me, { x: 0, y: 1, z: -12 }));
+  assert.equal(r.hitPlayer, false);
+  assert.deepEqual(r.kills.map(e => e.id), ['sh']);
+  assert.equal(r.shooter.alive, false);
+});
+
+test('the aim is forgiving: well off-centre still sends it back, facing away only shatters it', () => {
+  const f = toward(me, { x: 0, y: 1, z: -12 });
+  assert.equal(duel(turn(f, TUNE.deflectConeDeg - 8)).kills.length, 1, 'inside the cone');
+  const away = duel(turn(f, TUNE.deflectConeDeg + 25));
+  assert.equal(away.hitPlayer, false, 'still safe');
+  assert.equal(away.kills.length, 0);
+  assert.equal(away.parried.length, 1, 'shattered');
+});
+
+test('without a deflect window the shot hits you', () => {
+  assert.equal(duel(toward(me, { x: 0, y: 1, z: -12 }), false).hitPlayer, true);
+});
+
+test('a mirror turret shoots, and only its own deflected shot can kill it', () => {
+  const m = createEnemy({ type: 'mirror', pos: [0, 1, 0] }, 'm');
+  assert.equal(canStrike(m, { x: 0, y: 3, z: -4 }), false);
+  for (const via of ['strike', 'dash', 'slam', 'pierce']) assert.equal(killableBy(m, via), false, via);
+  assert.equal(killableBy(m, 'deflect'), true);
+  assert.equal(killableBy(createEnemy({ type: 'blot', pos: [0, 1, 0] }, 'b'), 'dash'), true);
+  let shots = 0; for (let i = 0; i < Math.round(3 / h); i++) shots += updateEnemies([m], { x: 0, y: 1, z: 15 }, [], h).length;
+  assert.ok(shots >= 1);
+  const r = duel(toward(me, { x: 0, y: 1, z: -12 }), true, 'mirror');
+  assert.equal(r.shooter.alive, false);
 });

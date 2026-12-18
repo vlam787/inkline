@@ -419,7 +419,9 @@ export function createScene(canvas) {
     }
     world.projectiles.forEach((p, i) => {
       const m = projMesh(i); m.visible = true; m.position.set(p.pos.x, p.pos.y, p.pos.z);
-      m.lookAt(pp.x, pp.y, pp.z);
+      // a returned shot flies at its shooter, stretched and glowing
+      if (p.reflected && p.target) { m.lookAt(p.target.pos.x, p.target.pos.y, p.target.pos.z); m.scale.set(0.8, 0.8, 2.2); }
+      else { m.lookAt(pp.x, pp.y, pp.z); m.scale.setScalar(1); }
     });
     for (let i = world.projectiles.length; i < projPool.length; i++) projPool[i].visible = false;
     if (gate) {

@@ -2,6 +2,7 @@ import { TUNE } from './config.js';
 import { createBody, stepBody, groundTopBelow, freeAt } from './physics.js';
 import { pickTarget, pickAnchor } from './targeting.js';
 import { v, sub, len, norm, scale, hlen } from './vec.js';
+import { killableBy } from './enemies.js';
 
 export function createPlayer(spawn, startInk) {
   return {
@@ -9,7 +10,7 @@ export function createPlayer(spawn, startInk) {
     ink: startInk, airStrokeUsed: false, jumped: false, jumpCut: false,
     jumpBuffer: 0, strikeCooldown: 0,
     lunge: null, dash: null, slamming: false, grapple: null,
-    facing: Math.PI, dead: false, target: null, anchor: null,
+    facing: Math.PI, dead: false, target: null, anchor: null, deflectT: 0, deflectCd: 0,
   };
 }
 
@@ -30,10 +31,12 @@ function spendInk(p, evs) {
 }
 
 function killEnemy(p, e, evs, via = 'strike') {
+  if (!killableBy(e, via)) return false;
   e.alive = false;
   p.ink = Math.min(TUNE.maxInk, p.ink + 1);
   p.airStrokeUsed = false;
   evs.push({ type: 'kill', enemy: e, via });
+  return true;
 }
 
 function hdir(vec, fallbackYaw) {
@@ -180,7 +183,7 @@ export function updatePlayer(p, input, ctx, h) {
     if (d <= 1.2 || d < L.speed * h) {
       p.lunge = null;
       // a shield you hit head-on: with Ink you punch straight through it (the kill refunds the Ink)
-      const pierce = !L.allowed && p.ink >= 1;
+      const pierce = !L.allowed && p.ink >= 1 && killableBy(L.target, 'pierce');
       if (pierce) { p.ink -= 1; evs.push({ type: 'pierce', enemy: L.target }); }
       if (L.allowed || pierce) {
         // carry momentum along the line of the strike: hit from below and you fly up and over,
@@ -225,7 +228,7 @@ export function updatePlayer(p, input, ctx, h) {
       for (const e of ctx.enemies) {
         if (!e.alive) continue;
         const dx = e.pos.x - b.pos.x, dz = e.pos.z - b.pos.z, dy = e.pos.y - b.pos.y;
-        if (Math.hypot(dx, dz) <= TUNE.slamRadius && Math.abs(dy) <= 2.5) { killEnemy(p, e, evs); kills.push(e); }
+        if (Math.hypot(dx, dz) <= TUNE.slamRadius && Math.abs(dy) <= 2.5 && killEnemy(p, e, evs, 'slam')) kills.push(e);
       }
       b.vel.y = input.jumpHeld ? TUNE.jumpVel * 1.2 : 0;
       if (input.jumpHeld) { b.onGround = false; p.jumped = false; }

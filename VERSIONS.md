@@ -36,3 +36,4 @@ and `git checkout main` to come back to the latest.
 | v2.5 | Ink charges shown as a three-part ring around the crosshair; the INK panel is gone |
 | v2.6 | Online leaderboard switched on (Supabase); setup script grants the public key read and post access |
 | v2.7 | Fix: the rank letter and combo number jumped to mid-screen in Chrome with some extensions (their CSS restyles any ".pop" class); the HUD now uses its own class name |
+| v2.8 | Deflect on right-click (face the shooter to send its shot back); faster enemy shots; mirror turret that only deflect can kill; Slam is on C |

@@ -155,3 +155,32 @@ test('bonus enemies are optional for the gate and take time off the clock', () =
   assert.ok(has(evs, 'bonus'));
   assert.ok(w.time < t0 + 0.4 - TUNE.bonusTime + 0.05, `time ${w.time} from ${t0}`);
 });
+
+
+test('right-click opens a short deflect window, then a cooldown stops spamming it', () => {
+  const w = createWorld(level());
+  steps(w, h, inp({ move: { x: 1, z: 0 } }));
+  const evs = steps(w, h, inp({ deflectPressed: true }));
+  assert.ok(has(evs, 'deflectSwing'));
+  assert.ok(w.player.deflectT > 0 && w.player.deflectT <= TUNE.deflectWindow);
+  steps(w, TUNE.deflectWindow + 0.02);
+  assert.equal(w.player.deflectT, 0);
+  assert.equal(has(steps(w, h, inp({ deflectPressed: true })), 'deflectSwing'), false, 'still cooling down');
+  steps(w, TUNE.deflectCooldown);
+  assert.ok(has(steps(w, h, inp({ deflectPressed: true })), 'deflectSwing'));
+});
+
+test('a deflected shot that kills its shooter counts as a kill: Ink back, and the gate can open', () => {
+  const L = level(); L.enemies = [{ type: 'mirror', pos: [0, HY, -14] }];
+  const w = createWorld(L);
+  steps(w, h, inp({ move: { x: 0.01, z: 0 } }));
+  w.player.ink = 0;
+  const p = w.player.body.pos;
+  w.projectiles.push({ pos: { x: p.x, y: p.y, z: p.z - 3 }, vel: { x: 0, y: 0, z: TUNE.projectileSpeed }, age: 0, from: 'e0' });
+  const fwd = { x: 0, y: 0, z: -1 };
+  const evs = [...steps(w, h, inp({ deflectPressed: true, forward: fwd })), ...steps(w, 1.5, inp({ forward: fwd }))];
+  assert.ok(evs.some(e => e.type === 'kill' && e.via === 'deflect'), 'deflect kill');
+  assert.equal(w.state, 'running');
+  assert.equal(w.player.ink, 1);
+  assert.equal(w.gateOpen, true);
+});

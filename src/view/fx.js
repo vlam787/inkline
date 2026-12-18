@@ -245,6 +245,7 @@ export function createFx(scene) {
         screenSplash(0.55);
         break;
       case 'slam': spray(P, 14, 2, 6, 0.06, B); break;
+      case 'parry': if (e.pos) spray(new THREE.Vector3(e.pos.x, e.pos.y, e.pos.z), 22, 6, 4, 0.05, B); break;
       case 'breakFloor':
         for (let i = 0; i < 22; i++) {
           const m = new THREE.Mesh(shardGeo, shardMat); m.position.copy(feet).add(new THREE.Vector3(rnd(2), 0, rnd(2))); m.scale.setScalar(0.3 + Math.random() * 0.4);
