@@ -25,7 +25,7 @@ import { createCustomUI } from './view/customui.js';
 import { createModeTabs } from './view/modeui.js';
 import { movesetOf } from './movesets.js';
 import { createReplay, stepReplay, enemyCutAt, ghostEndTime, REPLAY_SPEEDS } from './sim/replay.js';
-import { GF } from './sim/ghost.js';
+import { GF, loadGhost } from './sim/ghost.js';
 import { repaintMaterials } from './view/accentpaint.js';
 import { loadSettings, saveSettings, aimFor, mutedWhenAway } from './settings.js';
 import { TUNE } from './sim/config.js';
@@ -112,8 +112,16 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   let burst = 0; const heading = new THREE.Vector3();
   // rival: another player's ghost picked from a leaderboard; it stays for retries of that stage
   let rival = null;
+  // ghostless: the stage was started with Play from its card, so no ghost runs (kept for retries of that stage)
+  let ghostless = null;
+  function applyGhostChoice() {
+    if (rival && rival.level !== world.level.id) rival = null;
+    if (ghostless && ghostless !== world.level.id) ghostless = null;
+    if (rival) { world.ghost = rival.ghost; world.ghostIdx = 0; }
+    else if (ghostless) { world.ghost = null; world.ghostIdx = 0; }
+  }
   const boardUI = createBoardUI({ board: createBoard(ONLINE), levels: LEVELS, storage, onClose: () => openMenu(),
-    onRace: (levelId, ghost) => { const i = ALL.findIndex(l => l.id === levelId); if (i < 0) return; rival = { level: levelId, ghost }; begin(i); },
+    onRace: (levelId, ghost) => { const i = ALL.findIndex(l => l.id === levelId); if (i < 0) return; rival = { level: levelId, ghost }; ghostless = null; begin(i); },
     onWatch: (levelId, ghost, label) => { const i = ALL.findIndex(l => l.id === levelId); if (i >= 0) watch(i, ghost, label); } });
   let binds = loadBinds(storage);
   const input = createInput(canvas, settings, () => binds);
@@ -215,14 +223,13 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     hot?.snapshot?.(() => ({ level: world.index }));
   }
   // any restart brings the picture back: restarting while the death iris is closing used to leave it shut (black)
-  function doRestart() { restart(world); world.aim = aimFor(settings.aimAssist); resetView(); film.open(0.35); }
+  function doRestart() { restart(world); applyGhostChoice(); world.aim = aimFor(settings.aimAssist); resetView(); film.open(0.35); }
 
   let shownFor = -1;
   function begin(i) {
     audio.unlock();
     if (i !== world.index) load(i); else doRestart();
-    if (rival && rival.level !== ALL[i].id) rival = null;
-    if (rival) { world.ghost = rival.ghost; world.ghostIdx = 0; }
+    applyGhostChoice();
     mode = 'play';
     stormPick = Math.floor(Math.random() * 1e6);
     const track = trackFor(i), changed = track !== music.track.id;
@@ -274,7 +281,18 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     hud.show('results', false); hud.show('pause', false);
     try { document.exitPointerLock(); } catch { /* not locked */ }
     const pick = i => { rival = null; if (world && i === world.index) load(i); begin(i); };
-    hud.showLevelSelect(LEVELS, LEVELS.map(l => loadBest(l.id, storage)), pick);
+    // a stage opens its card: Play (no ghost), Race my best, and the leaderboard with Race / Watch
+    const card = i => {
+      const l = ALL[i], best = loadBest(l.id, storage), own = loadGhost(l.id, storage);
+      const label = l.tutorial ? `T${i + 1}. ${l.name}` : `${LEVELS.slice(0, i + 1).filter(x => !x.tutorial).length}. ${l.name}`;
+      hud.show('menu', false);
+      boardUI.openLevel(l, label, best, {
+        onPlay: () => { rival = null; ghostless = l.id; if (world && i === world.index) load(i); begin(i); },
+        onRaceSelf: own ? () => { rival = null; ghostless = null; if (world && i === world.index) load(i); begin(i); } : null,
+        onBack: () => openMenu(),
+      });
+    };
+    hud.showLevelSelect(LEVELS, LEVELS.map(l => loadBest(l.id, storage)), card);
     showPuzzleList(PUZZLES, PUZZLES.map(l => loadBest(l.id, storage)), k => pick(LEVELS.length + k));
     showArenaList(ARENAS, ARENAS.map(a => loadSurvivalBest(a.id, storage)), k => pick(LEVELS.length + PUZZLES.length + k));
     showStormList(STORMS, STORMS.map(a => loadStormBest(a.id, storage)), k => pick(LEVELS.length + PUZZLES.length + ARENAS.length + k));

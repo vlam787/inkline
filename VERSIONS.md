@@ -49,3 +49,4 @@ and `git checkout main` to come back to the latest.
 | v3.9 | 23 new looping tracks (30 to 60 s) in six moods: calm and happy for puzzles, dark for survival (turning heavy after 90 s), upbeat for Inkstorm, and three boss themes that play while a Brute is alive. The jukebox groups them by mood |
 | v4.0 | Look in Customisation: Theme 1 (the original, the default) or Theme 2: inked silhouettes from the depth buffer, soft shade in corners, warm-near and cool-far air, a horizon-to-zenith sky, glowing accents, a printed-page grade and paper grain. Next: Inkstorm bosses, more weapons and power-ups, chests and loot boxes; Splitter, Charger and Phaser enemies |
 | v4.1 | Mode tabs show only their own list: Stages, Puzzle, Survival and Inkstorm no longer all appear at once |
+| v4.2 | Clicking a stage opens its card: Play (no ghost), Race my best, and the stage's leaderboard with Race and Watch on every run. Race and Watch sit side by side on the Leaderboards screen too |

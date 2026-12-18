@@ -158,8 +158,12 @@ button.modeTab.on{color:var(--ink);border-bottom-color:var(--red)}
 .board li.empty{display:block;color:var(--ink2);border:none}
 .board li{grid-template-columns:2.2em 1fr auto auto}
 .board li .ex{grid-column:2/4}
-.board li .watch{grid-column:5}
 .board li .race{grid-column:4;grid-row:1/3;align-self:center;font:700 11px "JetBrains Mono",monospace;letter-spacing:2px;text-transform:uppercase;padding:6px 10px;cursor:pointer}
+.board li .race.watch{grid-column:5}
+.board li{grid-template-columns:2.2em 1fr auto auto auto}
+#levelCard .card{width:min(640px,100%)}
+#levelCard .lcGo{font-size:18px;padding:10px 28px;background:var(--red);color:var(--paper);border-color:var(--ink)}
+#levelCard .lcHint{margin-top:10px;font-size:13px}
 .bh{font:700 12px "JetBrains Mono",monospace;letter-spacing:4px;text-transform:uppercase;color:var(--red);margin-top:18px}
 .nameRow{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}
 .nameRow input{font:600 16px "Space Grotesk",sans-serif;padding:10px 12px;border:1.5px solid var(--ink);background:var(--paper);color:var(--ink);min-height:44px;flex:1 1 180px;border-radius:0}
@@ -240,7 +244,7 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
 <div id="iris"></div>
 <div id="menu" class="overlay">
   <div class="card">
-    <div class="seal" aria-hidden="true">v4.1</div>
+    <div class="seal" aria-hidden="true">v4.2</div>
     <p class="presents">// SPEED · INK · KILL</p>
     <h1>INK<span>LINE</span></h1>
     <p class="sub">Kill to move. Move to kill. Every second counts.</p>
@@ -333,6 +337,17 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
     <div id="resBest" class="note"></div>
     <div id="resBoard"></div>
     <div class="row"><button id="resRetry">Retry (R)</button><button id="resNext">Next level (N)</button><button id="resMenu">Level select</button><button id="resWatch">Watch replay</button></div>
+  </div>
+</div>
+<div id="levelCard" class="overlay">
+  <div class="card">
+    <h2 id="lcTitle">Stage</h2>
+    <div id="lcBest" class="note"></div>
+    <div class="row lcActs"><button id="lcPlay" class="lcGo">Play</button><button id="lcSelf">Race my best</button><button id="lcBack">Back</button></div>
+    <p class="note lcHint">Play runs the stage with no ghost. Race puts that player's ghost in the stage with you; Watch shows their run in first person.</p>
+    <div class="bh">Leaderboard</div>
+    <ol id="lcList" class="board"></ol>
+    <p id="lcNote" class="note"></p>
   </div>
 </div>
 <div id="boards" class="overlay">

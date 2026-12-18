@@ -20,7 +20,7 @@ export function createBoardUI({ board, levels, storage, onClose, onRace, onWatch
     if (!r.ok) { btn.textContent = 'Unavailable'; return; }
     btn.disabled = false; btn.textContent = was;
     r.ghost.label = row.name;
-    $('boards').classList.remove('show');
+    $('boards').classList.remove('show'); $('levelCard').classList.remove('show');
     if (watch) onWatch && onWatch(levelId, r.ghost, row.name);
     else onRace && onRace(levelId, r.ghost);
   }
@@ -103,5 +103,28 @@ export function createBoardUI({ board, levels, storage, onClose, onRace, onWatch
   });
   $('boardsBack').addEventListener('click', () => { $('boards').classList.remove('show'); onClose && onClose(); });
 
-  return { open, onFinish: (level, result) => postAndShow(level, result), get name() { return name; }, get enabled() { return board.enabled; } };
+  // ---------- one stage: its leaderboard, with Play (no ghost), Race my best, and Race / Watch per row ----------
+  let lc = null;
+  async function openLevel(level, label, best, { onPlay, onRaceSelf, onBack }) {
+    lc = { level, onPlay, onRaceSelf, onBack };
+    $('lcTitle').textContent = label;
+    $('lcBest').textContent = best ? `Your best: ${fmt(best.time)}${best.medal ? ' \u00b7 ' + best.medal.toUpperCase() : ''}` : 'Not cleared yet.';
+    $('lcSelf').hidden = !onRaceSelf;
+    $('lcNote').textContent = board.enabled ? '' : 'The online leaderboard is not set up for this copy of the game.';
+    $('levelCard').classList.add('show');
+    setTimeout(() => $('lcPlay').focus(), 30);
+    const list = $('lcList'); list.replaceChildren(el('li', 'empty', 'Loading\u2026'));
+    const res = await board.top(level.id, 10);
+    if (lc && lc.level === level) renderList(list, res, name, level.id);
+  }
+  const closeLevel = () => { $('levelCard').classList.remove('show'); const c = lc; lc = null; return c; };
+  $('lcPlay').addEventListener('click', () => { const c = closeLevel(); c?.onPlay(); });
+  $('lcSelf').addEventListener('click', () => { const c = closeLevel(); c?.onRaceSelf?.(); });
+  $('lcBack').addEventListener('click', () => { const c = closeLevel(); c?.onBack?.(); });
+  addEventListener('keydown', e => {
+    if (!lc || !$('levelCard').classList.contains('show')) return;
+    if (e.key === 'Escape') { e.preventDefault(); $('lcBack').click(); }
+  });
+
+  return { open, openLevel, onFinish: (level, result) => postAndShow(level, result), get name() { return name; }, get enabled() { return board.enabled; } };
 }
