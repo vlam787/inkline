@@ -19,8 +19,10 @@ export const TUNE = {
   dashTime: 0.18,         // s
   dashSpeed: 35,          // m/s
   dashChainWindow: 0.4,   // s after a dash or strike in which another dash counts as a chain
-  dashChainBonus: 3,      // m/s added by each chained dash
-  dashMaxSpeed: 47,       // m/s: chained dashes stop adding here
+  dashChainBonus: 2,      // m/s added by each chained dash
+  dashMaxSpeed: 42,       // m/s: chained dashes stop adding here
+  dashTaper: 0.4,         // share of the speed above a normal dash that eases off during the dash
+  overspeedBleed: 0.22,   // s: after a dash, speed above a normal dash fades with this time constant
   dashHitRadius: 1.5,     // m: a dash knocks out any enemy this close
   slamRadius: 3,          // m
   slamSpeed: 50,          // m/s downward

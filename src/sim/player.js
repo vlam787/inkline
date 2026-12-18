@@ -74,6 +74,12 @@ export function updatePlayer(p, input, ctx, h) {
   const b = p.body, canStrike = ctx.canStrike || anyStrike;
 
   p.sinceBurst = p.dash || p.lunge ? 0 : (p.sinceBurst ?? 99) + h;
+  if (!p.dash && !p.lunge && !p.grapple && p.overspeed) {
+    // the overspeed of a chained dash fades back to a normal dash's speed: momentum kept, not the boost
+    const b0 = p.body, hv = Math.hypot(b0.vel.x, b0.vel.z);
+    if (hv <= TUNE.dashSpeed) p.overspeed = false;
+    else { const k = (TUNE.dashSpeed + (hv - TUNE.dashSpeed) * Math.exp(-h / TUNE.overspeedBleed)) / hv; b0.vel.x *= k; b0.vel.z *= k; }
+  }
   p.jumpBuffer = input.jumpPressed ? TUNE.jumpBuffer : Math.max(0, p.jumpBuffer - h);
   p.strikeCooldown = Math.max(0, p.strikeCooldown - h);
   p.target = pickTarget(b.pos, input.forward, ctx.enemies, ctx.blocks, { ...(ctx.aim || {}), keep: p.target });
@@ -98,7 +104,8 @@ export function updatePlayer(p, input, ctx, h) {
     // a dash keeps any faster speed you already had that way; chained onto a dash or strike it adds a little more
     const along = b.vel.x * dir.x + b.vel.z * dir.z, chained = p.sinceBurst < TUNE.dashChainWindow;
     const speed = Math.min(TUNE.dashMaxSpeed, Math.max(TUNE.dashSpeed, along) + (chained ? TUNE.dashChainBonus : 0));
-    p.dash = { t: TUNE.dashTime + (p.dash ? Math.max(0, p.dash.t) : 0), dir, speed }; p.grapple = null; p.slamming = false;
+    p.overspeed = speed > TUNE.dashSpeed;
+    p.dash = { t: TUNE.dashTime, dir, speed }; p.grapple = null; p.slamming = false;   // a chain restarts the dash, it never stacks
     evs.push({ type: 'dash', dir });
   }
   if (input.slamPressed && !b.onGround && !p.slamming && !p.lunge && spendInk(p, evs)) {
@@ -135,7 +142,9 @@ export function updatePlayer(p, input, ctx, h) {
     const nv = scale(dir, p.lunge.speed);
     b.vel.x = nv.x; b.vel.y = nv.y; b.vel.z = nv.z; b.gravityScale = 0;
   } else if (p.dash) {
-    b.vel.x = p.dash.dir.x * p.dash.speed; b.vel.z = p.dash.dir.z * p.dash.speed; b.vel.y = 0; b.gravityScale = 0;
+    const D = p.dash, over = Math.max(0, D.speed - TUNE.dashSpeed), prog = 1 - Math.max(0, D.t) / TUNE.dashTime;
+    const sp = TUNE.dashSpeed + over * (1 - TUNE.dashTaper * prog) + Math.min(0, D.speed - TUNE.dashSpeed);   // extra speed eases off
+    b.vel.x = D.dir.x * sp; b.vel.z = D.dir.z * sp; b.vel.y = 0; b.gravityScale = 0;
   } else if (p.grapple) {
     const nv = scale(norm(sub(p.grapple.anchor.pos, b.pos)), TUNE.grappleSpeed);
     b.vel.x = nv.x; b.vel.y = nv.y; b.vel.z = nv.z; b.gravityScale = 0;

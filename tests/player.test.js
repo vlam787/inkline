@@ -338,31 +338,48 @@ test('a wall far above your reach is not mantled', () => {
   assert.equal(has(evs, 'mantle'), false);
 });
 
-test('a second dash right after a dash-kill extends the dash and adds a little speed', () => {
+const air = () => { const p = createPlayer([0, 50, 0], TUNE.maxInk); return p; };   // high up, nothing to land on
+const dashFwd = (p, ctx, secs) => run(p, ctx, secs, { dashPressed: true, move: { x: 0, z: -1 } }, { move: { x: 0, z: -1 } });
+
+test('a dash right after a dash-kill restarts the dash (no stacking) and starts a little faster', () => {
   const p = grounded(2);
   const ctx = ctxOf({ enemies: [enemy(0, HY, -3)] });
-  const evs = run(p, ctx, 0.12, { dashPressed: true, move: { x: 0, z: -1 } }, { move: { x: 0, z: -1 } });
+  const evs = dashFwd(p, ctx, 0.12);
   assert.ok(evs.some(e => e.type === 'kill' && e.via === 'dash'), 'killed on the way through');
-  const tBefore = p.dash.t;
-  run(p, ctx, h, { dashPressed: true, move: { x: 0, z: -1 } }, { move: { x: 0, z: -1 } });
-  assert.ok(p.dash.t > tBefore, 'the dash got longer');
-  run(p, ctx, 0.05, {}, { move: { x: 0, z: -1 } });
-  assert.ok(Math.abs(hs(p) - (TUNE.dashSpeed + TUNE.dashChainBonus)) < 1e-6, `hs ${hs(p)}`);
+  dashFwd(p, ctx, h);
+  assert.ok(p.dash.t <= TUNE.dashTime + 1e-9, `dash ${p.dash.t} is not longer than a normal dash`);
+  assert.ok(Math.abs(hs(p) - (TUNE.dashSpeed + TUNE.dashChainBonus)) < 0.2, `starts at ${hs(p)}`);
 });
 
-test('chained dashes keep stacking speed up to a cap, and the chain resets after a pause', () => {
-  const p = grounded(TUNE.maxInk);
-  const ctx = ctxOf({ blocks: [{ min: [-1000, -1, -1000], max: [1000, 0, 1000], kind: 'solid', id: 'f' }] });
-  for (let i = 0; i < 8; i++) { p.ink = TUNE.maxInk; run(p, ctx, 0.1, { dashPressed: true, move: { x: 0, z: -1 } }, { move: { x: 0, z: -1 } }); }
-  assert.ok(Math.abs(hs(p) - TUNE.dashMaxSpeed) < 1e-6, `capped at ${hs(p)}`);
-  run(p, ctx, 1.5);   // stop and wait: the chain is over and friction has slowed you down
-  p.ink = 1; run(p, ctx, 0.05, { dashPressed: true, move: { x: 0, z: -1 } }, { move: { x: 0, z: -1 } });
+test('the extra speed of a chained dash tapers during the dash and bleeds off after it, down to a normal dash', () => {
+  const p = air(), ctx = ctxOf({ blocks: [] });
+  dashFwd(p, ctx, 0.1); dashFwd(p, ctx, h);
+  const peak = hs(p);
+  assert.ok(peak > TUNE.dashSpeed + 1, `peak ${peak}`);
+  run(p, ctx, TUNE.dashTime - 2 * h, {}, { move: { x: 0, z: -1 } });
+  assert.ok(p.dash && hs(p) < peak - 0.5, `end of dash ${hs(p)} < peak ${peak}`);
+  run(p, ctx, 0.6, {}, { move: { x: 0, z: -1 } });
+  assert.ok(hs(p) <= TUNE.dashSpeed + 0.3, `after ${hs(p)}`);
+  assert.ok(hs(p) >= TUNE.dashSpeed * 0.9, `momentum kept: ${hs(p)}`);
+});
+
+test('chained dashes stack speed only up to the cap', () => {
+  const p = air(), ctx = ctxOf({ blocks: [] });
+  let top = 0;
+  for (let i = 0; i < 10; i++) { p.ink = TUNE.maxInk; dashFwd(p, ctx, h); top = Math.max(top, hs(p)); run(p, ctx, 0.1, {}, { move: { x: 0, z: -1 } }); }
+  assert.ok(top <= TUNE.dashMaxSpeed + 1e-6 && top > TUNE.dashMaxSpeed - 1, `top ${top}`);
+});
+
+test('a fresh dash after a pause is a normal dash again', () => {
+  const p = grounded(TUNE.maxInk), ctx = ctxOf();
+  dashFwd(p, ctx, 0.1); run(p, ctx, 1.5);
+  p.ink = 1; dashFwd(p, ctx, 0.05);
   assert.ok(Math.abs(hs(p) - TUNE.dashSpeed) < 1e-6, `fresh dash ${hs(p)}`);
 });
 
-test('a dash never slows you down: it keeps any faster speed you already had in that direction', () => {
-  const p = grounded(1);
-  p.body.vel.z = -40; p.body.onGround = false;
-  run(p, ctxOf(), 0.05, { dashPressed: true, move: { x: 0, z: -1 } }, { move: { x: 0, z: -1 } });
-  assert.ok(hs(p) >= 40 - 1e-6 && hs(p) <= TUNE.dashMaxSpeed, `hs ${hs(p)}`);
+test('a dash never slows you down: it starts from any faster speed you already had in that direction', () => {
+  const p = air();
+  p.body.vel.z = -40;
+  dashFwd(p, ctxOf({ blocks: [] }), h);
+  assert.ok(hs(p) >= 40 - 0.2 && hs(p) <= TUNE.dashMaxSpeed, `hs ${hs(p)}`);
 });
