@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TRACKS, chordsOf, SECTIONS, stageTrack, resolveTrack, loadJukebox, saveJukebox } from '../src/tracks.js';
+import { TRACKS, chordsOf, SECTIONS, stageTrack, resolveTrack, loadJukebox, saveJukebox, kitOf } from '../src/tracks.js';
 
 const mem = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
 
@@ -68,4 +68,24 @@ test('the jukebox: the stage’s own track, or one track for every stage; saved 
   assert.equal(loadJukebox(s), 'stage');
   saveJukebox(TRACKS[2].id, s); assert.equal(loadJukebox(s), TRACKS[2].id);
   s.setItem('inkline.jukebox', 'gone-track'); assert.equal(loadJukebox(s), 'stage');
+});
+
+test('each track has its own sound: no two share a kick, bass, pad and snare, and every sound is one the engine plays', () => {
+  const KNOWN = { kick: ['punch', 'boom', 'tight', 'gabber'], bass: ['saw', 'reese', 'sub', 'acid', 'square'], pad: ['drone', 'choir', 'strings', 'none'],
+    snare: ['clap', 'gated', 'metal'], hat: ['noise', 'metal'], arp: ['updown', 'up', 'octave', 'none'], arpWave: ['square', 'sawtooth', 'triangle'], perc: ['none', 'shaker', 'cowbell'] };
+  const sig = new Set();
+  for (const t of TRACKS) {
+    const k = kitOf(t);
+    for (const [f, ok] of Object.entries(KNOWN)) assert.ok(ok.includes(k[f]), `${t.id}: ${f} ${k[f]}`);
+    assert.ok(k.swing >= 0 && k.swing < 0.3 && k.space > 0 && k.space < 0.4 && [2, 3, 4, 6].includes(k.echo), t.id);
+    const s = [k.kick, k.bass, k.pad, k.snare].join(' ');
+    sig.add(s);
+    // and each differs from every other in at least three of its sounds
+    for (const o of TRACKS) if (o !== t) {
+      const ko = kitOf(o), diff = Object.keys(KNOWN).filter(f => ko[f] !== k[f]).length;
+      assert.ok(diff >= 3, `${t.id} and ${o.id} differ in only ${diff} sounds`);
+    }
+  }
+  assert.equal(sig.size, TRACKS.length);
+  assert.deepEqual(kitOf(TRACKS[0]), kitOf({}), 'the original track keeps the original sounds');
 });

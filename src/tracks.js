@@ -6,6 +6,17 @@
 // grooves:  'four' four-on-the-floor · 'dnb' two-step breakbeat · 'halftime' heavy half-time · 'hard' driving hardcore
 // leads:    'saw' detuned square+saw · 'pluck' short and bright · 'acid' resonant squelch
 
+// kit: the track's own instruments, so the six don't all sound alike (anything left out is the original sound)
+//   kick 'punch' · 'boom' long 808 tail · 'tight' short 909 · 'gabber' distorted and pitched
+//   bass 'saw' driven saws · 'reese' wide detuned growl · 'sub' 808 sine glide · 'acid' squelch · 'square' warm filtered
+//   pad 'drone' · 'choir' breathy vowels · 'strings' slow lush chorus · 'none'
+//   snare 'clap' · 'gated' big 80s gated snare · 'metal' industrial clank;  hat 'noise' · 'metal'
+//   arp 'updown' · 'up' · 'octave' bounce · 'none';  arpWave: its oscillator;  perc 'none' · 'shaker' · 'cowbell'
+//   swing (0..0.3 of a 16th on the off 16ths), echo (16ths), space (reverb send), braam (the big drop hit)
+const KIT = { kick: 'punch', bass: 'saw', pad: 'drone', snare: 'clap', hat: 'noise', arp: 'updown', arpWave: 'square', perc: 'none', swing: 0, echo: 3, space: 0.14, braam: true };
+/** A track's sound kit, with the original sounds filling anything it leaves out. */
+export const kitOf = track => ({ ...KIT, ...(track.kit || {}) });
+
 /** Section names the engine knows how to play. */
 export const SECTIONS = ['intro', 'build', 'dropA', 'dropA2', 'break', 'dropB', 'groove', 'groove2', 'bridge', 'final', 'final2', 'strip'];
 
@@ -46,6 +57,7 @@ export const TRACKS = [
   {
     id: 'paper-cut', name: 'Paper Cut', blurb: '172 BPM drum & bass in D minor',
     bpm: 172, groove: 'dnb', lead: 'pluck',
+    kit: { kick: 'tight', bass: 'reese', pad: 'choir', arp: 'none', perc: 'shaker', echo: 4, space: 0.24, braam: false },
     prog: { A: ['Dm', 'Bb', 'F', 'C'], B: ['Gm', 'Bb', 'Dm', 'A'], C: ['Bb', 'C', 'Dm', 'Dm'], D: ['Dm', 'F', 'C', 'Bb'], E: ['Gm', 'A', 'Dm', 'C'] },
     song: S('intro build dropA dropA2 break build dropB groove bridge build final final2 strip', 'AAADBBADCCADA'),
     loopFrom: 2,
@@ -72,6 +84,7 @@ export const TRACKS = [
   {
     id: 'blackletter', name: 'Blackletter', blurb: '126 BPM half-time industrial in C minor',
     bpm: 126, groove: 'halftime', lead: 'saw',
+    kit: { kick: 'boom', bass: 'sub', pad: 'none', snare: 'metal', hat: 'metal', arp: 'none', echo: 2, space: 0.2 },
     prog: { A: ['Cm', 'Db', 'Cm', 'Bb'], B: ['Ab', 'Db', 'Cm', 'G'], C: ['Fm', 'Db', 'Cm', 'G'], D: ['Cm', 'Ab', 'Db', 'Cm'], E: ['Ab', 'Bb', 'Cm', 'G'] },
     song: S('intro build dropA break dropA2 build dropB bridge build final strip', 'AAABDBACCAD'),
     loopFrom: 2,
@@ -98,6 +111,7 @@ export const TRACKS = [
   {
     id: 'margin-glow', name: 'Margin Glow', blurb: '140 BPM night-drive synth in A minor',
     bpm: 140, groove: 'four', lead: 'pluck',
+    kit: { bass: 'square', pad: 'strings', snare: 'gated', arp: 'up', arpWave: 'sawtooth', space: 0.26, braam: false },
     prog: { A: ['Am', 'F', 'C', 'G'], B: ['F', 'G', 'Am', 'Em'], C: ['Dm', 'F', 'C', 'G'], D: ['Am', 'F', 'G', 'E'], E: ['F', 'G', 'C', 'Am'] },
     song: S('intro build dropA dropA2 break build dropB groove2 bridge final final2 strip', 'AAADBBAECADA'),
     loopFrom: 2,
@@ -124,6 +138,7 @@ export const TRACKS = [
   {
     id: 'acid-overprint', name: 'Acid Overprint', blurb: '134 BPM acid techno in G minor',
     bpm: 134, groove: 'four', lead: 'acid',
+    kit: { kick: 'tight', bass: 'acid', pad: 'none', arp: 'octave', perc: 'cowbell', swing: 0.14, space: 0.08, braam: false },
     prog: { A: ['Gm', 'Gm', 'Eb', 'F'], B: ['Gm', 'Bb', 'Eb', 'D'], C: ['Cm', 'Eb', 'Gm', 'D'], D: ['Gm', 'F', 'Eb', 'D'], E: ['Eb', 'F', 'Gm', 'Gm'] },
     song: S('intro build groove dropA groove2 break build dropB groove bridge build final strip', 'AADABBBADCCAD'),
     loopFrom: 2,
@@ -150,6 +165,7 @@ export const TRACKS = [
   {
     id: 'deadline-rush', name: 'Deadline Rush', blurb: '180 BPM hard drive in E minor',
     bpm: 180, groove: 'hard', lead: 'saw',
+    kit: { kick: 'gabber', pad: 'none', hat: 'metal', arp: 'octave', arpWave: 'sawtooth', echo: 2, space: 0.1 },
     prog: { A: ['Em', 'C', 'G', 'D'], B: ['Am', 'C', 'Em', 'B'], C: ['C', 'D', 'Em', 'Em'], D: ['Em', 'G', 'D', 'C'], E: ['Am', 'B', 'Em', 'D'] },
     song: S('intro build dropA dropA2 break build dropB groove bridge build final final2 strip', 'AAADBBADCCAEA'),
     loopFrom: 2,
