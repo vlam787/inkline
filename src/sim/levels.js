@@ -392,7 +392,33 @@ const longStroke = stage('long-stroke', 'Long Stroke', 1, 51.79, 'Stage 9. A mar
   return B.grapples(2, 17).blotGap(11, 1).gate(16);
 });
 
-const finalDraft = stage('final-draft', 'Final Draft', 2, 63.3, 'Final stage. Everything, at full length. Good luck.', B => {
+const smudge = stage('smudge', 'Smudge', 2, 34.51, 'Stage 10. Down, up, across. Drop through the floors and grapple back out.', B => {
+  B.plat(14).run(12, [[0.4, -2], [0.8, 2]]).scribbleDrop(20, 2).shield(12, 'slam')
+   .run(10, [[0.5]]).grapples(2, 16).run(10, [[0.5]]).bonus(-4, -5, 4)
+   .scribbleDrop(22, 3).shield(12, 'slam').run(10, [[0.5, 2]])
+   .chain(4, 8, 0.8, 'floater', 10, 2).ledge(3.5).run(10, [[0.5]])
+   .grapples(3, 16).run(10, [[0.5]]).bonus(9, 3.5, -2.5)
+   .scribbleDrop(20, 2).shield(12, 'above').run(10, [[0.5]])
+   .dashGap(12).run(12, [[0.5]]).chain(3, 8, 0.6, 'blot', 10, 2)
+   .bonus(-5, 5.5, 3).run(10, [[0.5]]).grapples(2, 17).run(10, [[0.5]]);
+  return B.blotGap(11, 1).gate(16);
+});
+
+const deadline = stage('deadline', 'Deadline', 2, 36.67, 'Stage 11. Crowded pages. Sentries everywhere; keep moving or get pinned.', B => {
+  B.plat(14).run(12, [[0.3, 2], [0.7, -2]]);
+  B.plat(40).scribbler(0.25, -3).scribbler(0.55, 3).scribbler(0.9, 0).cover(10, 1.5).cover(26, -1.5);
+  B.bonus(30, -7, 0.5);
+  B.run(10, [[0.5]]).chain(5, 7.5, 0.6, 'blot', 10, 2).ledge(3.5).run(10, [[0.5, -2]])
+   .dashGap(13).run(10, [[0.5]]).shield(12, 'above').shield(12, 'slam');
+  B.plat(36).scribbler(0.3, 3).scribbler(0.7, -3).cover(12, 0);
+  B.bonus(22, 7, 0.5);
+  B.run(10, [[0.5]]).grapples(2, 16).run(10, [[0.5]]).chain(4, 8, 1.0, 'floater', 10, 2).ledge(3.5)
+   .run(12, [[0.5]]).dashGap(13).run(10, [[0.5]]).bonus(-4, -6, 4).scribbleDrop(22, 3).shield(12, 'slam');
+  B.plat(40).scribbler(0.3, 0).scribbler(0.6, 3).scribbler(0.9, -3).cover(12, -1.5).cover(28, 1.5);
+  return B.run(10, [[0.5]]).chain(4, 7.5, 0.6, 'floater', 10, 2).ledge(3.5).run(10, [[0.5]]).blotGap(11, 1).gate(16);
+});
+
+const finalDraft = stage('final-draft', 'Final Draft', 2, 63.3, 'Stage 12, the last. Everything, at full length. Good luck.', B => {
   B.plat(14).run(12, [[0.4, 2], [0.8, -2]]).chain(5, 7.5, 0.8, 'blot', 10, 2).ledge(3.5);
   B.plat(40).scribbler(0.3, -3).scribbler(0.65, 3).scribbler(0.95, 0).cover(10, 1.5).cover(24, -1.5);
   B.bonus(30, 7, 0.5);
@@ -411,7 +437,7 @@ const finalDraft = stage('final-draft', 'Final Draft', 2, 63.3, 'Final stage. Ev
   return B.run(10, [[0.5]]).chain(5, 7.5, 0.6, 'floater', 10, 2).ledge(3.5).run(10, [[0.5]]).blotGap(12, 1.5).gate(18);
 });
 
-const ALL = [firstLine, inkWell, fullPage, margin, bleed, crosshatch, undertow, wetEdge, gutter, overprint, blackletter, longStroke, finalDraft];
+const ALL = [firstLine, inkWell, fullPage, margin, bleed, crosshatch, undertow, wetEdge, gutter, overprint, blackletter, longStroke, smudge, deadline, finalDraft];
 for (const l of [firstLine, inkWell, fullPage]) l.tutorial = true;
 
 /** Levels are laid out at the original speed, then stretched along z to match the faster v2 movement. */

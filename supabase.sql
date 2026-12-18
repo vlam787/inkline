@@ -28,6 +28,8 @@ alter table public.runs add constraint runs_level_time_ok check (
       when 'overprint' then 12.7
       when 'blackletter' then 11.5
       when 'long-stroke' then 22.7
+      when 'smudge' then 15
+      when 'deadline' then 16
       when 'final-draft' then 27.7
       else null end
 );

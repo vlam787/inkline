@@ -25,7 +25,7 @@ On its own website the game captures the mouse properly. The mouse stays locked 
 1. Make a free account at <https://supabase.com> and create a **New project**. Any name and region will do, and you can pick any database password; the game never uses it.
 2. When the project is ready, open **SQL Editor → New query**, paste in all of `supabase.sql`, and click **Run**. This creates a `runs` table with these rules:
    - Anyone can read the board and post a run. Nobody can edit or delete runs through the game.
-   - Only the 13 real stages are accepted.
+   - Only the 15 real stages are accepted.
    - Names can be at most 16 characters: letters, numbers, spaces, `-` and `_`.
    - Impossibly fast times are refused. The cut-off is half of the stage's Ace time, minus whatever its bonus targets could take off.
 3. Open **Project Settings → API** (on some projects this is **Data API**, or **API Keys**) and copy two values:

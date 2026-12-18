@@ -3,18 +3,18 @@ import assert from 'node:assert/strict';
 import { LEVELS, validateLevel } from '../src/sim/levels.js';
 
 test('all levels validate', () => {
-  assert.equal(LEVELS.length, 13);
+  assert.equal(LEVELS.length, 15);
   assert.deepEqual(LEVELS.slice(0, 3).map(l => l.id), ['first-line', 'ink-well', 'full-page']);
-  assert.equal(new Set(LEVELS.map(l => l.id)).size, 13, 'ids unique');
+  assert.equal(new Set(LEVELS.map(l => l.id)).size, 15, 'ids unique');
   for (const l of LEVELS) assert.deepEqual(validateLevel(l), [], l.id);
 });
-test('the first three are tutorials, the other ten are stages that get longer and harder', () => {
-  assert.deepEqual(LEVELS.map(l => !!l.tutorial), [true, true, true, ...Array(10).fill(false)]);
+test('the first three are tutorials, the other twelve are stages that get longer and harder', () => {
+  assert.deepEqual(LEVELS.map(l => !!l.tutorial), [true, true, true, ...Array(12).fill(false)]);
   const stages = LEVELS.slice(3);
   for (const l of stages) assert.ok(l.medals.gold > LEVELS[2].medals.gold * 0.9, `${l.id} gold ${l.medals.gold}`);
   // the back half is clearly longer than the front half
   const avg = a => a.reduce((s, l) => s + l.medals.gold, 0) / a.length;
-  assert.ok(avg(stages.slice(5)) > avg(stages.slice(0, 5)) * 1.2);
+  assert.ok(avg(stages.slice(6)) > avg(stages.slice(0, 6)) * 1.2);
   assert.ok(stages.at(-1).medals.gold >= 40, 'the final stage is a long one');
 });
 test('validateLevel catches problems', () => {
