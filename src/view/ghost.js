@@ -3,13 +3,14 @@
 import * as THREE from 'three';
 import { TUNE } from '../sim/config.js';
 import { GF, ghostAt, ghostFlags, ghostPath } from '../sim/ghost.js';
+import { accent } from '../accent.js';
 
-const RED = 0xe0301e, GOLD = 0xc9a45c;
-const cRed = new THREE.Color(RED), cGold = new THREE.Color(GOLD);
+const GOLD = 0xc9a45c;
+const cGold = new THREE.Color(GOLD);
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 
 export function createGhostView(scene) {
-  const mat = new THREE.MeshBasicMaterial({ color: RED, transparent: true, opacity: 0.42, fog: false });
+  const mat = new THREE.MeshBasicMaterial({ color: accent.num, transparent: true, opacity: 0.42, fog: false });
   const steel = new THREE.MeshBasicMaterial({ color: 0x0d0c0b, transparent: true, opacity: 0.6, fog: false });   // ink-black blades read against the pale world
   const root = new THREE.Group(); root.visible = false; scene.add(root);
 
@@ -38,7 +39,7 @@ export function createGhostView(scene) {
   const KEYS = ['lean', 'twist', 'hipL', 'kneeL', 'hipR', 'kneeR', 'shLx', 'shLz', 'elL', 'shRx', 'shRz', 'elR', 'bob', 'roll'];
   const pose = Object.fromEntries(KEYS.map(k => [k, 0])), T = { ...pose };
 
-  const pathMat = new THREE.LineDashedMaterial({ color: RED, dashSize: 0.6, gapSize: 0.9, transparent: true, opacity: 0.35, depthWrite: false, fog: false });
+  const pathMat = new THREE.LineDashedMaterial({ color: accent.num, dashSize: 0.6, gapSize: 0.9, transparent: true, opacity: 0.35, depthWrite: false, fog: false });
   let line = null, shown = null;
   let phase = 0, lastI = -1, slashT = 9, slashArm = 1, prevPos = null, prevE = 0, vy = 0, flipT = 9, bonusT = 9;
 
@@ -139,7 +140,7 @@ export function createGhostView(scene) {
       const a = Math.min(1, Math.max(0, (near - 1.5) / 4)) * (p.done ? 0.5 : 1);
       // a bonus kill: the whole runner flashes gold, then fades back to red
       const gk = bonusT < 0.9 ? Math.max(0, 1 - bonusT / 0.9) : 0;
-      mat.color.copy(cRed).lerp(cGold, gk);
+      mat.color.setHex(accent.num).lerp(cGold, gk);
       mat.opacity = (0.42 + 0.4 * gk) * Math.max(a, gk * 0.8); steel.opacity = 0.6 * a;
       return { x: p.x, y: p.y + 1.3, z: p.z, done: p.done, bonusT };
     },

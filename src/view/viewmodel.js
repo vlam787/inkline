@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { makeInkMaterial } from './inkmat.js';
+import { accent } from '../accent.js';
 
 // The player's arms: lean ink forearms that end in long single-edged blades. Strikes wind a blade up
 // while you lunge and swing it through on the hit, picking a different cut each time (sweep, diagonal,
@@ -67,7 +68,7 @@ export function createViewmodel() {
   const ink = makeInkMaterial({ rim: 0.35 });
   const steel = makeInkMaterial({ rim: 0.55, tint: 0x141312 });
   const pale = new THREE.MeshBasicMaterial({ color: 0xf3efe6, side: THREE.DoubleSide });
-  const red = new THREE.MeshBasicMaterial({ color: 0xe0301e });
+  const red = new THREE.MeshBasicMaterial({ color: accent.num });
   const bladeGeo = bladeGeometry(), edgeGeo = edgeGeometry();
 
   const arms = {};

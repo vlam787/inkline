@@ -18,6 +18,9 @@ import { createSettingsUI } from './view/settingsui.js';
 import { createInput } from './input.js';
 import { loadBinds, saveBinds, bindLabel } from './keybinds.js';
 import { TRACKS, trackById, resolveTrack, loadJukebox, saveJukebox } from './tracks.js';
+import { setAccent, loadAccent, onAccent, applyCss } from './accent.js';
+import { createAccentUI } from './view/accentui.js';
+import { repaintMaterials } from './view/accentpaint.js';
 import { loadSettings, saveSettings, aimFor, mutedWhenAway } from './settings.js';
 import { TUNE } from './sim/config.js';
 import { RANKS } from './sim/style.js';
@@ -29,6 +32,8 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   const $ = id => document.getElementById(id);
   let storage = null;
   try { storage = localStorage; } catch { storage = null; }
+  // the accent colour is set before anything is drawn, so everything is made in it from the start
+  setAccent(loadAccent(storage)); applyCss();
   const settings = loadSettings(storage);
 
   const canvas = $('game');
@@ -40,6 +45,10 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   const motes = createMotes(view.scene);
   const audio = createAudio();
   const music = createMusic(audio);
+  // ---------- accent colour: a wheel on the main screen; changing it repaints the game live ----------
+  onAccent((now, was) => repaintMaterials([view.scene, arms.scene], Object.values(view.M), was, now));
+  createAccentUI(storage);
+
   // ---------- jukebox: each stage's own track, or one track for every stage ----------
   let jukebox = loadJukebox(storage);
   const jbox = $('jukebox');

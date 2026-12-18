@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { accent } from '../accent.js';
 
 // Liquid ink: near-black, a pale rim where the surface turns away from you, a soft moving sheen,
 // and (optionally) a slow wobble in the surface so it reads as liquid rather than plastic.
@@ -53,4 +54,4 @@ export function makeInkMaterial(opts = {}) {
 }
 
 /** Flat glowing accent (the only colour in the world): vermilion red, unaffected by light. */
-export const makeGlow = (color = 0xe0301e) => new THREE.MeshBasicMaterial({ color, fog: false });
+export const makeGlow = (color = accent.num) => new THREE.MeshBasicMaterial({ color, fog: false });

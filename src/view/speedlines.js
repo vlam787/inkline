@@ -1,3 +1,4 @@
+import { accent } from '../accent.js';
 // Animated speed lines: sharp ink wedges rushing in from the screen edges toward where you are heading,
 // redrawn 30 times a second so they flicker like hand-drawn frames. A dash floods them in close.
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -25,7 +26,7 @@ export function createSpeedLines(canvas) {
         const half = (0.6 + Math.random() * (1.5 + 5 * amt)) * (r1 - r0) / R * 0.9;
         const ca = Math.cos(a), sa = Math.sin(a), px = -sa, py = ca;
         const red = Math.random() < 0.1;
-        g.fillStyle = red ? `rgba(224,48,30,${(0.35 + 0.5 * amt).toFixed(2)})` : `rgba(13,12,11,${(0.12 + 0.5 * amt * Math.random()).toFixed(2)})`;
+        g.fillStyle = red ? `rgba(${accent.rgb},${(0.35 + 0.5 * amt).toFixed(2)})` : `rgba(13,12,11,${(0.12 + 0.5 * amt * Math.random()).toFixed(2)})`;
         g.beginPath();
         g.moveTo(cx + ca * r0, cy + sa * r0);
         g.lineTo(cx + ca * r1 + px * half * 6, cy + sa * r1 + py * half * 6);

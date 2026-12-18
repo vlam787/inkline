@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <style>
-:root{--paper:#f3f2ef;--paper2:#e8e6e1;--ink:#0d0c0b;--ink2:#4a4845;--wash:#9a978f;--red:#e0301e;--gold:#c9a45c;color-scheme:light}
+:root{--paper:#f3f2ef;--paper2:#e8e6e1;--ink:#0d0c0b;--ink2:#4a4845;--wash:#9a978f;--red:#e0301e;--red-rgb:224,48,30;--red-hot:#ff4a33;--gold:#c9a45c;color-scheme:light}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:var(--paper2);color:var(--ink);overflow:hidden;font:17px/1.45 "Space Grotesk","Segoe UI",system-ui,sans-serif}
 canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block}
@@ -58,7 +58,7 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block}
 #style.r6 #rankW{animation:sssC .45s ease-in-out infinite alternate}
 #style.r6 .bar:not(.thin) i{animation:sssBar .3s steps(2) infinite}
 #style.r6 #combo b{animation:sssC .45s ease-in-out infinite alternate}
-@keyframes sss{0%{transform:skewX(-10deg) scale(1);color:var(--red);text-shadow:3px 3px 0 var(--ink),0 0 8px rgba(224,48,30,.35)}100%{transform:skewX(-10deg) scale(1.12);color:#ff4a33;text-shadow:3px 3px 0 var(--ink),0 0 30px rgba(224,48,30,.95),0 0 4px var(--paper)}}
+@keyframes sss{0%{transform:skewX(-10deg) scale(1);color:var(--red);text-shadow:3px 3px 0 var(--ink),0 0 8px rgba(var(--red-rgb),.35)}100%{transform:skewX(-10deg) scale(1.12);color:var(--red-hot);text-shadow:3px 3px 0 var(--ink),0 0 30px rgba(var(--red-rgb),.95),0 0 4px var(--paper)}}
 @keyframes sssC{0%{color:var(--red)}100%{color:var(--ink)}}
 @keyframes sssBar{0%{background:var(--red)}100%{background:var(--ink)}}
 /* ink charges: three arcs around the crosshair, red when charged, a faint outline when spent */
@@ -84,6 +84,15 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block}
 #nowPlaying{position:absolute;left:24px;bottom:24px;font:700 13px "JetBrains Mono",monospace;letter-spacing:2px;color:var(--ink);background:var(--paper);border:1.5px solid var(--ink);box-shadow:3px 3px 0 var(--red);padding:6px 12px;opacity:0;transform:translateY(8px);transition:opacity .4s,transform .4s;pointer-events:none}
 #nowPlaying.on{opacity:1;transform:none}
 .jukebox{display:flex;align-items:center;gap:12px;margin-top:16px;font:700 13px "JetBrains Mono",monospace;letter-spacing:2px;text-transform:uppercase;color:var(--red)}
+.pickers{display:flex;align-items:center;gap:22px;flex-wrap:wrap;margin-top:16px}.pickers .jukebox{margin-top:0;flex:1}
+.accent{position:relative;display:flex;align-items:center;gap:10px;font:700 13px "JetBrains Mono",monospace;letter-spacing:2px;text-transform:uppercase;color:var(--red)}
+#accentBtn{--swatch:var(--red);width:34px;height:34px;border-radius:50%;border:2px solid var(--ink);background:var(--swatch);box-shadow:inset 0 0 0 3px var(--paper),2px 2px 0 var(--ink);cursor:pointer;padding:0}
+#accentPop{position:absolute;z-index:20;right:0;bottom:44px;background:var(--paper);border:1.5px solid var(--ink);box-shadow:4px 4px 0 var(--red);padding:14px;display:grid;gap:10px;justify-items:center;width:232px;text-transform:none;letter-spacing:0}
+#accentPop[hidden]{display:none}
+#accentWheel{width:180px;height:180px;cursor:crosshair;touch-action:none}
+#accentPop .bright{display:flex;align-items:center;gap:8px;font:500 12px "JetBrains Mono",monospace;color:var(--ink);width:100%}#accentPop .bright input{flex:1;accent-color:var(--red)}
+#accentPresets{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}#accentPresets .preset{flex:none;width:20px;height:20px;min-height:0;min-width:0;box-sizing:border-box;border-radius:50%;border:1.5px solid var(--ink);cursor:pointer;padding:0}
+#accentReset{font:600 12px "JetBrains Mono",monospace;background:var(--paper2);border:1.5px solid var(--ink);padding:4px 10px;cursor:pointer;color:var(--ink)}
 .jukebox select{flex:1;max-width:460px;font:500 14px "JetBrains Mono",monospace;letter-spacing:0;text-transform:none;padding:6px 8px;border:1.5px solid var(--ink);background:var(--paper2);color:var(--ink)}
 #hint{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);max-width:min(660px,90vw);text-align:center;font-size:15px;padding:8px 18px}
 #flash{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);font:700 40px "Space Grotesk",sans-serif;letter-spacing:6px;text-transform:uppercase;color:var(--ink);text-shadow:0 0 14px var(--paper);opacity:0;transition:opacity .2s}
@@ -201,7 +210,17 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
     <h1>INK<span>LINE</span></h1>
     <p class="sub">Kill to move. Move to kill. Every second counts.</p>
     <div class="levels" id="levelList"></div>
-    <label class="jukebox"><span>♪ Music</span><select id="jukebox" aria-label="Music for the stages"></select></label>
+    <div class="pickers">
+      <label class="jukebox"><span>♪ Music</span><select id="jukebox" aria-label="Music for the stages"></select></label>
+      <div class="accent"><span>◐ Colour</span><button type="button" id="accentBtn" aria-haspopup="true" aria-expanded="false" aria-label="Accent colour"></button>
+        <div id="accentPop" hidden>
+          <canvas id="accentWheel" width="180" height="180" aria-label="Colour wheel: drag to pick the accent colour"></canvas>
+          <label class="bright">Brightness <input id="accentVal" type="range" min="10" max="100" value="88"></label>
+          <div id="accentPresets"></div>
+          <button type="button" id="accentReset">Back to red</button>
+        </div>
+      </div>
+    </div>
     <div class="keys">
       <div><kbd data-act="forward">W</kbd><kbd data-act="left">A</kbd><kbd data-act="back">S</kbd><kbd data-act="right">D</kbd> move · <kbd>Mouse</kbd> look</div>
       <div><kbd data-act="jump">Space</kbd> jump (in air: Up Stroke)</div>

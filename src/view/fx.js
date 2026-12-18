@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { COL } from './scene.js';
 import { groundTopBelow } from '../sim/physics.js';
+import { accent, onAccent } from '../accent.js';
 
 // Ink everywhere: instanced ink droplets, splats left on the ground, a dry-brush trail behind the
 // player, an ink rope while grappling, slash marks on kills, and ink across the screen.
@@ -10,8 +11,12 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const MAX_DROPS = 600, MAX_SPLATS = 30, TRAIL_PTS = 140, TRAIL_LIFE = 1.3;
 const rnd = (a = 1) => (Math.random() - 0.5) * 2 * a;
 
-function canvas(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; }
-function tex(c) { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+function canvas(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; c.draw = draw; draw(c.getContext('2d'), w, h); return c; }
+function tex(c) {
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  onAccent(() => { const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); c.draw(g, c.width, c.height); t.needsUpdate = true; });
+  return t;
+}
 
 /** An ink splat: a lumpy blob with droplets flung around it. */
 function drawSplat(g, w, seed, color = 'rgba(21,19,15,1)') {
@@ -36,14 +41,14 @@ function burstTex(kind, seed) {
     g.save(); g.translate(w / 2, w / 2);
     const cut = (len, wid, a, ox = 0, oy = 0) => {
       g.save(); g.translate(ox, oy); g.rotate(a);
-      g.fillStyle = '#e0301e'; g.beginPath(); g.moveTo(-len, 0); g.lineTo(0, -wid); g.lineTo(len, 0); g.lineTo(0, wid); g.closePath(); g.fill();
+      g.fillStyle = accent.hex; g.beginPath(); g.moveTo(-len, 0); g.lineTo(0, -wid); g.lineTo(len, 0); g.lineTo(0, wid); g.closePath(); g.fill();
       g.fillStyle = '#f3f2ef'; g.beginPath(); g.moveTo(-len * 0.75, 0); g.lineTo(0, -wid * 0.22); g.lineTo(len * 0.75, 0); g.lineTo(0, wid * 0.22); g.closePath(); g.fill();
       g.restore();
     };
     if (kind === 0) { cut(120, 10, -0.75); cut(120, 10, 0.75); }
     else if (kind === 1) { for (let i = -1; i <= 1; i++) cut(105 - Math.abs(i) * 15, 7, -0.9, i * 26, i * -18); }
     else if (kind === 2) {
-      for (const [r, wd, col] of [[92, 15, '#e0301e'], [92, 3.5, '#f3f2ef']]) {
+      for (const [r, wd, col] of [[92, 15, accent.hex], [92, 3.5, '#f3f2ef']]) {
         g.strokeStyle = col; g.lineCap = 'round'; g.lineWidth = wd;
         g.beginPath(); g.arc(-30, 10, r, -1.6, 0.5); g.stroke();
       }
@@ -57,7 +62,7 @@ function burstTex(kind, seed) {
 function slashTex(ink) {
   return tex(canvas(512, 48, (g, w, h) => {
     const cy = h / 2;
-    g.fillStyle = ink ? '#0d0c0b' : '#e0301e';
+    g.fillStyle = ink ? '#0d0c0b' : accent.hex;
     g.beginPath(); g.moveTo(0, cy); g.quadraticCurveTo(w * 0.55, cy - h * 0.48, w, cy); g.quadraticCurveTo(w * 0.55, cy + h * 0.2, 0, cy); g.fill();
     g.fillStyle = ink ? '#4a4845' : '#fff6ee';
     g.beginPath(); g.moveTo(w * 0.08, cy); g.quadraticCurveTo(w * 0.55, cy - h * 0.16, w * 0.95, cy); g.quadraticCurveTo(w * 0.55, cy + h * 0.04, w * 0.08, cy); g.fill();

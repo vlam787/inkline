@@ -9,14 +9,15 @@ import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { renderPos } from '../sim/world.js';
 import { TUNE } from '../sim/config.js';
 import { makeInkMaterial, makeGlow, tickInk } from './inkmat.js';
+import { accent, onAccent } from '../accent.js';
 
 // Modern ink: a cool off-white world of concrete slabs and monoliths, black liquid ink, and one accent
 // colour (red) for eyes, cores and the exit.
 export const COL = {
   ink: 0x0d0c0b, white: 0xf3efe6, top: 0xeeece7, side: 0x9a978f, under: 0x2a2927,
-  fog: 0xe8e6e1, red: 0xe0301e, wash: 0xb5b2ab, spire: 0x8a8781,
+  fog: 0xe8e6e1, get red() { return accent.num; }, wash: 0xb5b2ab, spire: 0x8a8781,
   // kept for older callers
-  gold: 0xe0301e, teal: 0x5a5856, paper: 0xe8e6e1, shade: 0x9a978f, dark: 0x2a2927,
+  get gold() { return accent.num; }, teal: 0x5a5856, paper: 0xe8e6e1, shade: 0x9a978f, dark: 0x2a2927,
 };
 export const BEAT = 2;
 const FOG_NEAR = 60, FOG_FAR = 260;
@@ -29,6 +30,7 @@ function canvasTex(w, h, draw) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = 4;
   t.userData.redraw = () => { c.getContext('2d').clearRect(0, 0, w, h); draw(c.getContext('2d'), w, h); t.needsUpdate = true; };
+  onAccent(t.userData.redraw);   // the accent may be in it (skyline neon, the gate's EXIT)
   return t;
 }
 const hex = c => `#${c.toString(16).padStart(6, '0')}`;
@@ -239,8 +241,8 @@ function skylineTex(seed, tone, density) {
       g.fill();
       if (r() < 0.15) g.fillRect(x + bw / 2 - 1, top - 40 * r() - 10, 2, 50);   // mast
       const fill = g.fillStyle;
-      if (r() < 0.55) for (let wy = top + 6; wy < h * 0.8; wy += 7) for (let wx = x + 3; wx < x + bw - 3; wx += 6) if (r() < 0.22) { g.fillStyle = r() < 0.08 ? 'rgba(224,48,30,.85)' : 'rgba(201,164,92,.7)'; g.fillRect(wx, wy, 2, 3); }
-      if (r() < 0.25) { g.fillStyle = 'rgba(224,48,30,.8)'; g.fillRect(r() < 0.5 ? x : x + bw - 2, top, 2, bh * 0.7); }
+      if (r() < 0.55) for (let wy = top + 6; wy < h * 0.8; wy += 7) for (let wx = x + 3; wx < x + bw - 3; wx += 6) if (r() < 0.22) { g.fillStyle = r() < 0.08 ? `rgba(${accent.rgb},.85)` : 'rgba(201,164,92,.7)'; g.fillRect(wx, wy, 2, 3); }
+      if (r() < 0.25) { g.fillStyle = `rgba(${accent.rgb},.8)`; g.fillRect(r() < 0.5 ? x : x + bw - 2, top, 2, bh * 0.7); }
       g.fillStyle = fill;
       x += bw + gap;
     }
@@ -248,7 +250,7 @@ function skylineTex(seed, tone, density) {
 }
 
 const gateTex = (text, open) => canvasTex(512, 384, (g, w, h) => {
-  g.fillStyle = open ? 'rgba(224,48,30,.55)' : 'rgba(13,12,11,.38)'; g.fillRect(0, 0, w, h);
+  g.fillStyle = open ? `rgba(${accent.rgb},.55)` : 'rgba(13,12,11,.38)'; g.fillRect(0, 0, w, h);
   g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = 2;
   for (let y = 8; y < h; y += 12) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
   g.fillStyle = '#f3efe6'; g.textAlign = 'center'; g.textBaseline = 'middle';
