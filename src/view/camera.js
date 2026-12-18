@@ -19,12 +19,12 @@ export function createFollowCam(camera) {
       const fwd = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
       const right = new THREE.Vector3(-Math.cos(yaw), 0, Math.sin(yaw));
       const dist = 4.5 + 2 * k;
-      const want = pivot.clone().addScaledVector(fwd, -dist).addScaledVector(right, 0.6).add(new THREE.Vector3(0, 0.35, 0));
+      const want = pivot.clone().addScaledVector(fwd, -dist).addScaledVector(right, 0.85).add(new THREE.Vector3(0, 0.7, 0));
       const t = rayHit(pivot, want, world.blocks);
       const pos = t === null ? want : pivot.clone().lerp(want, Math.max(0.05, t - 0.2 / pivot.distanceTo(want)));
       camera.position.copy(pos);
       camera.position.x += shake.x; camera.position.y += shake.y;
-      camera.lookAt(pivot.clone().addScaledVector(fwd, 12).addScaledVector(right, 0.6));
+      camera.lookAt(pivot.clone().addScaledVector(fwd, 12).addScaledVector(right, 0.25));
       const fov = 70 + 18 * k;
       if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
       return k;
