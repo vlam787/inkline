@@ -39,19 +39,19 @@ const GLSL_NOISE = `
     return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }`;
 
 /** Platforms: pale concrete tops cut into panels (the seams stream past at speed), ink bleeding down the sides. */
-function inkBlockMaterial(scribbleMap) {
+function inkBlockMaterial(scribbleMap, wallMode = 0) {
   return new THREE.ShaderMaterial({
     uniforms: {
       top: { value: new THREE.Color(COL.top) }, side: { value: new THREE.Color(COL.side) },
       under: { value: new THREE.Color(COL.under) }, ink: { value: new THREE.Color(COL.ink) },
       fogColor: { value: new THREE.Color(COL.fog) }, fogNear: { value: FOG_NEAR }, fogFar: { value: FOG_FAR },
       sunDir: { value: new THREE.Vector3(-0.45, 0.8, 0.4).normalize() },
-      map: { value: scribbleMap }, useMap: { value: scribbleMap ? 1 : 0 },
+      map: { value: scribbleMap }, useMap: { value: scribbleMap ? 1 : 0 }, wallMode: { value: wallMode },
     },
     vertexShader: `attribute float aTop; varying vec3 vW; varying vec3 vN; varying float vTop;
       void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vTop = aTop;
         gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `uniform vec3 top, side, under, ink, fogColor, sunDir; uniform float fogNear, fogFar, useMap; uniform sampler2D map;
+    fragmentShader: `uniform vec3 top, side, under, ink, fogColor, sunDir; uniform float fogNear, fogFar, useMap, wallMode; uniform sampler2D map;
       varying vec3 vW; varying vec3 vN; varying float vTop;
       ${GLSL_NOISE}
       void main(){
@@ -74,6 +74,10 @@ function inkBlockMaterial(scribbleMap) {
           c *= 1.0 - 0.035 * step(0.5, fract(uv.y * 0.25));
         } else if (n.y < -0.5) {
           c = under;
+        } else if (wallMode > 0.5) {
+          // a cracked wall: the same split slab as a scribbled floor, stood on end, its deep cracks glowing red
+          float along = vW.x + vW.z;
+          c = texture2D(map, vec2(along, vW.y) * 0.16).rgb * 0.92;
         } else {
           float along = vW.x + vW.z, depth = vTop - vW.y;
           float bleed = smoothstep(0.0, 1.6 + 1.4 * noise(vec2(along * 0.4, 1.0)), depth);
@@ -227,6 +231,7 @@ export function createScene(canvas) {
     ink: new THREE.MeshBasicMaterial({ color: COL.ink }), white: new THREE.MeshBasicMaterial({ color: COL.white }),
     hull: new THREE.MeshBasicMaterial({ color: COL.ink, side: THREE.BackSide }),
     block: inkBlockMaterial(null), scribble: inkBlockMaterial(crackTexture()),
+    crackWall: null,   // made below from the scribble floor's own texture
     line: new LineMaterial({ color: COL.ink, linewidth: 2.6 }),
     red: makeGlow(COL.red), glow: makeGlow(COL.red),
     liquid: makeInkMaterial({ wobble: 0.06, freq: 2.2 }), solid: makeInkMaterial({ rim: 0.6 }),
@@ -235,6 +240,7 @@ export function createScene(canvas) {
     plate: new THREE.MeshBasicMaterial({ color: COL.white, side: THREE.DoubleSide }),
     shadow: new THREE.MeshBasicMaterial({ color: COL.ink, transparent: true, opacity: 0.28, depthWrite: false }),
   };
+  M.crackWall = inkBlockMaterial(M.scribble.uniforms.map.value, 1);
 
   // ---------- the world around the course ----------
   const skyRoot = new THREE.Group(); scene.add(skyRoot);
@@ -318,7 +324,7 @@ export function createScene(canvas) {
       const sz = [0, 1, 2].map(k => b.max[k] - b.min[k]);
       const geo = new THREE.BoxGeometry(...sz);
       geo.setAttribute('aTop', new THREE.Float32BufferAttribute(new Array(geo.attributes.position.count).fill(b.max[1]), 1));
-      const mesh = new THREE.Mesh(geo, b.kind === 'scribble' || b.kind === 'crack' ? M.scribble : M.block);
+      const mesh = new THREE.Mesh(geo, b.kind === 'scribble' ? M.scribble : b.kind === 'crack' ? M.crackWall : M.block);
       mesh.position.set((b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2);
       const lines = new LineSegments2(inkEdges(b.min, b.max), M.line);
       dyn.add(mesh, lines);

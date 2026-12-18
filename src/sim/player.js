@@ -208,8 +208,9 @@ export function updatePlayer(p, input, ctx, h) {
   const preV = { x: b.vel.x, z: b.vel.z };
   const r = stepBody(b, ctx.blocks, h);
 
-  // --- a Dash (or a dash-strike) smashes a cracked wall it runs into, and carries straight on ---
-  if (r.hitWall && r.wallBlock && r.wallBlock.kind === 'crack' && (p.dash || p.lunge)) {
+  // --- a Dash (or a dash-strike) smashes a cracked wall it runs into, and carries straight on; so does the
+  //     speed a dash or a kill leaves you with, if you hit the wall before it fades ---
+  if (r.hitWall && r.wallBlock && r.wallBlock.kind === 'crack' && (p.dash || p.lunge || Math.hypot(preV.x, preV.z) >= TUNE.crackSpeed)) {
     r.wallBlock.broken = true; r.hitWall = false;
     b.vel.x = preV.x; b.vel.z = preV.z;
     evs.push({ type: 'breakWall', block: r.wallBlock });

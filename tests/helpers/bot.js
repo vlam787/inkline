@@ -15,6 +15,19 @@ function support(blocks, x, z, belowY) {
   return top;
 }
 
+/** where a ballistic arc from here first comes down on something (null: nothing within 2.5 s) */
+function landing(blocks, pos, vel) {
+  let x = pos.x, y = pos.y, z = pos.z, vy = vel.y;
+  for (let t = 0; t < 2.5; t += 1 / 30) {
+    const ny = y + vy / 30 - TUNE.gravity / 1800; vy -= TUNE.gravity / 30;
+    const nx = x + vel.x / 30, nz = z + vel.z / 30;
+    const top = support(blocks, nx, nz, y - HY);
+    if (top !== null && ny - HY <= top) return { x: nx, z: nz, top };
+    x = nx; y = ny; z = nz;
+  }
+  return null;
+}
+
 /**
  * route: array of steps
  *  { kill: i }            strike enemy i (by index)
@@ -83,11 +96,19 @@ export function runRoute(level, route, { maxTime = 120, debug = false, storage }
     } else if (step && step.dashFrom) {
       const ph = step.phase ?? 0;
       if (ph === 0) {
-        if (hd < 1.5 && Math.abs(dy) < 1.5) {
-          if (step.jump) { if (b.onGround) { inp.jumpPressed = true; step.phase = 1; } }
+        // on the dash line and level with (or already past) its start: go now
+        const [fx, , fz] = step.dashFrom, [tx, , tz] = step.dashTo, ll = Math.hypot(tx - fx, tz - fz);
+        const ux = (tx - fx) / ll, uz = (tz - fz) / ll, rx = pos.x - fx, rz = pos.z - fz;
+        const along = rx * ux + rz * uz, lat = Math.abs(rx * uz - rz * ux);
+        if ((hd < 1.5 || (along > -1.5 && along < ll - 2 && lat < 4)) && Math.abs(pos.y - step.dashFrom[1]) < 2) {
+          const ax = tx - pos.x, az = tz - pos.z, al = Math.hypot(ax, az) || 1;   // straight at the far side from here
+          inp.forward = { x: ax / al, y: 0, z: az / al }; inp.move = { x: ax / al, z: az / al };
+          if (step.jump && b.onGround) { inp.jumpPressed = true; step.phase = 1; }
           else { inp.dashPressed = true; step.phase = 2; }
         } else if (onEdge) inp.jumpPressed = true;
       } else if (ph === 1) {
+        const ax = step.dashTo[0] - pos.x, az = step.dashTo[2] - pos.z, al = Math.hypot(ax, az) || 1;
+        inp.forward = { x: ax / al, y: 0, z: az / al }; inp.move = { x: ax / al, z: az / al };
         if (!b.onGround && b.vel.y < 4) { inp.dashPressed = true; step.phase = 2; }
       } else if (!p.dash && t > 0) {
         if (b.onGround || hd < 2) { step.phase = 0; i++; continue; }
@@ -115,10 +136,18 @@ export function runRoute(level, route, { maxTime = 120, debug = false, storage }
           : nx.slam ? { x: nx.slam[0], z: nx.slam[1] }
           : (nx.kill ?? nx.slamKill ?? nx.killAbove ?? nx.deflect) !== undefined ? w.enemies[nx.kill ?? nx.slamKill ?? nx.killAbove ?? nx.deflect].pos
           : { x: anchor.pos.x, z: anchor.pos.z - 10 };
-        let dirX = nextPos.x - anchor.pos.x, dirZ = nextPos.z - anchor.pos.z; const dl = Math.hypot(dirX, dirZ) || 1; dirX /= dl; dirZ /= dl;
+        // rings: the course runs from the ring on; a hook: aim from where you are, to work off any drift
+        const from = step.hook ? pos : anchor.pos;
+        let dirX = nextPos.x - from.x, dirZ = nextPos.z - from.z; const dl = Math.hypot(dirX, dirZ) || 1; dirX /= dl; dirZ /= dl;
         const ax = anchor.pos.x - pos.x, az = anchor.pos.z - pos.z;
         const along = -(ax * dirX + az * dirZ);   // metres past the ring, along the course
         inp.forward = { x: dirX, y: 0, z: dirZ }; inp.move = { x: dirX, z: dirZ };
+        if (step.hook) {
+          // face where the velocity should go, leaning against any sideways drift
+          const sp = Math.hypot(b.vel.x, b.vel.z) || 1, cx = dirX * sp - b.vel.x, cz = dirZ * sp - b.vel.z;
+          const fx = dirX + cx / sp * 1.5, fz = dirZ + cz / sp * 1.5, fl = Math.hypot(fx, fz) || 1;
+          inp.forward = { x: fx / fl, y: 0, z: fz / fl };
+        }
         const slack = Math.hypot(pos.x - anchor.pos.x, pos.y - anchor.pos.y, pos.z - anchor.pos.z) < p.grapple.len - 0.5;
         if (along > (step.release ?? 1) && (b.vel.y > 0 || slack)) {
           if (step.jumpOff ?? (pos.y < anchor.pos.y)) inp.jumpPressed = true;   // still under the ring: jump off for the boost
@@ -139,7 +168,10 @@ export function runRoute(level, route, { maxTime = 120, debug = false, storage }
     if (b.onGround && hd > 1.5 && Math.hypot(b.vel.x, b.vel.z) < 1 && t > 0.3 && !inp.strikePressed) inp.jumpPressed = true;
     // falling short with nothing below: spend an Up Stroke
     if (!b.onGround && b.vel.y < -2 && !p.airStrokeUsed && p.ink > 0 && !p.lunge && !p.dash && !p.grapple && !p.slamming &&
-        (below === null || below < goalTop - 3) && !(step && step.slam)) inp.jumpPressed = true;
+        (below === null || below < goalTop - 3) && !(step && (step.slam || step.hook))) {
+      const land = landing(w.blocks, pos, b.vel);
+      if (!land || land.top < goalTop - 3) inp.jumpPressed = true;   // only if this arc won't come down anywhere useful
+    }
 
     const hadRope = !!p.grapple;
     if (debug && p.grapple && Math.round(w.time * 120) % 6 === 0) log.push(`${w.time.toFixed(2)} rope len=${p.grapple.len.toFixed(1)} pos=${pos.x.toFixed(1)},${pos.y.toFixed(1)},${pos.z.toFixed(1)} v=${b.vel.x.toFixed(1)},${b.vel.y.toFixed(1)},${b.vel.z.toFixed(1)} fwd=${inp.forward.x.toFixed(2)},${inp.forward.z.toFixed(2)} mv=${inp.move.x.toFixed(2)},${inp.move.z.toFixed(2)}`);

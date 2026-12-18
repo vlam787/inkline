@@ -19,18 +19,18 @@ alter table public.runs add constraint runs_level_time_ok check (
       when 'first-line' then 5.2
       when 'ink-well' then 6.7
       when 'full-page' then 7.7
-      when 'margin' then 8.7
-      when 'bleed' then 9.7
-      when 'crosshatch' then 9.5
-      when 'undertow' then 11.5
-      when 'wet-edge' then 10.7
-      when 'gutter' then 13.7
-      when 'overprint' then 12.7
-      when 'blackletter' then 11.5
-      when 'long-stroke' then 22.7
-      when 'smudge' then 15
-      when 'deadline' then 16
-      when 'final-draft' then 27.7
+      when 'switchback' then 5
+      when 'breakthrough' then 4.7
+      when 'kerning' then 6.5
+      when 'spiral-bound' then 6.5
+      when 'folio' then 6.5
+      when 'watermark' then 7.2
+      when 'gatefold' then 6
+      when 'colophon' then 6.7
+      when 'errata' then 6.7
+      when 'signature' then 7.2
+      when 'bleedthrough' then 9.2
+      when 'last-proof' then 15.5
       else null end
 );
 

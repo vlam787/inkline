@@ -22,8 +22,8 @@ test('with no config the board is disabled and never calls the network', async (
   const f = fakeFetch(() => ({ status: 200, body: [] }));
   const b = createBoard({ supabaseUrl: '', supabaseKey: '' }, f);
   assert.equal(b.enabled, false);
-  assert.deepEqual(await b.top('margin'), { ok: false, rows: [], reason: 'off' });
-  assert.equal((await b.submit({ level: 'margin', name: 'Kai', time: 20 })).ok, false);
+  assert.deepEqual(await b.top('switchback'), { ok: false, rows: [], reason: 'off' });
+  assert.equal((await b.submit({ level: 'switchback', name: 'Kai', time: 20 })).ok, false);
   assert.equal(f.calls.length, 0);
 });
 
@@ -44,23 +44,23 @@ test('top() asks for one level, fastest first, and keeps each name only once', a
 test('submit() posts a clean row and refuses bad ones locally', async () => {
   const f = fakeFetch(() => ({ status: 201, body: null }));
   const b = createBoard(CFG, f);
-  assert.equal((await b.submit({ level: 'margin', name: '  ', time: 20 })).ok, false);
-  assert.equal((await b.submit({ level: 'margin', name: 'Kai', time: -1 })).ok, false);
+  assert.equal((await b.submit({ level: 'switchback', name: '  ', time: 20 })).ok, false);
+  assert.equal((await b.submit({ level: 'switchback', name: 'Kai', time: -1 })).ok, false);
   assert.equal((await b.submit({ level: 'nope', name: 'Kai', time: 20 })).ok, false, 'unknown level');
   assert.equal(f.calls.length, 0);
-  const r = await b.submit({ level: 'margin', name: ' Kai ', time: 20.123456, medal: 'gold', rank: 'S', combo: 7 });
+  const r = await b.submit({ level: 'switchback', name: ' Kai ', time: 20.123456, medal: 'gold', rank: 'S', combo: 7 });
   assert.equal(r.ok, true);
   const c = f.calls[0];
   assert.equal(c.opts.method, 'POST');
-  assert.deepEqual(JSON.parse(c.opts.body), { level: 'margin', name: 'Kai', time: 20.123, medal: 'gold', rank: 'S', combo: 7 });
+  assert.deepEqual(JSON.parse(c.opts.body), { level: 'switchback', name: 'Kai', time: 20.123, medal: 'gold', rank: 'S', combo: 7 });
 });
 
 test('network failures come back as offline, never as a thrown error', async () => {
   const b = createBoard(CFG, async () => { throw new Error('down'); });
-  assert.deepEqual(await b.top('margin'), { ok: false, rows: [], reason: 'offline' });
-  assert.equal((await b.submit({ level: 'margin', name: 'Kai', time: 20 })).reason, 'offline');
+  assert.deepEqual(await b.top('switchback'), { ok: false, rows: [], reason: 'offline' });
+  assert.equal((await b.submit({ level: 'switchback', name: 'Kai', time: 20 })).reason, 'offline');
   const b2 = createBoard(CFG, fakeFetch(() => ({ status: 400, body: { message: 'check violation' } })));
-  assert.equal((await b2.submit({ level: 'margin', name: 'Kai', time: 20 })).reason, 'rejected');
+  assert.equal((await b2.submit({ level: 'switchback', name: 'Kai', time: 20 })).reason, 'rejected');
 });
 
 import { readFileSync } from 'node:fs';
@@ -77,7 +77,7 @@ const ghostOf = (time, n = 40) => { const f = []; for (let i = 0; i < n; i++) f.
 
 test('submit() sends the run\'s ghost along with it, trimmed to what the game needs', async () => {
   const f = fakeFetch(() => ({ status: 201, body: null }));
-  await createBoard(CFG, f).submit({ level: 'margin', name: 'Kai', time: 20, ghost: ghostOf(20) });
+  await createBoard(CFG, f).submit({ level: 'switchback', name: 'Kai', time: 20, ghost: ghostOf(20) });
   const body = JSON.parse(f.calls[0].opts.body);
   assert.deepEqual(Object.keys(body.ghost).sort(), ['f', 'time', 'v']);
   assert.equal(body.ghost.f.length, 40 * 7);
@@ -88,14 +88,14 @@ test('a broken or oversized ghost is left off, but the time still posts', async 
   const b = createBoard(CFG, f);
   const bad = ghostOf(20); bad.f[3] = 'x';
   for (const g of [bad, { v: 2, time: 20, f: [1, 2, 3] }, ghostOf(20, 30 * 60 * 11)]) {
-    assert.equal((await b.submit({ level: 'margin', name: 'Kai', time: 20, ghost: g })).ok, true);
+    assert.equal((await b.submit({ level: 'switchback', name: 'Kai', time: 20, ghost: g })).ok, true);
     assert.equal('ghost' in JSON.parse(f.calls.at(-1).opts.body), false);
   }
 });
 
 test('top() says which runs have a ghost, without downloading the ghosts', async () => {
   const f = fakeFetch(() => ({ status: 200, body: [{ id: 7, name: 'Kai', time: 20, gv: 2 }, { id: 8, name: 'Mo', time: 21, gv: null }] }));
-  const r = await createBoard(CFG, f).top('margin');
+  const r = await createBoard(CFG, f).top('switchback');
   assert.deepEqual(r.rows.map(x => [x.id, x.hasGhost]), [[7, true], [8, false]]);
   const sel = new URL(f.calls[0].url).searchParams.get('select');
   assert.match(sel, /\bid\b/); assert.match(sel, /gv:ghost->v/); assert.doesNotMatch(sel, /(^|,)ghost(,|$)/);

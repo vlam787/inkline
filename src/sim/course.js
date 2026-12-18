@@ -10,7 +10,7 @@ const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];   // N E S W as (x, z)
 
 export function course(prefix) {
   let n = 0;
-  const L = { blocks: [], enemies: [], anchors: [], route: [] };
+  const L = { blocks: [], enemies: [], anchors: [], route: [], shortcuts: [] };
   const c = { x: 0, z: 4, top: 0, d: 0, lastLen: 0 };
   const fw = () => DIRS[c.d], rt = () => DIRS[(c.d + 1) % 4];
   /** world (x, z) of the point `a` ahead of the cursor and `b` to its right */
@@ -37,8 +37,12 @@ export function course(prefix) {
     },
     gap(len, rise = 0) { advance(len); c.top += rise; return C; },
     /** a square corner pad, then face left or right; the route touches its middle */
-    turn(side, { size = 8, top = c.top, blots = [] } = {}) {
+    turn(side, { size = 8, top = c.top, blots = [], far = true, outer = false, wallH = 4.5 } = {}) {
       rect(0, size, -size / 2, size / 2, top - 1, top);
+      // a wall across the far side of the corner (and, if asked, its outside) catches you if you come in too fast
+      const o = side === 'left' ? 1 : -1;
+      if (far) rect(size - 0.6, size, -size / 2, size / 2, top, top + wallH);
+      if (outer) rect(0, size - (far ? 0.6 : 0), o * (size / 2 - 0.6), o * size / 2, top, top + wallH);
       for (const [f, b = 0] of blots) L.route.push({ kill: enemy('blot', size * f, b, on(top)) });
       L.route.push({ to: pt(size / 2, 0, on(top)), corner: true });
       advance(size / 2); c.d = (c.d + (side === 'left' ? 3 : 1)) % 4; advance(size / 2);
@@ -91,10 +95,10 @@ export function course(prefix) {
       const y = c.top + height;
       rect(gap * 0.45 - 0.7, gap * 0.45 + 0.7, -beamW, beamW, y, y + 1.4);
       L.route.push({ hook: pt(gap * 0.45, 0, y) });
-      advance(gap); C.pad(land, { top: c.top + rise }); return C;
+      advance(gap); C.pad(land, { top: c.top + rise, w: 6 }); return C;
     },
     /** rings over a void: grapple from one to the next */
-    rings(count, spacing = 16, height = 7, land = 12) {
+    rings(count, spacing = 16, height = 7, land = 18) {
       let a = 0;
       for (let i = 0; i < count; i++) {
         a += spacing - (i === 0 ? 4 : 0);
@@ -102,7 +106,7 @@ export function course(prefix) {
         L.anchors.push({ id, pos: pt(a, 0, c.top + height) });
         L.route.push({ grapple: id });
       }
-      advance(a + 12); C.pad(land); return C;
+      advance(a + 12); C.pad(land, { w: 6 }); return C;
     },
     /** a scribbled floor over a lower chamber: Slam through, clear it, climb the steps back up */
     drop(len, below = 2) {
@@ -139,15 +143,50 @@ export function course(prefix) {
      * (as a ramp of small steps), turning `turn` at each corner; the tower fills the middle.
      * blots: per side, [[fraction, metres right]], cycled.
      */
-    spiral(laps, { side = 16, rise = 2.5, turn = 'right', size = 8, blots = [], towerExtra = 6, crown = null } = {}) {
+    spiral(laps, { side = 16, rise = 2.5, turn = 'right', size = 8, blots = [], towerExtra = 6, crown = null, sides = Math.round(laps * 4) } = {}) {
       const sgn = turn === 'left' ? -1 : 1, inner = size / 2 + 0.4;
-      const startTop = c.top, total = laps * 4 * rise;
+      const startTop = c.top, total = sides * rise;
       rect(0.4, side - 0.4, sgn * inner, sgn * (inner + side - 0.8), startTop - 1, startTop + total + towerExtra);
       if (crown) crown(C, { side, size, sgn, top: startTop + total + towerExtra });
-      for (let k = 0; k < laps * 4; k++) {
-        C.stairs(side, rise, { blots: blots.length ? blots[k % blots.length] : [] });
-        C.turn(turn, { size });
+      for (let k = 0; k < sides; k++) {
+        const bl = blots.length ? blots[k % blots.length] : [];
+        // going up: small steps you run straight up. Going down: a flat run, then drop onto the next corner
+        // (running down steps at speed launches you off every edge, and in the air you can't steer)
+        if (rise >= 0) { C.stairs(side, rise, { blots: bl }); C.turn(turn, { size }); }
+        else { C.pad(side, { blots: bl }); C.turn(turn, { size, top: c.top + rise }); }
       }
+      return C;
+    },
+    /**
+     * the path steps aside around a block building and back; straight ahead, a tunnel runs through it, shut
+     * by a cracked wall: Dash through for a shortcut. `off`: how far aside, `len`: the building's depth.
+     */
+    detour(side, { off = 6, len = 16, bonus = true } = {}) {
+      const top = c.top, from = L.route.length, s = side === 'left' ? -1 : 1;
+      rect(8, 8 + len, -4, 4, top - 1, top);                          // tunnel floor
+      rect(8, 8 + len, -4.8, -4, top, top + 5); rect(8, 8 + len, 4, 4.8, top, top + 5);
+      rect(8, 8 + len, -4.8, 4.8, top + 5, top + 5.8);                // roof
+      rect(8, 8.8, -4, 4, top, top + 5, 'crack');
+      const alt = [{ dashFrom: pt(3.5, 0, on(top)), dashTo: pt(14, 0, on(top)), jump: false }, { to: pt(12 + len, 0, on(top)), corner: true }];
+      if (bonus) enemy('blot', 8 + len / 2, s * (8 + off), on(top) + 2.5, { bonus: true });   // something for the long way round
+      C.turn(side, { far: false }).pad(off).turn(side === 'left' ? 'right' : 'left').pad(len).turn(side === 'left' ? 'right' : 'left').pad(off).turn(side);
+      L.shortcuts.push({ from, to: L.route.length, steps: alt });
+      return C;
+    },
+    /**
+     * a U-turn round a gap `width` wide, then `leg` metres back alongside where you came from; jump and
+     * Dash straight across the gap for a shortcut. blots: on the way back, [[fraction, metres right]].
+     */
+    uturn(side, { width = 10, leg = 16, blots = [] } = {}) {
+      const top = c.top, from = L.route.length, s = side === 'left' ? -1 : 1;
+      const alt = [{ dashFrom: pt(-3, s * 3.4, on(top)), dashTo: pt(-6, s * (8 + width), on(top)), jump: true }];
+      C.turn(side).pad(width).turn(side);
+      const to = L.route.length;
+      // the way back is a touch wider, with a wall along its outside to land against after the Dash across
+      const o = side === 'left' ? 1 : -1;
+      rect(0, leg, o * 4.4, o * 5, top, top + 3);
+      C.pad(leg, { blots, w: 4.4 });
+      L.shortcuts.push({ from, to, steps: alt });
       return C;
     },
     /** the last platform, with the exit gate */

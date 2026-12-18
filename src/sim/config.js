@@ -24,6 +24,7 @@ export const TUNE = {
   dashTaper: 0.4,         // share of the speed above a normal dash that eases off during the dash
   overspeedBleed: 0.22,   // s: after a dash, speed above a normal dash fades with this time constant
   dashHitRadius: 1.5,     // m: a dash knocks out any enemy this close
+  crackSpeed: 24,         // m/s: hitting a cracked wall this fast (or mid-dash) smashes it
   slamRadius: 3,          // m
   slamSpeed: 50,          // m/s downward
   grappleRange: 28,       // m: the hook flies this far (rings or any solid surface)

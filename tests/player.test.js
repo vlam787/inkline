@@ -500,6 +500,14 @@ test('a Dash Line smashes through a cracked wall and keeps going', () => {
   assert.ok(p.body.pos.z < -8, `went through: ${p.body.pos.z}`);
 });
 
+test('a Dash that runs out just short of a cracked wall still breaks it on the speed it carries', () => {
+  // dash 9.5 m before the wall: the dash itself is over (about 6 m) before you get there, its speed isn't
+  const p = grounded(1), w = { min: [-4, 0, -12.5], max: [4, 5, -12], kind: 'crack', id: 'crack' }, ctx = ctxOf({ blocks: [floor, w] });
+  p.body.pos.z = -2.5;
+  run(p, ctx, 0.6, { dashPressed: true }, { move: { x: 0, z: -1 } });
+  assert.ok(w.broken, `broken (at ${p.body.pos.z.toFixed(1)})`);
+});
+
 test('running into a cracked wall does not break it', () => {
   const p = grounded(1), w = crackWall(), ctx = ctxOf({ blocks: [floor, w] });
   run(p, ctx, 1.2, {}, { move: { x: 0, z: -1 } });

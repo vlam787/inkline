@@ -11,7 +11,7 @@ test('all levels validate', () => {
 test('the first three are tutorials, the other twelve are stages that get longer and harder', () => {
   assert.deepEqual(LEVELS.map(l => !!l.tutorial), [true, true, true, ...Array(12).fill(false)]);
   const stages = LEVELS.slice(3);
-  for (const l of stages) assert.ok(l.medals.gold > LEVELS[2].medals.gold * 0.9, `${l.id} gold ${l.medals.gold}`);
+  for (const l of stages) assert.ok(l.medals.gold >= LEVELS[0].medals.gold * 0.9, `${l.id} gold ${l.medals.gold}`);
   // the back half is clearly longer than the front half
   const avg = a => a.reduce((s, l) => s + l.medals.gold, 0) / a.length;
   assert.ok(avg(stages.slice(6)) > avg(stages.slice(0, 6)) * 1.2);
@@ -32,4 +32,23 @@ test('no enemy is buried inside a block, and every level has some bonus targets'
     }
     assert.ok(l.enemies.filter(e => e.bonus).length >= 3, `${l.id} bonus count`);
   }
+});
+
+test('the stages fit between the city\'s buildings and none reuses an old stage id (old bests do not carry over)', () => {
+  const OLD = ['margin', 'bleed', 'crosshatch', 'undertow', 'wet-edge', 'gutter', 'overprint', 'blackletter', 'long-stroke', 'smudge', 'deadline', 'final-draft'];
+  for (const l of LEVELS.slice(3)) {
+    assert.ok(!OLD.includes(l.id), l.id);
+    const xs = l.blocks.flatMap(b => [b.min[0], b.max[0]]);
+    assert.ok(Math.max(...xs.map(Math.abs)) <= 60, `${l.id} reaches |x| ${Math.max(...xs.map(Math.abs))}`);
+    assert.ok(l.killY < Math.min(...l.blocks.map(b => b.max[1])) - 10, `${l.id} killY`);
+  }
+});
+test('the stages turn, climb and have walls to break: none is a straight line', () => {
+  for (const l of LEVELS.slice(3)) {
+    const xs = l.blocks.flatMap(b => [b.min[0], b.max[0]]), tops = l.blocks.map(b => b.max[1]);
+    assert.ok(Math.max(...xs) - Math.min(...xs) > 30, `${l.id} barely leaves the centre line`);
+    assert.ok(Math.max(...tops) - Math.min(...tops) >= 6, `${l.id} is flat`);
+  }
+  assert.ok(LEVELS.slice(3).filter(l => l.blocks.some(b => b.kind === 'crack')).length >= 8, 'most stages have cracked walls');
+  assert.ok(LEVELS.slice(3).filter(l => l.shortcuts.length).length >= 10, 'most stages have a shortcut');
 });
