@@ -21,7 +21,7 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block}
 #ghostDelta{position:absolute;top:98px;left:50%;transform:translateX(-50%);font:700 18px "JetBrains Mono",monospace;text-shadow:0 0 8px var(--paper);opacity:0;transition:opacity .2s}
 #ghostDelta.ahead{color:var(--ink)}#ghostDelta.behind{color:var(--red)}
 #ghostDelta.gold,#ghostDelta.gold.ahead,#ghostDelta.gold.behind{color:var(--gold);text-shadow:0 0 10px var(--paper),0 0 14px rgba(201,164,92,.8)}
-#ghostDelta.pop{animation:gpop .35s cubic-bezier(.2,1.6,.4,1)}
+#ghostDelta.ink-pop{animation:gpop .35s cubic-bezier(.2,1.6,.4,1)}
 @keyframes gpop{0%{transform:translateX(-50%) scale(1.6)}100%{transform:translateX(-50%) scale(1)}}
 #ghostTag.gold{color:var(--gold);font-size:18px;text-shadow:0 0 8px var(--paper),0 0 12px rgba(201,164,92,.9)}
 #ghostTag{position:absolute;transform:translate(-50%,-100%);font:700 11px "JetBrains Mono",monospace;letter-spacing:2px;color:var(--red);text-shadow:0 0 6px var(--paper);white-space:nowrap;display:none;pointer-events:none}
@@ -29,7 +29,7 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block}
 #rank{display:flex;align-items:baseline;justify-content:flex-end;gap:10px}
 #rankL{font:700 68px/0.9 "Space Grotesk",sans-serif;font-style:italic;letter-spacing:-3px;color:var(--ink);text-shadow:3px 3px 0 var(--paper),0 0 18px rgba(243,242,239,.9);display:inline-block;transform:skewX(-10deg);transform-origin:right bottom}
 #rankL.hot{color:var(--red)}
-#rankL.pop{animation:rpop .35s cubic-bezier(.2,1.6,.4,1)}
+#rankL.ink-pop{animation:rpop .35s cubic-bezier(.2,1.6,.4,1)}
 @keyframes rpop{0%{transform:skewX(-10deg) scale(1.6) rotate(-6deg)}100%{transform:skewX(-10deg) scale(1)}}
 #rankW{font:700 12px "JetBrains Mono",monospace;letter-spacing:4px;text-transform:uppercase;color:var(--ink2);text-shadow:0 0 6px var(--paper)}
 #style .bar{height:6px;margin:6px 0 12px auto;background:rgba(13,12,11,.14);transform:skewX(-20deg)}
@@ -45,7 +45,7 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block}
 #combo{transition:opacity .2s}#combo.off{opacity:.3}
 #combo b{font:700 30px/1 "Space Grotesk",sans-serif;font-style:italic;color:var(--red);display:inline-block}
 #combo b::before{content:"\00d7";font-size:.7em;margin-right:2px}
-#combo b.pop{animation:cpop .25s ease-out}
+#combo b.ink-pop{animation:cpop .25s ease-out}
 @keyframes cpop{0%{transform:scale(1.5)}100%{transform:scale(1)}}
 /* rank colours climb through the palette: wash grey, ink grey, ink, gold, red, red with a gold edge, then pulsing red */
 #style{--rc:var(--wash)}#style.r1{--rc:var(--ink2)}#style.r2{--rc:var(--ink)}#style.r3{--rc:var(--gold)}#style.r4,#style.r5,#style.r6{--rc:var(--red)}
@@ -182,7 +182,7 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
 <div id="iris"></div>
 <div id="menu" class="overlay">
   <div class="card">
-    <div class="seal" aria-hidden="true">v2.6</div>
+    <div class="seal" aria-hidden="true">v2.7</div>
     <p class="presents">// SPEED · INK · KILL</p>
     <h1>INK<span>LINE</span></h1>
     <p class="sub">Kill to move. Move to kill. Every second counts.</p>

@@ -57,12 +57,12 @@ export function createHud() {
         segs.forEach((s, i) => { s.classList.toggle('on', i < lit); s.classList.toggle('red', i >= SEGS * 0.66); });
         const R = RANKS[st.rank], hot = st.rank >= 4;
         const L = $('rankL');
-        if (st.rank !== lastRank) { L.textContent = R.letter; $('rankW').textContent = R.word; meter.className = `r${st.rank}`; if (st.rank > lastRank && lastRank >= 0 && st.rank < RANKS.length - 1) pop(L, 'pop'); lastRank = st.rank; }
+        if (st.rank !== lastRank) { L.textContent = R.letter; $('rankW').textContent = R.word; meter.className = `r${st.rank}`; if (st.rank > lastRank && lastRank >= 0 && st.rank < RANKS.length - 1) pop(L, 'ink-pop'); lastRank = st.rank; }
         L.classList.toggle('hot', hot);
         $('rankFill').style.width = `${(st.rank === RANKS.length - 1 ? 100 : st.fill * 100).toFixed(1)}%`;   // SSS: full bar
         $('rankFill').parentElement.classList.toggle('hot', hot);
         const cn = $('comboN');
-        if (st.combo !== lastCombo) { cn.textContent = String(st.combo); if (st.combo > lastCombo) pop(cn, 'pop'); lastCombo = st.combo; }
+        if (st.combo !== lastCombo) { cn.textContent = String(st.combo); if (st.combo > lastCombo) pop(cn, 'ink-pop'); lastCombo = st.combo; }
         $('combo').classList.toggle('off', st.combo === 0);
         $('comboFill').style.width = `${(st.comboT / 2.5 * 100).toFixed(1)}%`;
       }
@@ -105,7 +105,7 @@ export function createHud() {
     },
     flash(text, secs = 0.8) { const f = $('flash'); f.textContent = text; f.style.opacity = '1'; flashT = secs; },
     /** your own bonus kill: the ahead/behind number flashes gold as it drops */
-    bonusFlash() { goldT = 0.7; const d = $('ghostDelta'); d.classList.remove('pop'); void d.offsetWidth; d.classList.add('pop'); },
+    bonusFlash() { goldT = 0.7; const d = $('ghostDelta'); d.classList.remove('ink-pop'); void d.offsetWidth; d.classList.add('ink-pop'); },
     noInk() { ink.classList.add('flash'); setTimeout(() => ink.classList.remove('flash'), 200); },
     show(id, on) { $(id).classList.toggle('show', on); },
     showLevelSelect(levels, bests, onPick) {
