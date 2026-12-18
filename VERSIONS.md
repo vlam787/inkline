@@ -29,3 +29,4 @@ and `git checkout main` to come back to the latest.
 | v1.7 | Mutes when the game is not focused |
 | v1.8 | Two more stages: Smudge and Deadline |
 | v2.0 | Cyberpunk city backdrop, motion blur and animated speed lines, chained dashes that keep and build speed |
+| v2.1 | Pauses when the cursor leaves a window that cannot capture the mouse |
