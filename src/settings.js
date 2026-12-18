@@ -45,6 +45,8 @@ export function saveSettings(settings, storage) {
   try { storage?.setItem(KEY, JSON.stringify(settings)); } catch { /* storage full or blocked */ }
 }
 
-/** How generous strike targeting is at each aim-assist level. */
-const AIM = { off: { coneDeg: 12, range: 13 }, low: { coneDeg: 22, range: 14 }, normal: { coneDeg: 32, range: 15 }, high: { coneDeg: 45, range: 17 } };
+/** How generous strike targeting is at each aim-assist level: only the cone widens, never the reach,
+ *  so no setting lets you strike (and so Dash in) from further away than the stages were timed for. */
+const REACH = 14;   // = TUNE.strikeRange
+const AIM = { off: { coneDeg: 12, range: REACH }, low: { coneDeg: 22, range: REACH }, normal: { coneDeg: 32, range: REACH }, high: { coneDeg: 45, range: REACH } };
 export const aimFor = level => AIM[level] || AIM.normal;

@@ -42,6 +42,16 @@ function landing(blocks, pos, vel) {
  *  { deflect: i }         face mirror turret i and send its shot back
  * Returns { finished, time, log, world }.
  */
+/** Like a player, the bot only strikes once the enemy is within the turn a kill can give it (strikeMaxTurn of
+ *  its heading); one further round, behind it, it steers round to first, since the kill would not turn it. */
+function turnable(b, at) {
+  const sp = Math.hypot(b.vel.x, b.vel.z);
+  if (sp <= TUNE.strikeKeepHeading) return true;
+  const dx = at.x - b.pos.x, dz = at.z - b.pos.z, d = Math.hypot(dx, dz);
+  if (d < 1e-6) return true;
+  return (b.vel.x * dx + b.vel.z * dz) / (sp * d) >= Math.cos(TUNE.strikeMaxTurn * Math.PI / 180);
+}
+
 export function runRoute(level, route, { maxTime = 120, debug = false, storage } = {}) {
   const w = createWorld(level, storage);
   const log = [];
@@ -85,7 +95,7 @@ export function runRoute(level, route, { maxTime = 120, debug = false, storage }
         if (!b.onGround && pos.y - wantEnemy.pos.y >= 1.2 && p.target === wantEnemy && !p.lunge) inp.strikePressed = true;
         else if (b.onGround && hd < 4.5) inp.jumpPressed = true;
         else if (onEdge) inp.jumpPressed = true;
-      } else if (p.target === wantEnemy && !p.lunge) inp.strikePressed = true;
+      } else if (p.target === wantEnemy && !p.lunge && turnable(b, wantEnemy.pos)) inp.strikePressed = true;
       else if (onEdge || (b.onGround && dy > 1.6 && hd < 6)) inp.jumpPressed = true;
     } else if (step && step.to) {
       if ((hd < (step.corner ? 3 : 1.2)) && Math.abs(dy) < 1.5) { i++; continue; }

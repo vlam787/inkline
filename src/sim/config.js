@@ -6,7 +6,10 @@ export const TUNE = {
   strikeRange: 14,        // m
   strikeConeDeg: 30,      // aim assist around the crosshair
   lungeTime: 0.12,        // s, for targets up to lungeTime*lungeMaxSpeed away
-  lungeMaxSpeed: 55,      // m/s; longer lunges take longer so they read as a dash
+  lungeMaxSpeed: 55,
+  strikeMaxTurn: 100,     // deg: a kill turns you fully toward an enemy up to this far off your heading (round a corner)…
+  strikeNoTurn: 120,      // deg: …fading to no turn at all for one this far round, behind you: you never get flung back
+  strikeKeepHeading: 4,   // m/s: faster than this, a strike keeps (most of) your heading      // m/s; longer lunges take longer so they read as a dash
   hitStop: 0.05,          // s
   strikeMinSpeed: 16,     // m/s after a kill
   strikePop: 7,           // m/s upward after a kill

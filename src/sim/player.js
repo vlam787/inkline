@@ -46,6 +46,20 @@ function killEnemy(p, e, evs, via = 'strike') {
   return true;
 }
 
+/**
+ * Which way a strike sends you on. Running, a kill turns you toward the enemy (up to strikeMaxTurn, enough to take a
+ * corner through it); for one you have already passed the turn fades away to nothing by strikeNoTurn: you keep
+ * going the way you were instead of being flung back round (turning to hit one you just ran by, say).
+ */
+function exitHeading(heading, toward) {
+  if (!heading) return toward;   // standing still: along the line of the strike
+  const cos = Math.max(-1, Math.min(1, heading.x * toward.x + heading.z * toward.z)), ang = Math.acos(cos);
+  const max = TUNE.strikeMaxTurn * Math.PI / 180, fade = TUNE.strikeNoTurn * Math.PI / 180;
+  const turn = ang <= max ? ang : Math.max(0, max * (fade - ang) / (fade - max));
+  const side = Math.sign(heading.x * toward.z - heading.z * toward.x) || 1, c = Math.cos(turn), s = Math.sin(turn * side);
+  // rotate heading by turn toward 'toward' (in the x-z plane)
+  return v(heading.x * c - heading.z * s, 0, heading.x * s + heading.z * c);
+}
 function hdir(vec, fallbackYaw) {
   const l = Math.hypot(vec.x, vec.z);
   return l > 1e-6 ? v(vec.x / l, 0, vec.z / l) : v(Math.sin(fallbackYaw), 0, Math.cos(fallbackYaw));
@@ -101,7 +115,9 @@ export function updatePlayer(p, input, ctx, h) {
     if (p.target) {
       const d = len(sub(p.target.pos, b.pos));
       const speed = Math.min(TUNE.lungeMaxSpeed, Math.max(d / TUNE.lungeTime, TUNE.strikeMinSpeed));
-      p.lunge = { t: 0, target: p.target, speed, dur: d / speed, allowed: canStrike(p.target, b.pos), keep: Math.hypot(b.vel.x, b.vel.z) };
+      const run = Math.hypot(b.vel.x, b.vel.z);
+      p.lunge = { t: 0, target: p.target, speed, dur: d / speed, allowed: canStrike(p.target, b.pos), keep: run,
+        heading: run > TUNE.strikeKeepHeading ? v(b.vel.x / run, 0, b.vel.z / run) : null };
       p.dash = null; p.grapple = null; p.slamming = false;
       evs.push({ type: 'strike', enemy: p.target });
     } else if (p.strikeCooldown <= 0) {
@@ -244,7 +260,7 @@ export function updatePlayer(p, input, ctx, h) {
       if (L.allowed || pierce) {
         // carry momentum along the line of the strike: hit from below and you fly up and over,
         // hit level and you shoot forward; capped so it stays controllable
-        const hd = hdir(to, p.facing), d3 = len(to) > 1e-6 ? norm(to) : { x: hd.x, y: 0, z: hd.z };
+        const hd = exitHeading(L.heading, hdir(to, p.facing)), d3 = len(to) > 1e-6 ? norm(to) : { x: hd.x, y: 0, z: hd.z };
         const s = Math.min(TUNE.strikeMaxExit, Math.max(TUNE.strikeMinSpeed, L.keep));
         const vy = Math.max(-8, Math.min(TUNE.strikeMaxUp, d3.y * s + TUNE.strikePop));
         const hm = Math.min(Math.sqrt(Math.max(0, s * s - (d3.y * s) ** 2)), Math.sqrt(Math.max(0, TUNE.strikeMaxExit ** 2 - vy * vy)));
