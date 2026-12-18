@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>INKLINE</title>
+<meta name="claude:search" content="INKLINE is a third-person stickman speedrun action game set inside a sketchbook. You run, jump and dash-strike ink enemies, spending Ink on movement strokes to clear short levels as fast as possible for medals. Black line art on ruled notebook paper with red, blue and gold accents. A fast parkour platformer and time-attack game.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Permanent+Marker&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#f7f4ec;--ink:#16130f;--red:#e0322b;--blue:#2f5bea;--gold:#e2a516;--rule:#a9bde9;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);overflow:hidden;font:18px/1.4 "Patrick Hand",system-ui,sans-serif}
+canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{position:fixed;inset:0;pointer-events:none;user-select:none}
+#timer{position:absolute;top:14px;left:50%;transform:translateX(-50%);font:40px/1 "Permanent Marker",cursive;letter-spacing:1px;text-shadow:2px 2px 0 var(--paper)}
+#medalLine{position:absolute;top:60px;left:50%;transform:translateX(-50%);font-size:19px;opacity:.85}
+#ink{position:absolute;left:22px;bottom:20px;display:flex;gap:10px;align-items:center}
+#ink .lbl{font-size:20px;margin-right:4px}
+.blob{width:38px;height:34px}
+.blob path{stroke:var(--ink);stroke-width:2.5;fill:transparent;transition:fill .08s}
+.blob.on path{fill:var(--blue)}
+#ink.flash .blob path{stroke:var(--red)}
+#enemies{position:absolute;right:22px;bottom:22px;font-size:24px}
+#enemies b{font:28px "Permanent Marker",cursive}
+#enemies.open{color:var(--gold)}
+#reticle{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:var(--ink);opacity:.6}
+#target{position:absolute;width:54px;height:54px;margin:-27px;display:none}
+#target circle{fill:none;stroke:var(--red);stroke-width:3.5;stroke-dasharray:10 6}
+#anchorMark{position:absolute;width:46px;height:46px;margin:-23px;display:none}
+#anchorMark circle{fill:none;stroke:var(--blue);stroke-width:3.5}
+#hint{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);max-width:min(640px,90vw);text-align:center;font-size:21px;background:var(--paper);border:2px solid var(--ink);border-radius:14px 10px 16px 9px;padding:8px 16px}
+#flash{position:absolute;left:50%;top:32%;transform:translate(-50%,-50%);font:34px "Permanent Marker",cursive;color:var(--red);opacity:0;transition:opacity .25s}
+#speedlines{position:absolute;inset:0;opacity:0;background:repeating-conic-gradient(from 0deg at 50% 50%,transparent 0deg 4deg,rgba(22,19,15,.18) 4deg 4.6deg,transparent 4.6deg 11deg);-webkit-mask:radial-gradient(circle at 50% 50%,transparent 38%,#000 75%);mask:radial-gradient(circle at 50% 50%,transparent 38%,#000 75%)}
+.overlay{position:fixed;inset:0;display:none;place-items:center;background:rgba(247,244,236,.86);pointer-events:auto;padding:16px}
+.overlay.show{display:grid}
+.card{background:var(--paper);border:3px solid var(--ink);border-radius:18px 12px 20px 10px;padding:26px 30px;max-width:720px;width:100%;box-shadow:6px 7px 0 var(--ink)}
+h1{font:clamp(44px,9vw,88px)/1 "Permanent Marker",cursive;margin:0 0 4px;letter-spacing:2px}
+h1 span{color:var(--red)}
+h2{font:36px/1.05 "Permanent Marker",cursive;margin:0 0 10px}
+.sub{font-size:20px;margin:0 0 18px}
+.levels{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr))}
+button{font:inherit;font-size:20px;color:var(--ink);background:var(--paper);border:2.5px solid var(--ink);border-radius:12px 8px 14px 7px;padding:10px 16px;cursor:pointer;min-height:44px}
+button:hover,button:focus-visible{background:#fff;outline:3px solid var(--blue);outline-offset:2px}
+.lv{text-align:left;display:grid;gap:2px}
+.lv .n{font:24px "Permanent Marker",cursive}
+.lv .b{font-size:17px;opacity:.85}
+.medal{display:inline-block;padding:0 8px;border-radius:10px;border:2px solid var(--ink);font-size:16px;margin-left:4px}
+.m-ace{background:var(--red);color:#fff}.m-gold{background:var(--gold)}.m-silver{background:#d6d6d6}.m-bronze{background:#d49a6a}
+.keys{margin-top:18px;font-size:17px;columns:2 220px;opacity:.9}
+.keys kbd{font:inherit;border:2px solid var(--ink);border-radius:6px;padding:0 6px;background:#fff}
+.big{font:56px/1 "Permanent Marker",cursive;margin:6px 0}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.note{font-size:16px;opacity:.75;margin-top:10px}
+#loading{position:fixed;inset:0;display:grid;place-items:center;font:28px "Permanent Marker",cursive}
+@media (prefers-reduced-motion:reduce){#speedlines{display:none}}
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="loading">sharpening pencils…</div>
+<canvas id="game"></canvas>
+<div id="hud">
+  <div id="speedlines"></div>
+  <div id="reticle"></div>
+  <svg id="target" viewBox="0 0 54 54"><circle cx="27" cy="27" r="22"/></svg>
+  <svg id="anchorMark" viewBox="0 0 46 46"><circle cx="23" cy="23" r="18"/></svg>
+  <div id="timer">0:00.00</div>
+  <div id="medalLine"></div>
+  <div id="ink"><span class="lbl">Ink</span></div>
+  <div id="enemies">enemies <b id="enemyCount">0</b></div>
+  <div id="hint"></div>
+  <div id="flash"></div>
+</div>
+<div id="menu" class="overlay">
+  <div class="card">
+    <h1>INK<span>LINE</span></h1>
+    <p class="sub">Strike to move. Move to strike. Clear the page, beat the clock.</p>
+    <div class="levels" id="levelList"></div>
+    <div class="keys">
+      <div><kbd>WASD</kbd> move · <kbd>Mouse</kbd> look</div>
+      <div><kbd>Space</kbd> jump (in air: Up Stroke)</div>
+      <div><kbd>Click</kbd> dash-strike</div>
+      <div><kbd>Shift</kbd> Dash Line</div>
+      <div><kbd>Ctrl</kbd>/<kbd>C</kbd> in air: Scribble Slam</div>
+      <div><kbd>E</kbd> Grapple Line</div>
+      <div><kbd>R</kbd> restart · <kbd>Esc</kbd> pause</div>
+      <div>Kills give Ink. Strokes cost 1.</div>
+    </div>
+  </div>
+</div>
+<div id="pause" class="overlay">
+  <div class="card">
+    <h2>Paused</h2>
+    <p class="sub">Click to keep running.</p>
+    <div class="row"><button id="resumeBtn">Resume</button><button id="pauseRestart">Restart (R)</button><button id="pauseMenu">Level select</button></div>
+  </div>
+</div>
+<div id="results" class="overlay">
+  <div class="card">
+    <h2 id="resTitle">Page cleared</h2>
+    <div class="big" id="resTime">0:00.00</div>
+    <div id="resMedal"></div>
+    <div id="resBest" class="note"></div>
+    <div class="row"><button id="resRetry">Retry (R)</button><button id="resNext">Next level (N)</button><button id="resMenu">Level select</button></div>
+  </div>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
