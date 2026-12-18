@@ -1,66 +1,22 @@
-// An original dark, punchy track synthesized live: 150 BPM darksynth / dark techno in F minor.
-// A full arrangement of 14 eight-bar sections (~3 minutes): intro, two drops, a halftime break, builds,
-// a broken-beat groove with a second melody, a bridge in a new progression, a final drop with everything,
-// and a strip-down. After the first pass it loops back to the first drop (not the intro), and every pass
-// re-rolls the fills, hat patterns, bass patterns and melody ornaments so it never repeats exactly.
+// The live soundtrack engine. It plays one track from the library in ../tracks.js (tempo, chords, melodies,
+// drum groove, bass patterns, lead sound) as a full arrangement of 8-bar sections: intro, builds, drops, a
+// half-time break, grooves, a bridge, a final drop and a strip-down. After the first pass it loops back to
+// the first drop (not the intro), and every pass re-rolls the fills, hats, bass patterns and melody
+// ornaments so it never repeats exactly.
 // Modes: 'menu' (the intro, filtered), 'play' (full song), 'pause' (muffled). setIntensity(0..1) opens
-// the bass filter, adds 16th hats and pushes the lead brighter as the player speeds up.
+// the bass filter, adds 16th hats and pushes the lead brighter as the player speeds up. setTrack(id) switches.
+import { TRACKS, chordsOf, trackById } from '../tracks.js';
 
-const BPM = 150, STEP = 60 / BPM / 4, LOOKAHEAD = 0.15;
+const LOOKAHEAD = 0.15, BARS = 8;
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 
-const CH = {
-  Fm: { root: 29, tri: [65, 68, 72] }, Db: { root: 25, tri: [65, 68, 73] }, C: { root: 24, tri: [64, 67, 72] },
-  Gb: { root: 30, tri: [66, 70, 73] }, Bbm: { root: 34, tri: [65, 70, 73] }, Eb: { root: 27, tri: [67, 70, 75] },
-  Ab: { root: 32, tri: [68, 72, 75] },
-};
-const PROG = {
-  A: ['Fm', 'Fm', 'Db', 'C'], B: ['Fm', 'Gb', 'Bbm', 'C'], C: ['Db', 'Eb', 'Fm', 'C'], D: ['Fm', 'Db', 'Bbm', 'C'], E: ['Ab', 'Eb', 'Db', 'C'],
-};
-// the song: each section is 8 bars. `loopFrom` is where the song returns to after the end.
-const SONG = [
-  { name: 'intro', prog: 'A' },
-  { name: 'build', prog: 'A' },
-  { name: 'dropA', prog: 'A' },
-  { name: 'dropA2', prog: 'D' },
-  { name: 'break', prog: 'B' },
-  { name: 'build', prog: 'B' },
-  { name: 'dropB', prog: 'A' },
-  { name: 'groove', prog: 'D' },
-  { name: 'groove2', prog: 'E' },
-  { name: 'bridge', prog: 'C' },
-  { name: 'build', prog: 'C' },
-  { name: 'final', prog: 'A' },
-  { name: 'final2', prog: 'D' },
-  { name: 'strip', prog: 'A' },
-];
-const LOOP_FROM = 2, BARS = 8;
-
-// melodies: [step, midi, length in 16ths], one bar per chord slot
-const MOTIF = [
-  [[0, 65, 3], [3, 68, 3], [6, 67, 2], [8, 65, 4], [12, 63, 2], [14, 60, 2]],
-  [[0, 65, 3], [3, 68, 3], [6, 70, 2], [8, 68, 4], [12, 67, 4]],
-  [[0, 65, 3], [3, 61, 3], [6, 65, 2], [8, 68, 6], [14, 65, 2]],
-  [[0, 67, 4], [4, 64, 4], [8, 60, 4], [12, 67, 2], [14, 66, 2]],
-];
-const MOTIF2 = [   // the answer: higher, choppier
-  [[0, 72, 1], [2, 72, 1], [4, 75, 2], [6, 73, 2], [8, 72, 1], [10, 70, 1], [12, 68, 4]],
-  [[0, 72, 1], [2, 72, 1], [4, 75, 2], [6, 77, 2], [8, 75, 4], [12, 73, 4]],
-  [[0, 73, 2], [2, 72, 2], [4, 70, 2], [6, 68, 2], [8, 70, 4], [12, 65, 4]],
-  [[0, 67, 2], [2, 68, 2], [4, 70, 2], [6, 72, 2], [8, 71, 8]],
-];
-const BRIDGE_MEL = [
-  [[0, 77, 6], [6, 75, 2], [8, 73, 8]],
-  [[0, 75, 6], [6, 74, 2], [8, 70, 8]],
-  [[0, 72, 6], [6, 73, 2], [8, 75, 6], [14, 77, 2]],
-  [[0, 76, 8], [8, 79, 8]],
-];
-// bass patterns: [step, +semitones]
+// bass patterns: [step, +semitones, length in 16ths (default 0.9)]
 const BASS = {
   gallop: [[1, 0], [2, 0], [3, 12], [5, 0], [6, 0], [7, 0], [9, 0], [10, 0], [11, 12], [13, 0], [14, 0], [15, 7]],
   offbeat: [[2, 0], [6, 0], [10, 0], [14, 12]],
   rolling: [[1, 0], [3, 0], [5, 12], [7, 0], [9, 0], [11, 7], [13, 12], [15, 0]],
   stab: [[0, 0], [3, 0], [6, 12], [10, 0], [11, 0], [14, 7]],
+  reese: [[0, 0, 5.5], [6, 0, 1.8], [8, 0, 5.5], [14, 7, 1.8]],   // long growling notes for drum & bass
 };
 const ARP = [0, 1, 2, 3, 2, 1, 0, 1, 2, 3, 4, 3, 2, 1, 2, 3];
 
@@ -75,6 +31,7 @@ function hashRand(a, b) { let h = (a * 374761393 + b * 668265263) | 0; h = (h ^ 
 export function createMusic(audio) {
   let ctx = null, drums = null, synth = null, pump = null, verbIn = null, muffle = null, out = null, noise = null, drive = null, bassF = null, delayIn = null;
   let mode = 'off', intensity = 0, step = 0, nextT = 0, timer = 0, errors = 0, seed = Math.floor(Math.random() * 1e6);
+  let T = TRACKS[0], CHS = chordsOf(T), STEP = 60 / T.bpm / 4, echo = null;
 
   audio.onReady((c, bus) => {
     ctx = c;
@@ -93,7 +50,7 @@ export function createMusic(audio) {
     const verb = ctx.createConvolver(); verb.buffer = ir;
     verbIn = ctx.createGain(); verbIn.gain.value = 0.14; verbIn.connect(verb).connect(muffle);
     // a dotted-eighth echo for the leads
-    const dl = ctx.createDelay(1); dl.delayTime.value = STEP * 3;
+    const dl = ctx.createDelay(1); dl.delayTime.value = STEP * 3; echo = dl;
     const fb = ctx.createGain(); fb.gain.value = 0.32; const dlF = filt('lowpass', 2500);
     delayIn = ctx.createGain(); delayIn.gain.value = 0.22;
     delayIn.connect(dl); dl.connect(dlF).connect(fb).connect(dl); dlF.connect(pump);
@@ -188,6 +145,22 @@ export function createMusic(audio) {
     f.connect(g); g.connect(synth); g.connect(verbIn);
   }
   function lead(m, t, dur, v, oct, echo = false) {
+    if (T.lead === 'pluck') {   // short, bright, glassy: a fast filter snap over two detuned squares
+      const top = 3200 + 2400 * intensity, f = filt('lowpass', top, 4), g = env(t, 0.002, v * 1.1, 0, Math.min(0.35, dur * 0.9 + 0.05));
+      f.frequency.setValueAtTime(top, t); f.frequency.exponentialRampToValueAtTime(700, t + Math.min(0.3, dur + 0.05));
+      for (const d of [-6, 6]) osc('square', mtof(m), t, t + dur + 0.4, d).connect(f);
+      osc('triangle', mtof(m + 12), t, t + dur + 0.4).connect(f);
+      f.connect(g); g.connect(synth); g.connect(verbIn); g.connect(delayIn);
+      return;
+    }
+    if (T.lead === 'acid') {    // one saw through a screaming resonant filter that squelches on every note
+      const peak = 1400 + 3200 * intensity, f = filt('lowpass', 300, 14), g = env(t, 0.003, v * 0.9, Math.max(0, dur - 0.04), 0.05);
+      f.frequency.setValueAtTime(260, t); f.frequency.exponentialRampToValueAtTime(peak, t + 0.03); f.frequency.exponentialRampToValueAtTime(380, t + Math.max(0.08, dur));
+      osc('sawtooth', mtof(m - 12), t, t + dur + 0.1).connect(f);
+      if (oct) osc('square', mtof(m - 24), t, t + dur + 0.1).connect(f);
+      f.connect(g); g.connect(synth); if (echo) g.connect(delayIn);
+      return;
+    }
     const top = 1800 + 1400 * intensity, f = filt('lowpass', top, 2.5), g = env(t, 0.004, v, Math.max(0, dur - 0.04), 0.06);
     f.frequency.setValueAtTime(800, t); f.frequency.exponentialRampToValueAtTime(top, t + 0.05);
     for (const [type, d] of [['square', -7], ['sawtooth', 7]]) osc(type, mtof(m), t, t + dur + 0.1, d).connect(f);
@@ -232,12 +205,13 @@ export function createMusic(audio) {
   // ---------- sequencer ----------
   function schedule(s, t) {
     const menu = mode !== 'play';
-    const totalBars = SONG.length * BARS, loopBars = totalBars - LOOP_FROM * BARS;
+    const SONG = T.song, LOOP_FROM = T.loopFrom, totalBars = SONG.length * BARS, loopBars = totalBars - LOOP_FROM * BARS;
     let barAbs = Math.floor(s / 16), pass = 0;
     if (menu) barAbs = barAbs % BARS;
     else if (barAbs >= totalBars) { pass = 1 + Math.floor((barAbs - totalBars) / loopBars); barAbs = LOOP_FROM * BARS + (barAbs - totalBars) % loopBars; }
     const i = s % 16, secI = Math.floor(barAbs / BARS), sec = SONG[secI], b8 = barAbs % BARS, b4 = b8 % 4;
-    const ch = CH[PROG[sec.prog][b4]], k = intensity, name = sec.name;
+    const ch = CHS[T.prog[sec.prog][b4]], k = intensity, name = sec.name;
+    const MOTIF = T.motif, MOTIF2 = T.motif2, BRIDGE_MEL = T.bridge;
     const rnd = salt => hashRand(seed + pass * 7919 + secI * 131 + b8, salt);
     const fill = FILLS[Math.floor(hashRand(seed + pass * 31 + secI, 99) * FILLS.length)];
     const lastBar = b8 === BARS - 1;
@@ -324,6 +298,25 @@ export function createMusic(audio) {
       if (i === 4 || i === 12) snare(t, 1); else if ((i === 7 || i === 15) && rnd(i) < 0.6) snare(t, 0.18);
       if (i % 4 === 2) ride(t, 0.035);
       if (i % 2 === 1) hat(t, 0.04);
+    } else if (T.groove === 'dnb') {
+      // two-step: kick on 1 and the 'and' of 3, snare on 2 and 4, busy hats and ghost snares
+      if (i === 0 || i === 10 || (b4 % 2 === 1 && i === 7 && rnd(70) < 0.7)) kick(t);
+      if (i === 4 || i === 12) { snare(t, 1); clap(t, 0.5); } else if ((i === 3 || i === 14) && rnd(80 + i) < 0.5) snare(t, 0.15);
+      if (i % 2 === 0) hat(t, i % 4 === 2 ? 0.1 : 0.05); else if (k > 0.4) hat(t, 0.03);
+      if (F && i % 4 === 2) ride(t, 0.03);
+    } else if (T.groove === 'halftime') {
+      // heavy half-time: one big backbeat per bar, kicks that drag, toms and a braam every other bar
+      if (i === 0 || (i === 6 && b4 % 2 === 1) || (i === 11 && rnd(90) < 0.6)) kick(t, 1);
+      if (i === 8) { clap(t, 1); snare(t, 0.8); }
+      if (i % 4 === 2) hat(t, 0.07 + 0.04 * k); if (i === 14 && b4 === 3) hat(t, 0.08, true);
+      if (i === 0 && b4 % 2 === 0 && (B || F)) braam(ch.root, t, 0.11);
+      if (b4 === 3 && (i === 12 || i === 14)) tom(t, i === 12 ? 130 : 95, 0.4);
+    } else if (T.groove === 'hard') {
+      // driving: four on the floor plus pushed off-beat kicks, claps on 2 and 4, open hats between
+      if (i % 4 === 0 || (i === 14) || (b4 % 2 === 1 && i === 10)) kick(t, i % 4 === 0 ? 1 : 0.75);
+      if (i === 4 || i === 12) { clap(t); snare(t, 0.5); }
+      if (i % 4 === 2) hat(t, 0.1, true); else if (i % 2 === 1) hat(t, 0.05);
+      if (F && i % 2 === 0) ride(t, 0.02);
     } else {
       if (i % 4 === 0) kick(t);
       if (b4 === 3 && i === 14) kick(t, 0.7);
@@ -332,9 +325,9 @@ export function createMusic(audio) {
       if (F && i % 4 === 2) ride(t, 0.025);
     }
     // bass: each section and pass picks a pattern
-    const pats = G ? ['rolling', 'stab'] : A2 ? ['gallop', 'rolling'] : ['gallop', 'gallop', 'stab'];
+    const pats = G ? T.bass.groove : A2 ? T.bass.alt : T.bass.drop;
     const pat = BASS[pats[Math.floor(hashRand(seed + pass * 17, secI) * pats.length)]];
-    for (const [st, semi] of pat) if (st === i) bass(ch.root + 12 + semi, t, STEP * 0.9);
+    for (const [st, semi, l] of pat) if (st === i) bass(ch.root + 12 + semi, t, STEP * (l || 0.9));
     // harmony
     if (i % 2 === 1 && (B || F || b8 >= 4)) pulse(ch.tri[(i >> 1) % 3], t, 0.025);
     if ((B || F) && (i === 2 || i === 10) && rnd(50 + i) < 0.8) chordStab(ch.tri.map(m => m - 12), t, 0.03);
@@ -373,13 +366,24 @@ export function createMusic(audio) {
       mode = m; applyMode();
     },
     setIntensity(k) { intensity = Math.max(0, Math.min(1, k)); },
+    /** switch tracks; it starts from the top the next time play or menu begins (or now, if forced) */
+    setTrack(id, restart = false) {
+      const t = trackById(id);
+      if (!t || t === T) return;
+      T = t; CHS = chordsOf(T); STEP = 60 / T.bpm / 4;
+      if (echo && ctx) echo.delayTime.setValueAtTime(STEP * 3, ctx.currentTime);
+      if (restart) { step = 0; seed = Math.floor(Math.random() * 1e6); if (ctx) nextT = ctx.currentTime + 0.05; }
+    },
+    get track() { return T; },
     stop() { clearInterval(timer); },
     /** for checking in the console: is the track running? `jump(bar)` skips to a bar to audition a section */
     debug: () => {
-      const total = SONG.length * BARS, loop = total - LOOP_FROM * BARS; let bar = Math.floor(step / 16);
-      if (bar >= total) bar = LOOP_FROM * BARS + (bar - total) % loop;
-      return { state: ctx?.state ?? 'none', mode, step, errors, bar, section: SONG[Math.floor(bar / BARS)].name };
+      const total = T.song.length * BARS, loop = total - T.loopFrom * BARS; let bar = Math.floor(step / 16);
+      if (bar >= total) bar = T.loopFrom * BARS + (bar - total) % loop;
+      return { state: ctx?.state ?? 'none', track: T.id, mode, step, errors, bar, section: T.song[Math.floor(bar / BARS)].name };
     },
     jump(bar) { step = bar * 16; },
+    /** for tests: run the sequencer up to the context's current time */
+    _tick: () => tick(),
   };
 }

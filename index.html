@@ -81,6 +81,10 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block}
 #hookMark path{fill:none;stroke:var(--paper);stroke-width:4;stroke-linecap:round}
 #hookMark path+path{stroke:var(--red);stroke-width:2}
 @keyframes spin{to{transform:rotate(360deg)}}
+#nowPlaying{position:absolute;left:24px;bottom:24px;font:700 13px "JetBrains Mono",monospace;letter-spacing:2px;color:var(--ink);background:var(--paper);border:1.5px solid var(--ink);box-shadow:3px 3px 0 var(--red);padding:6px 12px;opacity:0;transform:translateY(8px);transition:opacity .4s,transform .4s;pointer-events:none}
+#nowPlaying.on{opacity:1;transform:none}
+.jukebox{display:flex;align-items:center;gap:12px;margin-top:16px;font:700 13px "JetBrains Mono",monospace;letter-spacing:2px;text-transform:uppercase;color:var(--red)}
+.jukebox select{flex:1;max-width:460px;font:500 14px "JetBrains Mono",monospace;letter-spacing:0;text-transform:none;padding:6px 8px;border:1.5px solid var(--ink);background:var(--paper2);color:var(--ink)}
 #hint{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);max-width:min(660px,90vw);text-align:center;font-size:15px;padding:8px 18px}
 #flash{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);font:700 40px "Space Grotesk",sans-serif;letter-spacing:6px;text-transform:uppercase;color:var(--ink);text-shadow:0 0 14px var(--paper);opacity:0;transition:opacity .2s}
 #speedlines{position:absolute;inset:0;width:100%;height:100%}
@@ -185,6 +189,7 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
   </div>
   <div id="enemies" class="plate">targets <b id="enemyCount">0</b></div>
   <div id="hint" class="plate"></div>
+  <div id="nowPlaying" aria-live="polite"></div>
   <div id="flash"></div>
 </div>
 <div id="film"><div id="grain"></div><div id="vignette"></div><div id="flicker"></div><div class="scratch"></div><div class="scratch"></div></div>
@@ -196,6 +201,7 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
     <h1>INK<span>LINE</span></h1>
     <p class="sub">Kill to move. Move to kill. Every second counts.</p>
     <div class="levels" id="levelList"></div>
+    <label class="jukebox"><span>♪ Music</span><select id="jukebox" aria-label="Music for the stages"></select></label>
     <div class="keys">
       <div><kbd data-act="forward">W</kbd><kbd data-act="left">A</kbd><kbd data-act="back">S</kbd><kbd data-act="right">D</kbd> move · <kbd>Mouse</kbd> look</div>
       <div><kbd data-act="jump">Space</kbd> jump (in air: Up Stroke)</div>

@@ -17,6 +17,7 @@ import { createBoardUI } from './view/boardui.js';
 import { createSettingsUI } from './view/settingsui.js';
 import { createInput } from './input.js';
 import { loadBinds, saveBinds, bindLabel } from './keybinds.js';
+import { TRACKS, trackById, resolveTrack, loadJukebox, saveJukebox } from './tracks.js';
 import { loadSettings, saveSettings, aimFor, mutedWhenAway } from './settings.js';
 import { TUNE } from './sim/config.js';
 import { RANKS } from './sim/style.js';
@@ -39,6 +40,25 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   const motes = createMotes(view.scene);
   const audio = createAudio();
   const music = createMusic(audio);
+  // ---------- jukebox: each stage's own track, or one track for every stage ----------
+  let jukebox = loadJukebox(storage);
+  const jbox = $('jukebox');
+  for (const [value, label] of [['stage', 'Each stage’s own track'], ...TRACKS.map(t => [t.id, `${t.name} · ${t.blurb}`])]) {
+    const o = document.createElement('option'); o.value = value; o.textContent = label; jbox.append(o);
+  }
+  jbox.value = jukebox;
+  jbox.addEventListener('change', () => {
+    jukebox = jbox.value; saveJukebox(jukebox, storage);
+    audio.unlock();
+    // preview: the chosen track's intro (or, for 'each stage', the track of the last stage you played)
+    music.setTrack(resolveTrack(jukebox, world ? world.index : 3), true);
+  });
+  let nowT = 0;
+  function nowPlaying(id) {
+    const el = $('nowPlaying'), t = trackById(id);
+    el.textContent = `♪ ${t.name}`; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+    clearTimeout(nowT); nowT = setTimeout(() => el.classList.remove('on'), 3200);
+  }
   const hud = createHud();
   const ghostView = createGhostView(view.scene);
   const speedLines = createSpeedLines(document.getElementById('speedlines'));
@@ -91,13 +111,17 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   }
   function doRestart() { restart(world); world.aim = aimFor(settings.aimAssist); resetView(); }
 
+  let shownFor = -1;
   function begin(i) {
     audio.unlock();
     if (i !== world.index) load(i); else doRestart();
     if (rival && rival.level !== LEVELS[i].id) rival = null;
     if (rival) { world.ghost = rival.ghost; world.ghostIdx = 0; }
     mode = 'play';
+    const track = resolveTrack(jukebox, i), changed = track !== music.track.id;
+    music.setTrack(track);
     music.setMode('play');
+    if (changed || i !== shownFor) { nowPlaying(track); shownFor = i; }
     film.iris('in', 0.5);
     settingsUI.close();
     hud.show('menu', false); hud.show('results', false); hud.show('pause', false);

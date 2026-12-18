@@ -23,7 +23,7 @@ export function createInput(canvas, settings = { sensitivity: 1, invertY: false,
   const aim = { yaw: Math.PI, pitch: -0.08 }; // where the mouse has put the view; st follows it (smoothing)
   const press = k => { pressed[k] = true; };
 
-  const typing = e => e.target instanceof HTMLElement && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable);
+  const typing = e => e.target instanceof HTMLElement && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT' || e.target.isContentEditable);
   addEventListener('keydown', e => {
     if (capture) { e.preventDefault(); e.stopPropagation(); const fn = capture; capture = null; fn(e.code); return; }
     if (typing(e)) return;   // let people type their name

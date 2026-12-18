@@ -1,0 +1,71 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { TRACKS, chordsOf, SECTIONS, stageTrack, resolveTrack, loadJukebox, saveJukebox } from '../src/tracks.js';
+
+const mem = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
+
+test('six tracks, each with its own name, tempo and feel', () => {
+  assert.equal(TRACKS.length, 6);
+  assert.equal(new Set(TRACKS.map(t => t.id)).size, 6);
+  assert.equal(new Set(TRACKS.map(t => t.name)).size, 6);
+  assert.ok(new Set(TRACKS.map(t => t.bpm)).size >= 5, 'mostly different tempos');
+  assert.ok(new Set(TRACKS.map(t => t.groove)).size >= 4, 'at least four drum grooves');
+  assert.ok(new Set(TRACKS.map(t => t.lead)).size >= 3, 'at least three lead sounds');
+});
+
+test('every track is well formed: its songs use known sections, its chords and melodies fit', () => {
+  for (const t of TRACKS) {
+    assert.ok(t.bpm >= 110 && t.bpm <= 190, t.id);
+    assert.ok(t.song.length >= 8 && t.song.every(s => SECTIONS.includes(s.name)), `${t.id} sections`);
+    assert.ok(t.loopFrom > 0 && t.loopFrom < t.song.length, `${t.id} loopFrom`);
+    const ch = chordsOf(t);
+    for (const s of t.song) {
+      assert.equal(t.prog[s.prog]?.length, 4, `${t.id} prog ${s.prog}`);
+      for (const name of t.prog[s.prog]) {
+        const c = ch[name];
+        assert.ok(c, `${t.id} chord ${name}`);
+        assert.ok(c.root >= 24 && c.root <= 35, `${t.id} ${name} bass root ${c.root}`);
+        assert.equal(c.tri.length, 3);
+        assert.ok(c.tri.every(m => m >= 58 && m <= 80), `${t.id} ${name} voicing ${c.tri}`);
+      }
+    }
+    for (const key of ['motif', 'motif2', 'bridge']) {
+      assert.equal(t[key].length, 4, `${t.id} ${key} has a bar per chord`);
+      for (const bar of t[key]) for (const [st, m, l] of bar) {
+        assert.ok(st >= 0 && st < 16 && l >= 1 && st + l <= 16, `${t.id} ${key} note fits the bar: ${st}+${l}`);
+        assert.ok(m >= 55 && m <= 92, `${t.id} ${key} pitch ${m}`);
+      }
+    }
+  }
+});
+
+test('chord names turn into a bass root and a close triad', () => {
+  const t = TRACKS.find(x => !x.chords);
+  const c = chordsOf({ ...t, prog: { A: ['Dm', 'Bb', 'F#', 'C'] } });
+  assert.equal(c.Dm.root, 26); assert.deepEqual(c.Dm.tri.map(m => m % 12).sort((a, b) => a - b), [2, 5, 9]);
+  assert.deepEqual(c['F#'].tri.map(m => m % 12).sort((a, b) => a - b), [1, 6, 10]);
+});
+
+test('the first track is the original soundtrack, unchanged', () => {
+  const t = TRACKS[0];
+  assert.equal(t.bpm, 150);
+  assert.deepEqual(chordsOf(t).Fm, { root: 29, tri: [65, 68, 72] });
+  assert.deepEqual(chordsOf(t).Ab, { root: 32, tri: [68, 72, 75] });
+});
+
+test('tutorials keep the original track; stages rotate through all six with no repeats back to back', () => {
+  for (const i of [0, 1, 2]) assert.equal(stageTrack(i), TRACKS[0].id);
+  const stages = Array.from({ length: 12 }, (_, k) => stageTrack(k + 3));
+  assert.equal(new Set(stages).size, 6);
+  for (let k = 1; k < stages.length; k++) assert.notEqual(stages[k], stages[k - 1]);
+});
+
+test('the jukebox: the stage’s own track, or one track for every stage; saved between visits', () => {
+  assert.equal(resolveTrack('stage', 4), stageTrack(4));
+  assert.equal(resolveTrack(TRACKS[3].id, 0), TRACKS[3].id);
+  assert.equal(resolveTrack('nonsense', 5), stageTrack(5));
+  const s = mem();
+  assert.equal(loadJukebox(s), 'stage');
+  saveJukebox(TRACKS[2].id, s); assert.equal(loadJukebox(s), TRACKS[2].id);
+  s.setItem('inkline.jukebox', 'gone-track'); assert.equal(loadJukebox(s), 'stage');
+});
