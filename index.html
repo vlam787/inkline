@@ -134,6 +134,7 @@ h1 span{color:var(--red)}
 h2{font:700 38px/1.05 "Space Grotesk",sans-serif;letter-spacing:-1px;margin:0 0 10px}
 .sub{font-size:17px;margin:10px 0 20px;color:var(--ink2)}
 .levels{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));text-align:left}
+.levels[hidden]{display:none}
 button{font:inherit;font-size:16px;font-weight:600;color:var(--ink);background:var(--paper);border:1.5px solid var(--ink);border-radius:0;padding:10px 16px;cursor:pointer;min-height:44px;transition:background .1s,color .1s,transform .1s}
 button:hover,button:focus-visible{background:var(--ink);color:var(--paper);outline:none;transform:translate(-2px,-2px);box-shadow:4px 4px 0 var(--red)}
 .lv{display:grid;gap:2px}
@@ -239,7 +240,7 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
 <div id="iris"></div>
 <div id="menu" class="overlay">
   <div class="card">
-    <div class="seal" aria-hidden="true">v4.0</div>
+    <div class="seal" aria-hidden="true">v4.1</div>
     <p class="presents">// SPEED · INK · KILL</p>
     <h1>INK<span>LINE</span></h1>
     <p class="sub">Kill to move. Move to kill. Every second counts.</p>
