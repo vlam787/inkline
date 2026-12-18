@@ -70,16 +70,22 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     settingsUI.close();
     hud.show('menu', false); hud.show('results', false); hud.show('pause', false);
     // stay paused until the mouse is actually captured; show the pause card if that is refused
-    setPaused(world, !input.st.locked);
+    setPaused(world, !input.active);
     requestLock();
   }
   let lockTimer = 0;
-  function showPause() { setPaused(world, true); hud.show('pause', true); music.setMode('pause'); }
+  function showPause() { input.setFree(false); setPaused(world, true); hud.show('pause', true); music.setMode('pause'); }
+  /** capture failed (blocked by the page, or Chrome's 1 s cooldown after Esc): play anyway with a free mouse */
+  function playFree() {
+    if (mode !== 'play' || input.st.locked || settingsUI.isOpen) return;
+    input.setFree(true); setPaused(world, false); hud.show('pause', false); music.setMode('play');
+  }
   function requestLock() {
     input.lock();
     clearTimeout(lockTimer);
-    lockTimer = setTimeout(() => { if (mode === 'play' && !input.st.locked) showPause(); }, 400);
+    lockTimer = setTimeout(() => { if (mode === 'play' && !input.st.locked) playFree(); }, 400);
   }
+  input.onEscape(() => { if (mode === 'play') showPause(); });
   function openMenu() {
     mode = 'menu';
     music.setMode('menu');
@@ -100,14 +106,16 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     settingsUI.open(() => hud.show(from, true));
   }
 
-  canvas.addEventListener('click', () => { if (mode === 'play' && !input.st.locked && !settingsUI.isOpen) { audio.unlock(); requestLock(); } });
+  canvas.addEventListener('click', () => { if (mode === 'play' && !input.active && !settingsUI.isOpen) { audio.unlock(); requestLock(); } });
+  // in free mode a click still tries to capture the mouse, so play upgrades to full capture when the page allows it
+  canvas.addEventListener('click', () => { if (mode === 'play' && input.st.free) input.lock(); });
   // anywhere on the pause card resumes, except its other buttons
   $('pause').addEventListener('click', e => {
     const btn = e.target.closest('button');
     if (btn && btn.id !== 'resumeBtn') return;
     audio.unlock(); music.setMode('play'); requestLock();
   });
-  document.addEventListener('pointerlockerror', () => { if (mode === 'play') showPause(); });
+  document.addEventListener('pointerlockerror', () => { clearTimeout(lockTimer); playFree(); });
   $('pauseRestart').addEventListener('click', () => begin(world.index));
   $('pauseMenu').addEventListener('click', openMenu);
   $('pauseSettings').addEventListener('click', () => openSettings('pause'));
@@ -120,7 +128,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   input.onLockChange(locked => {
     if (mode !== 'play') return;
     if (locked) { setPaused(world, false); hud.show('pause', false); music.setMode('play'); }
-    else if (!settingsUI.isOpen) showPause();
+    else if (!settingsUI.isOpen && !input.st.free) showPause();
   });
 
   const SOUND = new Set(['pierce', 'jump', 'airJump', 'strike', 'kill', 'whiff', 'dash', 'slam', 'slamLand', 'breakFloor', 'grapple', 'blocked', 'death', 'gateOpen', 'finish', 'noInk', 'land', 'mantle', 'bonus']);
