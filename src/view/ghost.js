@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { TUNE } from '../sim/config.js';
 import { GF, ghostAt, ghostFlags, ghostPath } from '../sim/ghost.js';
 
-const RED = 0xe0301e;
+const RED = 0xe0301e, GOLD = 0xc9a45c;
+const cRed = new THREE.Color(RED), cGold = new THREE.Color(GOLD);
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 
 export function createGhostView(scene) {
@@ -39,7 +40,7 @@ export function createGhostView(scene) {
 
   const pathMat = new THREE.LineDashedMaterial({ color: RED, dashSize: 0.6, gapSize: 0.9, transparent: true, opacity: 0.35, depthWrite: false, fog: false });
   let line = null, shown = null;
-  let phase = 0, lastI = -1, slashT = 9, slashArm = 1, prevPos = null, prevE = 0, vy = 0, flipT = 9;
+  let phase = 0, lastI = -1, slashT = 9, slashArm = 1, prevPos = null, prevE = 0, vy = 0, flipT = 9, bonusT = 9;
 
   function setPath(g) {
     if (line) { scene.remove(line); line.geometry.dispose(); line = null; }
@@ -110,14 +111,15 @@ export function createGhostView(scene) {
       const e = world.state === 'ready' ? 0 : world.elapsed;
       const p = ghostAt(g, e);
       // events between the last frame and this one (restarts rewind: just reset)
-      if (p.i < lastI || e < prevE) { lastI = -1; prevPos = null; slashT = flipT = 9; }
+      if (p.i < lastI || e < prevE) { lastI = -1; prevPos = null; slashT = flipT = bonusT = 9; }
       for (let i = lastI + 1; i <= p.i && lastI >= 0; i++) {
         const f = ghostFlags(g, i);
         if (f & GF.kill) { slashT = 0; slashArm = -slashArm; }
         if (f & GF.airJump) flipT = 0;
+        if (f & GF.bonus) bonusT = 0;
       }
       lastI = p.i; prevE = e;
-      slashT += dt; flipT += dt;
+      slashT += dt; flipT += dt; bonusT += dt;
       // speeds from the replayed motion
       const step = Math.max(dt, 1e-3);
       let hs = 0;
@@ -135,8 +137,11 @@ export function createGhostView(scene) {
       // fade up close so it never blinds you; dim once it has finished
       const near = Math.hypot(camPos.x - p.x, camPos.y - p.y, camPos.z - p.z);
       const a = Math.min(1, Math.max(0, (near - 1.5) / 4)) * (p.done ? 0.5 : 1);
-      mat.opacity = 0.42 * a; steel.opacity = 0.6 * a;
-      return { x: p.x, y: p.y + 1.3, z: p.z, done: p.done };
+      // a bonus kill: the whole runner flashes gold, then fades back to red
+      const gk = bonusT < 0.9 ? Math.max(0, 1 - bonusT / 0.9) : 0;
+      mat.color.copy(cRed).lerp(cGold, gk);
+      mat.opacity = (0.42 + 0.4 * gk) * Math.max(a, gk * 0.8); steel.opacity = 0.6 * a;
+      return { x: p.x, y: p.y + 1.3, z: p.z, done: p.done, bonusT };
     },
   };
 }

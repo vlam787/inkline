@@ -20,6 +20,10 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block}
 #medalLine{position:absolute;top:68px;left:50%;transform:translateX(-50%);font:500 13px "JetBrains Mono",monospace;letter-spacing:1px;padding:3px 12px;text-transform:uppercase}
 #ghostDelta{position:absolute;top:98px;left:50%;transform:translateX(-50%);font:700 18px "JetBrains Mono",monospace;text-shadow:0 0 8px var(--paper);opacity:0;transition:opacity .2s}
 #ghostDelta.ahead{color:var(--ink)}#ghostDelta.behind{color:var(--red)}
+#ghostDelta.gold,#ghostDelta.gold.ahead,#ghostDelta.gold.behind{color:var(--gold);text-shadow:0 0 10px var(--paper),0 0 14px rgba(201,164,92,.8)}
+#ghostDelta.pop{animation:gpop .35s cubic-bezier(.2,1.6,.4,1)}
+@keyframes gpop{0%{transform:translateX(-50%) scale(1.6)}100%{transform:translateX(-50%) scale(1)}}
+#ghostTag.gold{color:var(--gold);font-size:18px;text-shadow:0 0 8px var(--paper),0 0 12px rgba(201,164,92,.9)}
 #ghostTag{position:absolute;transform:translate(-50%,-100%);font:700 11px "JetBrains Mono",monospace;letter-spacing:2px;color:var(--red);text-shadow:0 0 6px var(--paper);white-space:nowrap;display:none;pointer-events:none}
 #style{position:absolute;top:18px;right:24px;width:220px;text-align:right;pointer-events:none}
 #rank{display:flex;align-items:baseline;justify-content:flex-end;gap:10px}

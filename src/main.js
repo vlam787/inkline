@@ -142,6 +142,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     if (e.type === 'noInk') hud.noInk();
     if (e.type === 'rankUp' && e.rank >= 3) audio.play('rankUp');
     if (e.type === 'gateOpen') hud.flash('EXIT OPEN', 1);
+    if (e.type === 'bonus') hud.bonusFlash();
     if (e.type === 'bonus') hud.flash(`BONUS  \u2212${(TUNE.bonusTime * e.count).toFixed(1)}s`, 0.7);
     if (e.type === 'death') { hud.flash(e.cause === 'fall' ? 'FELL' : 'HIT', 0.6); deadT = 0.5; film.iris('out', 0.4); }
   }

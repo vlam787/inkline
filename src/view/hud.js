@@ -35,7 +35,7 @@ export function createHud() {
   const SEGS = 12, SEG_MAX = 40;   // speed bar: 12 segments up to 40 m/s
   const segs = [];
   for (let i = 0; i < SEGS; i++) { const s = document.createElement('i'); $('spdSegs').append(s); segs.push(s); }
-  let lastRank = -1, lastCombo = 0, shownSpeed = 0;
+  let lastRank = -1, lastCombo = 0, shownSpeed = 0, goldT = 0;
   const pop = (node, cls) => { node.classList.remove(cls); void node.offsetWidth; node.classList.add(cls); };
 
   function mark(node, pos, camera) {
@@ -68,6 +68,8 @@ export function createHud() {
         $('combo').classList.toggle('off', st.combo === 0);
         $('comboFill').style.width = `${(st.comboT / 2.5 * 100).toFixed(1)}%`;
       }
+      if (goldT > 0) goldT -= dt;
+      $('ghostDelta').classList.toggle('gold', goldT > 0);
       // --- ghost: time on its head, and how far ahead or behind you are ---
       const gd = $('ghostDelta'), gt = $('ghostTag');
       const g = opts.ghost ? world.ghost : null;
@@ -77,10 +79,16 @@ export function createHud() {
         if (pr.dist < 10) {
           const ahead = pr.delta < 0;
           gd.textContent = `${ahead ? '\u2212' : '+'}${Math.abs(pr.delta).toFixed(2)}`;
-          gd.className = ahead ? 'ahead' : 'behind'; gd.style.opacity = '1';
+          gd.classList.toggle('ahead', ahead); gd.classList.toggle('behind', !ahead); gd.style.opacity = '1';
         } else gd.style.opacity = '0';
       } else gd.style.opacity = '0';
-      if (g && ghostMark && (world.state === 'running' || world.state === 'ready')) { gt.textContent = `BEST ${fmt(g.time)}`; mark(gt, ghostMark, camera); }
+      if (g && ghostMark && (world.state === 'running' || world.state === 'ready')) {
+        // the ghost's bonus kills: its label pops gold with the time it just saved, floating up
+        const pop = ghostMark.bonusT < 1.1;
+        gt.textContent = pop ? `\u2212${TUNE.bonusTime.toFixed(1)}s` : `BEST ${fmt(g.time)}`;
+        gt.classList.toggle('gold', pop);
+        mark(gt, pop ? { ...ghostMark, y: ghostMark.y + ghostMark.bonusT * 0.9 } : ghostMark, camera);
+      }
       else gt.style.display = 'none';
       if (!opts.speedLines) speedK = 0;
       $('timer').textContent = fmt(world.time);
@@ -99,6 +107,8 @@ export function createHud() {
       if (flashT > 0) { flashT -= dt; if (flashT <= 0) $('flash').style.opacity = '0'; }
     },
     flash(text, secs = 0.8) { const f = $('flash'); f.textContent = text; f.style.opacity = '1'; flashT = secs; },
+    /** your own bonus kill: the ahead/behind number flashes gold as it drops */
+    bonusFlash() { goldT = 0.7; const d = $('ghostDelta'); d.classList.remove('pop'); void d.offsetWidth; d.classList.add('pop'); },
     noInk() { ink.classList.add('flash'); setTimeout(() => ink.classList.remove('flash'), 200); },
     show(id, on) { $(id).classList.toggle('show', on); },
     showLevelSelect(levels, bests, onPick) {
