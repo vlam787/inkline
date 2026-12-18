@@ -212,7 +212,7 @@ test('shield rule is judged where the strike starts', () => {
   assert.equal(e.alive, false);
 });
 
-test('after a kill you keep your pre-strike speed (min 12), not the lunge speed', () => {
+test('after a kill you keep your pre-strike speed (min 16), not the lunge speed', () => {
   const p = grounded();
   const e = enemy(0, HY, -11);
   const ctx = ctxOf({ enemies: [e] });
@@ -281,4 +281,59 @@ test('dashing through any enemy, shields included, knocks it out and keeps the d
   const k = evs.find(x => x.type === 'kill');
   assert.equal(k.via, 'dash');
   assert.ok(p.body.pos.z < -3, `passed through: z ${p.body.pos.z}`);
+});
+
+// --- momentum carry: a kill launches you along the line of the strike ---
+function strikeAt(p, e, extra = {}) {
+  const ctx = ctxOf({ enemies: [e], ...extra });
+  const dl = Math.hypot(e.pos.x - p.body.pos.x, e.pos.y - p.body.pos.y, e.pos.z - p.body.pos.z);
+  const forward = { x: (e.pos.x - p.body.pos.x) / dl, y: (e.pos.y - p.body.pos.y) / dl, z: (e.pos.z - p.body.pos.z) / dl };
+  let after = null;
+  for (let i = 0; i < 120 && !after; i++) {
+    const r = updatePlayer(p, inp({ strikePressed: i === 0, forward }), ctx, h);
+    if (r.some(x => x.type === 'kill')) after = { vy: p.body.vel.y, hs: hs(p), speed: Math.hypot(p.body.vel.x, p.body.vel.y, p.body.vel.z) };
+  }
+  return after;
+}
+
+test('striking an enemy above you launches you upward', () => {
+  const p = grounded();
+  const after = strikeAt(p, enemy(0, HY + 5, -5));
+  assert.ok(after, 'killed');
+  assert.ok(after.vy >= TUNE.strikePop + 5, `vy ${after.vy}`);
+  assert.ok(after.hs >= 6, `hs ${after.hs}`);
+});
+
+test('striking an enemy level with you keeps the old forward exit', () => {
+  const p = grounded();
+  const after = strikeAt(p, enemy(0, HY, -6));
+  assert.ok(after.hs >= TUNE.strikeMinSpeed - 1e-6, `hs ${after.hs}`);
+  assert.ok(after.vy >= TUNE.strikePop - 1e-6 && after.vy < TUNE.strikePop + 3, `vy ${after.vy}`);
+});
+
+test('strike exit speed is capped so it never gets out of hand', () => {
+  const p = grounded();
+  p.body.vel.z = -60;   // already flying very fast
+  const after = strikeAt(p, enemy(0, HY + 4, -12));
+  assert.ok(after.speed <= TUNE.strikeMaxExit + 1e-6, `speed ${after.speed}`);
+  assert.ok(after.vy <= TUNE.strikeMaxUp + 1e-6, `vy ${after.vy}`);
+});
+
+test('running into a ledge just above your reach mantles you onto it', () => {
+  const wall = { id: 'w', kind: 'solid', min: [-5, 0, -60], max: [5, 3, -6] };
+  const p = createPlayer([0, HY, 0], 0);
+  const ctx = ctxOf({ blocks: [floor, wall] });
+  run(p, ctx, 0.1);
+  const evs = run(p, ctx, 1.6, { jumpPressed: true }, { move: { x: 0, z: -1 }, jumpHeld: true });
+  assert.ok(has(evs, 'mantle'), 'mantled');
+  assert.ok(p.body.pos.y - HY >= 3 - 1e-3, `y ${p.body.pos.y}`);
+});
+
+test('a wall far above your reach is not mantled', () => {
+  const wall = { id: 'w', kind: 'solid', min: [-5, 0, -10], max: [5, 8, -6] };
+  const p = createPlayer([0, HY, 0], 0);
+  const ctx = ctxOf({ blocks: [floor, wall] });
+  run(p, ctx, 0.1);
+  const evs = run(p, ctx, 1.6, { jumpPressed: true }, { move: { x: 0, z: -1 }, jumpHeld: true });
+  assert.equal(has(evs, 'mantle'), false);
 });

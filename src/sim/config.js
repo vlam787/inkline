@@ -10,6 +10,10 @@ export const TUNE = {
   hitStop: 0.05,          // s
   strikeMinSpeed: 16,     // m/s after a kill
   strikePop: 7,           // m/s upward after a kill
+  strikeMaxExit: 28,      // m/s: a kill carries you along the strike line, never faster than this
+  strikeMaxUp: 17,        // m/s: most a kill can throw you upward (about 4 m of height)
+  mantleHeight: 1.7,      // m: an edge this far above your feet pulls you up onto it
+  bonusTime: 0.5,         // s taken off the clock for a bonus kill
   whiffCooldown: 0.3,     // s
   maxInk: 3,
   dashTime: 0.18,         // s

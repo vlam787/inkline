@@ -48,7 +48,7 @@ export function createHud() {
       $('timer').textContent = fmt(world.time);
       $('medalLine').textContent = nextTarget(world.level, world.best);
       blobs.forEach((b, i) => b.classList.toggle('on', i < world.player.ink));
-      const left = world.enemies.filter(e => e.alive).length;
+      const left = world.enemies.filter(e => e.alive && !e.bonus).length;
       $('enemyCount').textContent = left ? String(left) : 'EXIT';
       $('enemies').classList.toggle('open', !left);
       const p = world.player, live = world.state === 'running' || world.state === 'ready';

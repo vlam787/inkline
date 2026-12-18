@@ -1,5 +1,5 @@
 import { TUNE } from './config.js';
-import { createBody, stepBody, groundTopBelow } from './physics.js';
+import { createBody, stepBody, groundTopBelow, freeAt } from './physics.js';
 import { pickTarget, pickAnchor } from './targeting.js';
 import { v, sub, len, norm, scale, hlen } from './vec.js';
 
@@ -141,7 +141,24 @@ export function updatePlayer(p, input, ctx, h) {
     moveNormally(p, input, h);
   }
 
+  const preV = { x: b.vel.x, z: b.vel.z };
   const r = stepBody(b, ctx.blocks, h);
+
+  // --- mantle: pushing into a ledge just above your reach in the air pulls you up onto it ---
+  const pushing = Math.hypot(input.move.x, input.move.z) > 0.1;
+  if (r.hitWall && r.wallBlock && !b.onGround && pushing && !p.lunge && !p.dash && !p.slamming && !p.grapple && b.vel.y > -12) {
+    const w = r.wallBlock, rise = w.max[1] - (b.pos.y - TUNE.bodyHalf.y);
+    if (rise > 0 && rise <= TUNE.mantleHeight) {
+      const ml = Math.hypot(input.move.x, input.move.z);
+      const to = { x: b.pos.x + input.move.x / ml * 0.4, y: w.max[1] + TUNE.bodyHalf.y + 1e-3, z: b.pos.z + input.move.z / ml * 0.4 };
+      if (freeAt(to, ctx.blocks)) {
+        b.pos.x = to.x; b.pos.y = to.y; b.pos.z = to.z;
+        const keep = Math.min(TUNE.groundSpeed, Math.max(Math.hypot(preV.x, preV.z) * 0.8, TUNE.groundSpeed * 0.6));
+        b.vel.x = input.move.x / ml * keep; b.vel.z = input.move.z / ml * keep; b.vel.y = 3;
+        evs.push({ type: 'mantle' });
+      }
+    }
+  }
 
   // --- resolve after moving ---
   if (p.lunge) {
@@ -153,9 +170,13 @@ export function updatePlayer(p, input, ctx, h) {
       const pierce = !L.allowed && p.ink >= 1;
       if (pierce) { p.ink -= 1; evs.push({ type: 'pierce', enemy: L.target }); }
       if (L.allowed || pierce) {
-        const hd = hdir(to, p.facing);
-        const s = Math.max(TUNE.strikeMinSpeed, L.keep);
-        b.vel.x = hd.x * s; b.vel.z = hd.z * s; b.vel.y = TUNE.strikePop;
+        // carry momentum along the line of the strike: hit from below and you fly up and over,
+        // hit level and you shoot forward; capped so it stays controllable
+        const hd = hdir(to, p.facing), d3 = len(to) > 1e-6 ? norm(to) : { x: hd.x, y: 0, z: hd.z };
+        const s = Math.min(TUNE.strikeMaxExit, Math.max(TUNE.strikeMinSpeed, L.keep));
+        const vy = Math.max(-8, Math.min(TUNE.strikeMaxUp, d3.y * s + TUNE.strikePop));
+        const hm = Math.min(Math.sqrt(Math.max(0, s * s - (d3.y * s) ** 2)), Math.sqrt(Math.max(0, TUNE.strikeMaxExit ** 2 - vy * vy)));
+        b.vel.x = hd.x * hm; b.vel.z = hd.z * hm; b.vel.y = vy;
         p.jumped = false;
         killEnemy(p, L.target, evs);
       } else {

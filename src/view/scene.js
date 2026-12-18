@@ -233,6 +233,7 @@ export function createScene(canvas) {
     red: makeGlow(COL.red), glow: makeGlow(COL.red),
     liquid: makeInkMaterial({ wobble: 0.06, freq: 2.2 }), solid: makeInkMaterial({ rim: 0.6 }),
     outline: new THREE.MeshBasicMaterial({ color: COL.red, side: THREE.BackSide, fog: false }),
+    bonus: new THREE.MeshBasicMaterial({ color: 0xf2d28a, fog: false }),
     plate: new THREE.MeshBasicMaterial({ color: COL.white, side: THREE.DoubleSide }),
     shadow: new THREE.MeshBasicMaterial({ color: COL.ink, transparent: true, opacity: 0.28, depthWrite: false }),
   };
@@ -350,7 +351,15 @@ export function createScene(canvas) {
       dyn.add(mesh, lines);
       blockViews.push({ b, mesh, lines });
     });
-    world.enemies.forEach(e => { const g = makeEnemy(e.type, M); dyn.add(g); enemyViews.set(e.id, g); });
+    world.enemies.forEach(e => {
+      const g = makeEnemy(e.type, M); dyn.add(g); enemyViews.set(e.id, g);
+      if (e.bonus) {   // optional bonus target: a pale gold double ring you can read from far away
+        const body = g.getObjectByName('body');
+        for (const [r, tilt] of [[1.25, 0.2], [1.5, -0.5]]) {
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.035, 6, 72), M.bonus); ring.rotation.x = Math.PI / 2 + tilt; ring.name = 'bonusRing'; body.add(ring);
+        }
+      }
+    });
     world.anchors.forEach(a => {
       // a grapple point: a black ring with a red core ring inside
       const g = new THREE.Group(); g.position.set(a.pos.x, a.pos.y, a.pos.z);
@@ -414,6 +423,7 @@ export function createScene(canvas) {
       body.scale.setScalar(1 + br * 0.025);
       if (e.type === 'blot') body.position.y = br * 0.06;
       orbit.rotation.y = t * 1.6 + e.pos.z;
+      if (e.bonus) body.children.forEach(c => { if (c.name === 'bonusRing') c.rotation.z = t * (c.geometry.parameters.radius > 1.3 ? -1.1 : 0.8); });
       if (e.type === 'scribbler') {
         const aim = body.getObjectByName('aim');
         look.set(pp.x, pp.y + 0.4, pp.z); aim.lookAt(look);

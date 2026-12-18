@@ -140,3 +140,18 @@ test('renderPos interpolates between the last two sim steps', () => {
   restart(w);
   assert.deepEqual(renderPos(w), { x: 0, y: HY, z: 0 });
 });
+
+test('bonus enemies are optional for the gate and take time off the clock', () => {
+  const l = level(); l.enemies.push({ type: 'blot', pos: [6, HY, -6], bonus: true });
+  const w = createWorld(l);
+  steps(w, 1, inp({ move: { x: 1, z: 0 } }));
+  w.enemies[0].alive = false; w.enemies[1].alive = false;
+  assert.ok(has(steps(w, h), 'gateOpen'), 'gate opens with the bonus still alive');
+  const bonus = w.enemies[2];
+  w.player.body.pos = { x: 6, y: HY, z: -2 }; w.player.body.vel = { x: 0, y: 0, z: 0 };
+  const t0 = w.time;
+  const evs = steps(w, 0.4, inp({ strikePressed: true, forward: { x: 0, y: 0, z: -1 } }));
+  assert.equal(bonus.alive, false);
+  assert.ok(has(evs, 'bonus'));
+  assert.ok(w.time < t0 + 0.4 - TUNE.bonusTime + 0.05, `time ${w.time} from ${t0}`);
+});

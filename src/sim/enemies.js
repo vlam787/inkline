@@ -5,7 +5,7 @@ import { v, sub, len, norm, scale } from './vec.js';
 /** facing angle a looks along (sin a, 0, cos a) — same convention as the player. */
 export function createEnemy(def, id) {
   const pos = v(def.pos[0], def.pos[1], def.pos[2]);
-  return { id, type: def.type, pos, base: { ...pos }, alive: true, facing: def.facing ?? 0, fireT: 0, t: 0 };
+  return { id, type: def.type, pos, base: { ...pos }, alive: true, facing: def.facing ?? 0, fireT: 0, t: 0, bonus: !!def.bonus };
 }
 
 export function canStrike(enemy, playerPos) {

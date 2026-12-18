@@ -76,6 +76,9 @@ export function stepWorld(world, input, frameDt) {
     const ctx = { blocks: world.blocks, enemies: world.enemies, anchors: world.anchors, canStrike, aim: world.aim };
     const evs = updatePlayer(world.player, stepIn, ctx, h);
     if (evs.some(e => e.type === 'kill' || (e.type === 'slamLand' && e.kills.length))) world.hitStop = TUNE.hitStop;
+    // bonus kills: optional risky targets that take time off the clock
+    const bonusKills = evs.filter(e => e.type === 'kill' && e.enemy.bonus).length + evs.filter(e => e.type === 'slamLand').reduce((n, e) => n + e.kills.filter(k => k.bonus).length, 0);
+    if (bonusKills) { world.time = Math.max(0, world.time - TUNE.bonusTime * bonusKills); evs.push({ type: 'bonus', count: bonusKills }); }
     const pos = world.player.body.pos;
     world.projectiles.push(...updateEnemies(world.enemies, pos, world.blocks, h));
     const { hitPlayer } = updateProjectiles(world.projectiles, pos, world.blocks, h);
@@ -83,7 +86,7 @@ export function stepWorld(world, input, frameDt) {
     else if (hitPlayer) die(world, 'shot', evs);
     else if (pos.y < world.level.killY) die(world, 'fall', evs);
     if (world.state === 'running') {
-      if (!world.gateOpen && world.enemies.every(e => !e.alive)) { world.gateOpen = true; evs.push({ type: 'gateOpen' }); }
+      if (!world.gateOpen && world.enemies.every(e => !e.alive || e.bonus)) { world.gateOpen = true; evs.push({ type: 'gateOpen' }); }
       if (world.gateOpen && inGate(pos, world.level.gate)) {
         const medal = medalFor(world.time, world.level.medals);
         const improved = saveBest(world.level.id, world.time, medal, world.storage);

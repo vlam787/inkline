@@ -26,6 +26,12 @@ function stepUp(body, b, blocks) {
   return true;
 }
 
+/** True if the body would fit at pos without overlapping a solid block. */
+export function freeAt(pos, blocks) {
+  for (const b of blocks) if (!b.broken && b.kind !== 'kill' && overlaps(pos, b)) return false;
+  return true;
+}
+
 /** Move one axis at a time and push out of solid blocks. */
 export function stepBody(body, blocks, h) {
   const res = { landed: false, hitWall: false, hitCeiling: false, touchedKill: false };
@@ -52,7 +58,7 @@ export function stepBody(body, blocks, h) {
       if (d > 0) body.pos[a] = b.min[i] - half; else body.pos[a] = b.max[i] + half;
       body.vel[a] = 0;
       if (a === 'y') { if (d < 0) { body.onGround = true; body.groundBlock = b; } else res.hitCeiling = true; }
-      else res.hitWall = true;
+      else { res.hitWall = true; res.wallBlock = b; }
     }
   }
   for (const b of blocks) if (b.kind === 'kill' && !b.broken && overlaps(body.pos, b)) res.touchedKill = true;

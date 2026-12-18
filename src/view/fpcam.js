@@ -22,6 +22,7 @@ export function createFpCam(camera, opts = { fov: 90, speedFov: true, headBob: 0
     onEvent(e, world) {
       if (e.type === 'land') dip.v -= Math.min(6, 1 + Math.abs(world.player.body.vel.y) * 0.1) * 1.2;
       if (e.type === 'slamLand') dip.v -= 9;
+      if (e.type === 'mantle') dip.v -= 3;
       if (e.type === 'strike' || e.type === 'dash' || e.type === 'grapple') { punch = 1.2; rushT = 0.3; }
       if (e.type === 'kill' || e.type === 'pierce') punch = 1.6;
       if (e.type === 'dash') roll.v += (Math.random() < 0.5 ? -1 : 1) * 0.5;

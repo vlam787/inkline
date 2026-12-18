@@ -10,6 +10,7 @@ import { createHud } from './view/hud.js';
 import { createSettingsUI } from './view/settingsui.js';
 import { createInput } from './input.js';
 import { loadSettings, saveSettings, aimFor } from './settings.js';
+import { TUNE } from './sim/config.js';
 import { LEVELS } from './sim/levels.js';
 import { loadBest } from './sim/run.js';
 import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
@@ -122,7 +123,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     else if (!settingsUI.isOpen) showPause();
   });
 
-  const SOUND = new Set(['pierce', 'jump', 'airJump', 'strike', 'kill', 'whiff', 'dash', 'slam', 'slamLand', 'breakFloor', 'grapple', 'blocked', 'death', 'gateOpen', 'finish', 'noInk', 'land']);
+  const SOUND = new Set(['pierce', 'jump', 'airJump', 'strike', 'kill', 'whiff', 'dash', 'slam', 'slamLand', 'breakFloor', 'grapple', 'blocked', 'death', 'gateOpen', 'finish', 'noInk', 'land', 'mantle', 'bonus']);
   function handle(e) {
     if (SOUND.has(e.type)) audio.play(e.type);
     fx.onEvent(e, world);
@@ -130,6 +131,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     arms.onEvent(e);
     if (e.type === 'noInk') hud.noInk();
     if (e.type === 'gateOpen') hud.flash('EXIT OPEN', 1);
+    if (e.type === 'bonus') hud.flash(`BONUS  \u2212${(TUNE.bonusTime * e.count).toFixed(1)}s`, 0.7);
     if (e.type === 'death') { hud.flash(e.cause === 'fall' ? 'FELL' : 'HIT', 0.6); deadT = 0.5; film.iris('out', 0.4); }
   }
 

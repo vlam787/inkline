@@ -12,3 +12,14 @@ test('validateLevel catches problems', () => {
   const probs = validateLevel(bad);
   assert.ok(probs.length >= 2, JSON.stringify(probs));
 });
+
+test('no enemy is buried inside a block, and every level has some bonus targets', () => {
+  for (const l of LEVELS) {
+    for (const e of l.enemies) {
+      const [x, y, z] = e.pos;
+      const inside = l.blocks.find(b => b.kind !== 'kill' && x > b.min[0] && x < b.max[0] && y > b.min[1] && y < b.max[1] && z > b.min[2] && z < b.max[2]);
+      assert.equal(inside, undefined, `${l.id}: enemy at ${e.pos} inside ${inside && inside.id}`);
+    }
+    assert.ok(l.enemies.filter(e => e.bonus).length >= 3, `${l.id} bonus count`);
+  }
+});

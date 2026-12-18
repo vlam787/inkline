@@ -76,12 +76,12 @@ export function createAudio() {
     return (crunch = ws);
   }
   /** noise through a moving filter, into the sfx bus or the grit */
-  function sweep(ftype, f0, f1, dur, vol, q = 1, delay = 0, dirty = false) {
+  function sweep(ftype, f0, f1, dur, vol, q = 1, delay = 0, dirty = false, att = 0.35, keep = 0.35) {
     const t = ctx.currentTime + delay, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
     s.buffer = noise; s.playbackRate.value = R(0.8, 1.2); f.type = ftype; f.Q.value = q;
     f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
-    vol *= 0.5;   // noise layers sit under the punch
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + dur * 0.35); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    vol *= keep;   // noise layers sit well under the punch (the airy "ink" hiss was too loud)
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.max(0.002, dur * att)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     s.connect(f).connect(g).connect(dirty ? grit() : sfxBus); s.start(t, Math.random()); s.stop(t + dur + 0.02);
   }
   /** a metallic ring: a few inharmonic partials decaying at different rates */
@@ -111,23 +111,43 @@ export function createAudio() {
 
   /** the blade cutting air: a fast band-pass sweep, sometimes rising, sometimes falling */
   function swish(vol = 0.22, delay = 0) {
-    const hi = R(3500, 7000), lo = R(900, 1800), dur = R(0.09, 0.15);
-    if (Math.random() < 0.5) sweep('bandpass', lo, hi, dur, vol, R(2, 5), delay); else sweep('bandpass', hi, lo, dur, vol, R(2, 5), delay);
-    sweep('highpass', 6000, 9000, dur * 0.7, vol * 0.3, 1, delay);
+    // short and sharp: a hard-edged cut, a bite of grit and a low whoomp of air behind it
+    const hi = R(4000, 7500), lo = R(1200, 2200), dur = R(0.05, 0.08);
+    sweep('bandpass', hi, lo, dur, vol * 2.2, R(1.5, 3), delay, false, 0.06, 0.6);
+    sweep('bandpass', R(2500, 3500), R(1500, 2000), dur * 0.6, vol * 1.2, 2, delay, true, 0.05, 0.6);
+    thump(R(85, 105), 50, 0.07, vol * 1.1, delay);
+    click(vol * 0.9, R(3500, 5000), delay);
   }
-  /** the cut landing: one of several layered hit sounds, pitched randomly */
-  const HITS = [
-    () => { ring(R(1800, 2600), 0.35, 0.05, 0.01); sweep('lowpass', 2500, 300, 0.09, 0.35, 1, 0, true); },                   // ringing blade
-    () => { sweep('bandpass', 2000, 400, 0.12, 0.45, 1.2, 0, true); thump(160, 50, 0.16, 0.45); },                            // heavy chop
-    () => { for (let i = 0; i < 3; i++) sweep('bandpass', R(2500, 4500), R(600, 1200), 0.05, 0.25, 3, i * 0.028); thump(130, 60, 0.1, 0.3); }, // triple slice
-    () => { thump(110, 38, 0.32, 0.6); sweep('lowpass', 1600, 200, 0.12, 0.3, 2, 0, true); ring(R(150, 190), 0.4, 0.06); }, // deep impact
-    () => { ring(R(900, 1300), 0.5, 0.06); sweep('bandpass', 5000, 1500, 0.08, 0.3, 4, 0, true); thump(200, 70, 0.08, 0.3); }, // steel on steel
+  /** a short burst of steady-band noise (no pitch glide): the tearing, crunching part of a kill */
+  function crunchBurst(f, dur, vol, delay = 0, q = 1.2) { sweep('bandpass', f, f * 0.92, dur, vol, q, delay, true, 0.04, 0.8); }
+  /** wet splat: low noise opening upward, so it never sounds like a falling ping */
+  function squelch(vol, delay = 0) { sweep('lowpass', R(350, 500), R(1600, 2400), R(0.1, 0.15), vol, 4, delay, true, 0.15, 0.7); }
+  /** a heavy body hit: a tanh-crushed low saw burst under the sub */
+  function gut(f, dur, vol, delay = 0) {
+    const t = ctx.currentTime + delay, o = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 0.8, t + dur);
+    lp.type = 'lowpass'; lp.frequency.value = 900;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(lp).connect(g).connect(grit()); o.start(t); o.stop(t + dur + 0.02);
+  }
+  /** the kill: every one is slice + crunch + sub boom + splat, in different shapes. No rings, no falling tones. */
+  const KILLS = [
+    () => { crunchBurst(R(1400, 1900), 0.06, 0.9); gut(R(70, 85), 0.09, 0.35); squelch(0.5, 0.02); },                          // clean cleave
+    () => { crunchBurst(R(900, 1200), 0.09, 1.0, 0, 0.9); crunchBurst(R(2600, 3200), 0.04, 0.6, 0.012); squelch(0.55, 0.03); }, // bone crack
+    () => { for (let i = 0; i < 2; i++) crunchBurst(R(1500, 2600), 0.04, 0.75, i * 0.035); gut(R(60, 75), 0.12, 0.4, 0.035); squelch(0.45, 0.05); }, // double cut
+    () => { gut(R(55, 65), 0.16, 0.5); crunchBurst(R(700, 950), 0.1, 0.9, 0, 0.8); squelch(0.6, 0.015); },                     // gut punch
+    () => { crunchBurst(R(2000, 2800), 0.05, 0.8); crunchBurst(R(1000, 1300), 0.07, 0.8, 0.02); gut(R(80, 95), 0.08, 0.3, 0.01); squelch(0.5, 0.04); }, // rip
   ];
   let lastHit = -1;
   function hit(big = 1) {
-    let i; do { i = Math.floor(Math.random() * HITS.length); } while (i === lastHit && HITS.length > 1);
-    lastHit = i; swish(0.18 * big); HITS[i]();
-    click(0.35, R(2200, 3600)); thump(R(140, 180), 45, 0.18, 0.55 * big); duck(0.5);
+    let i; do { i = Math.floor(Math.random() * KILLS.length); } while (i === lastHit && KILLS.length > 1);
+    lastHit = i;
+    swish(0.22 * big);
+    click(0.5, R(1800, 2600));                         // the instant of contact
+    KILLS[i]();
+    thump(R(85, 100), 32, 0.3, 0.75 * big);            // sub boom that you feel
+    thump(R(150, 175), 70, 0.07, 0.4 * big, 0.002);     // tight punch on top of it
+    duck(0.55, 0.3);
   }
 
   const SFX = {
@@ -136,24 +156,26 @@ export function createAudio() {
     land: () => { thump(R(85, 100), 40, 0.12, 0.45); sweep('lowpass', 500, 100, 0.08, 0.15); },
     strike: () => { thump(R(100, 120), 60, 0.08, 0.3); sweep('bandpass', R(600, 900), R(2500, 3500), 0.12, 0.2, 2); },   // the lunge launching
     kill: () => hit(1),
-    whiff: () => swish(0.16),
+    whiff: () => swish(0.2),
     dash: () => {
-      sweep('bandpass', R(300, 450), R(4000, 6000), 0.2, 0.3, 2.5);
-      sweep('lowpass', 200, 1400, 0.22, 0.25, 1, 0, true);
+      sweep('bandpass', R(300, 450), R(4000, 6000), 0.2, 0.18, 2.5);
+      sweep('lowpass', 200, 1400, 0.22, 0.15, 1, 0, true);
       thump(R(90, 110), 40, 0.22, 0.6); click(0.2, 1500); swish(0.12, 0.06); duck(0.25);
     },
     slam: () => { sweep('bandpass', 3000, 500, 0.3, 0.22, 3); sweep('lowpass', 300, 1200, 0.3, 0.12); },  // diving
     slamLand: () => {
       thump(120, 28, 0.55, 0.9); click(0.4, 900); duck(0.6, 0.4); sweep('lowpass', 2500, 80, 0.45, 0.6, 1, 0, true);
-      sweep('highpass', 4000, 1500, 0.15, 0.2, 1, 0.02); ring(R(300, 380), 0.6, 0.04, 0.02);
+      sweep('highpass', 4000, 1500, 0.15, 0.2, 1, 0.02);
     },
     breakFloor: () => { sweep('bandpass', 3000, 400, 0.28, 0.45, 0.8, 0, true); sweep('highpass', 6000, 3000, 0.15, 0.15, 1, 0.04); },
     grapple: () => { sweep('bandpass', 1200, 5000, 0.12, 0.18, 4); ring(R(2200, 2800), 0.18, 0.04); tone('square', 180, 120, 0.05, 0.05); },
-    pierce: () => { click(0.4, 2600); thump(160, 38, 0.3, 0.75); ring(R(600, 800), 0.6, 0.08); sweep('bandpass', 5000, 700, 0.2, 0.3, 1.2, 0, true); duck(0.55); },
+    pierce: () => { click(0.4, 2600); thump(160, 38, 0.3, 0.75); crunchBurst(R(1100, 1400), 0.1, 1.0, 0, 0.8); duck(0.55); },
     blocked: () => { click(0.3, 1200); thump(130, 60, 0.12, 0.4); ring(R(500, 650), 0.45, 0.08); sweep('bandpass', 2500, 1500, 0.06, 0.3, 3, 0, true); },
     death: () => { thump(200, 30, 0.9, 0.5); sweep('lowpass', 3000, 60, 0.9, 0.5, 2, 0, true); tone('sawtooth', 110, 55, 0.9, 0.08); },
     gateOpen: () => [0, 7, 12].forEach((m, i) => tone('sawtooth', 174.6 * Math.pow(2, m / 12), 174.6 * Math.pow(2, m / 12), 0.5, 0.05, i * 0.05)),
     finish: () => { [0, 3, 7, 12, 15].forEach((m, i) => tone('sawtooth', 349 * Math.pow(2, m / 12), 349 * Math.pow(2, m / 12), 0.35, 0.05, i * 0.06)); thump(120, 40, 0.5, 0.5); },
+    mantle: () => { thump(R(110, 130), 55, 0.1, 0.4); click(0.15, 1400); },
+    bonus: () => { [0, 7, 12].forEach((m, i) => tone('triangle', 698 * Math.pow(2, m / 12), 698 * Math.pow(2, m / 12), 0.18, 0.06, 0.06 + i * 0.045)); },   // rising, never falling
     noInk: () => {   // a soft dry tick, at most a few times a second
       if (ctx.currentTime - lastNoInk < 0.35) return; lastNoInk = ctx.currentTime;
       tone('triangle', 300, 220, 0.05, 0.05);
@@ -168,7 +190,7 @@ export function createAudio() {
     setWind(k) {
       if (!windG) return;
       const t = ctx.currentTime;
-      windG.gain.setTargetAtTime(0.05 * k * k, t, 0.2);
+      windG.gain.setTargetAtTime(0.018 * k * k, t, 0.2);
       windF.frequency.setTargetAtTime(300 + 700 * k, t, 0.2);
     },
     setVolumes(v) { vol.master = v.masterVolume; vol.sfx = v.sfxVolume; vol.music = v.musicVolume; applyVolumes(); },
