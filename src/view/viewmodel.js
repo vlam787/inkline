@@ -141,7 +141,7 @@ export function createViewmodel() {
       if (e.type === 'deflectSwing') { ready('R', 'diagonal', true, false); }   // a quick guard swipe
       if (e.type === 'parry') { ready('L', 'sweep', true, false); }
       if (e.type === 'slamLand') { ready('R', 'diagonal', true); ready('L', 'diagonal', true); }
-      if (e.type === 'jump' || e.type === 'airJump') fling = e.type === 'airJump' ? 1 : 0.5;
+      if (e.type === 'jump' || e.type === 'airJump' || e.type === 'grappleJump') fling = e.type === 'jump' ? 0.5 : 1;
       if (e.type === 'land' || e.type === 'slamLand') for (const A of Object.values(arms)) A.vel.y -= e.type === 'land' ? 1.6 : 3;
     },
     reset() { lastYaw = null; fling = 0; for (const A of Object.values(arms)) { A.cut = null; A.windup = false; A.hist.length = 0; } },

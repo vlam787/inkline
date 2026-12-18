@@ -96,7 +96,7 @@ function screenArt() {
   return { streaks: streaks.toDataURL(), splash: splash.toDataURL() };
 }
 
-export function createFx(scene) {
+export function createFx(scene, camera = null) {
   // ---------- droplets ----------
   const dropMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.65, 1), new THREE.MeshBasicMaterial({ color: COL.ink }), MAX_DROPS);
   dropMesh.frustumCulled = false; dropMesh.count = 0; scene.add(dropMesh);
@@ -152,7 +152,7 @@ export function createFx(scene) {
   const trail = []; let trailDist = 0, boost = 0;
 
   // ---------- grapple rope ----------
-  const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 1, 6, 1).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: COL.ink }));
+  const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.012, 1, 6, 1).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: COL.ink }));
   rope.visible = false; scene.add(rope);
 
   // ---------- bursts ----------
@@ -254,7 +254,7 @@ export function createFx(scene) {
         spray(feet, 30, 6, 6, 0.08, B);
         break;
       case 'jump': spray(feet, 12, 2.5, 3, 0.05, B); splatUnder(P, B, 0.9, 1.2); break;
-      case 'airJump':
+      case 'grappleJump': case 'airJump':
         for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; drop(feet.x, feet.y, feet.z, Math.cos(a) * 6, -4 - Math.random() * 4, Math.sin(a) * 6, 0.06 + Math.random() * 0.05, 0.8, B); }
         boost = 0.25; break;
       case 'land': spray(feet, 16, 3, 3, 0.06, B); splatUnder(P, B, 1.3, 1.5); break;
@@ -316,7 +316,8 @@ export function createFx(scene) {
 
     // rope
     if (p.grapple) {
-      const a = p.grapple.anchor.pos, from = vtmp.set(b.pos.x, b.pos.y + 0.3, b.pos.z);
+      // from the right hand (just below and right of the view), not the eye: from the eye it fills the screen
+      const a = p.grapple.point, from = camera ? camera.localToWorld(vtmp.set(0.34, -0.36, -0.55)) : vtmp.set(b.pos.x, b.pos.y + 0.3, b.pos.z);
       const d = stmp.set(a.x, a.y, a.z).sub(from), L = d.length();
       rope.visible = L > 0.01; rope.position.copy(from); rope.scale.set(1, L, 1);
       rope.quaternion.setFromUnitVectors(up, d.normalize());

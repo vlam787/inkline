@@ -74,9 +74,30 @@ export function runRoute(level, route, { maxTime = 120, debug = false, storage }
       else if (hd < 1.0 && !b.onGround && !step.started) { inp.slamPressed = true; step.started = true; }
       else if (b.onGround && hd < 2.5) inp.jumpPressed = true;
     } else if (step && step.grapple) {
-      if (grappling && !p.grapple) { grappling = false; i++; continue; }
-      if (!grappling && p.anchor === anchor && !p.lunge) { inp.grapplePressed = true; grappling = true; }
-      else if (!grappling && onEdge) inp.jumpPressed = true;
+      // swing: hook the ring, hold E facing on down the course, let go past the ring as the arc levels out
+      const hookPending = w.hitStop > 0 || (w.pending && w.pending.grapplePressed);   // the press waits out a hit stop
+      if (grappling && !p.grapple && !hookPending) { grappling = false; i++; continue; }
+      if (grappling && !p.grapple) inp.grappleHeld = true;
+      else if (grappling) {
+        inp.grappleHeld = true;
+        // the course runs from this ring toward whatever the route wants next
+        const nx = route[i + 1], gate2 = w.level.gate;
+        const nextPos = !nx ? { x: (gate2.min[0] + gate2.max[0]) / 2, z: (gate2.min[2] + gate2.max[2]) / 2 }
+          : nx.grapple ? w.anchors.find(a => a.id === nx.grapple).pos
+          : nx.to ? { x: nx.to[0], z: nx.to[2] }
+          : (nx.kill ?? nx.slamKill ?? nx.killAbove) !== undefined ? w.enemies[nx.kill ?? nx.slamKill ?? nx.killAbove].pos
+          : { x: anchor.pos.x, z: anchor.pos.z - 10 };
+        let dirX = nextPos.x - anchor.pos.x, dirZ = nextPos.z - anchor.pos.z; const dl = Math.hypot(dirX, dirZ) || 1; dirX /= dl; dirZ /= dl;
+        const ax = anchor.pos.x - pos.x, az = anchor.pos.z - pos.z;
+        const along = -(ax * dirX + az * dirZ);   // metres past the ring, along the course
+        inp.forward = { x: dirX, y: 0, z: dirZ }; inp.move = { x: dirX, z: dirZ };
+        const slack = Math.hypot(pos.x - anchor.pos.x, pos.y - anchor.pos.y, pos.z - anchor.pos.z) < p.grapple.len - 0.5;
+        if (along > (step.release ?? 1) && (b.vel.y > 0 || slack)) {
+          if (step.jumpOff ?? (pos.y < anchor.pos.y)) inp.jumpPressed = true;   // still under the ring: jump off for the boost
+          else inp.grappleHeld = false;                                          // already level with it: just let go
+        }
+      } else if (p.anchor === anchor && !p.lunge) { inp.grapplePressed = true; inp.grappleHeld = true; grappling = true; }
+      else if (onEdge) inp.jumpPressed = true;
     } else if (step && step.dashAt !== undefined) {
       if (pos.z < step.dashAt) {
         if (b.onGround) inp.jumpPressed = true; else if (b.vel.y < 4) { inp.dashPressed = true; i++; }
@@ -90,7 +111,10 @@ export function runRoute(level, route, { maxTime = 120, debug = false, storage }
     if (!b.onGround && b.vel.y < -2 && !p.airStrokeUsed && p.ink > 0 && !p.lunge && !p.dash && !p.grapple && !p.slamming &&
         (below === null || below < goalTop - 3) && !(step && step.slam)) inp.jumpPressed = true;
 
+    const hadRope = !!p.grapple;
+    if (debug && p.grapple && Math.round(w.time * 120) % 6 === 0) log.push(`${w.time.toFixed(2)} rope len=${p.grapple.len.toFixed(1)} pos=${pos.x.toFixed(1)},${pos.y.toFixed(1)},${pos.z.toFixed(1)} v=${b.vel.x.toFixed(1)},${b.vel.y.toFixed(1)},${b.vel.z.toFixed(1)} fwd=${inp.forward.x.toFixed(2)},${inp.forward.z.toFixed(2)} mv=${inp.move.x.toFixed(2)},${inp.move.z.toFixed(2)}`);
     const evs = stepWorld(w, inp, h);
+    if (debug && hadRope && !p.grapple) log.push(`${w.time.toFixed(2)} ropeLost held=${!!inp.grappleHeld} jump=${inp.jumpPressed} dash=${!!p.dash} lunge=${!!p.lunge} z=${pos.z.toFixed(1)} y=${pos.y.toFixed(1)} vy=${b.vel.y.toFixed(1)} vz=${b.vel.z.toFixed(1)} vx=${b.vel.x.toFixed(1)}`);
     for (const e of evs) if (debug && e.type !== 'land') log.push(`${w.time.toFixed(2)} ${e.type} z=${pos.z.toFixed(1)} y=${pos.y.toFixed(1)} step=${i}`);
     t += h;
     // stuck detection: no progress toward the current goal for 4 s

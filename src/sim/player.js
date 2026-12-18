@@ -1,6 +1,6 @@
 import { TUNE } from './config.js';
 import { createBody, stepBody, groundTopBelow, freeAt } from './physics.js';
-import { pickTarget, pickAnchor } from './targeting.js';
+import { pickTarget, pickAnchor, rayHit } from './targeting.js';
 import { v, sub, len, norm, scale, hlen } from './vec.js';
 import { killableBy } from './enemies.js';
 
@@ -10,7 +10,7 @@ export function createPlayer(spawn, startInk) {
     ink: startInk, airStrokeUsed: false, jumped: false, jumpCut: false,
     jumpBuffer: 0, strikeCooldown: 0,
     lunge: null, dash: null, slamming: false, grapple: null,
-    facing: Math.PI, dead: false, target: null, anchor: null, deflectT: 0, deflectCd: 0,
+    facing: Math.PI, dead: false, target: null, anchor: null, hookAim: null, deflectT: 0, deflectCd: 0,
   };
 }
 
@@ -23,6 +23,13 @@ function landingSoon(b, blocks) {
   if (top === null) return false;
   const t = TUNE.jumpBuffer, fall = -b.vel.y * t + 0.5 * TUNE.gravity * t * t;
   return (b.pos.y - TUNE.bodyHalf.y) - top <= fall;
+}
+
+/** Where a hook fired along the crosshair would catch a solid surface (within range), or null. */
+export function wallHook(pos, forward, blocks) {
+  const f = norm(forward), R = TUNE.grappleRange, eye = v(pos.x, pos.y + 0.6, pos.z);
+  const t = rayHit(eye, v(eye.x + f.x * R, eye.y + f.y * R, eye.z + f.z * R), blocks);
+  return t !== null && t > 0 ? v(eye.x + f.x * R * t, eye.y + f.y * R * t, eye.z + f.z * R * t) : null;
 }
 
 function spendInk(p, evs) {
@@ -87,6 +94,7 @@ export function updatePlayer(p, input, ctx, h) {
   p.strikeCooldown = Math.max(0, p.strikeCooldown - h);
   p.target = pickTarget(b.pos, input.forward, ctx.enemies, ctx.blocks, { ...(ctx.aim || {}), keep: p.target });
   p.anchor = pickAnchor(b.pos, input.forward, ctx.anchors, ctx.blocks);
+  p.hookAim = p.anchor ? null : wallHook(b.pos, input.forward, ctx.blocks);
 
   // --- actions that start this step ---
   if (input.strikePressed && !p.lunge) {
@@ -115,18 +123,31 @@ export function updatePlayer(p, input, ctx, h) {
     p.slamming = true; p.dash = null; p.grapple = null;
     evs.push({ type: 'slam' });
   }
+  // grappling hook: a ring in the aim cone, else the first solid surface along the crosshair
   if (input.grapplePressed && !p.lunge) {
-    if (p.anchor) {
-      if (spendInk(p, evs)) {
-        p.grapple = { t: 0, anchor: p.anchor }; p.dash = null; p.slamming = false; p.jumped = false;
-        evs.push({ type: 'grapple', anchor: p.anchor });
-      }
+    const anchor = p.anchor || null, point = anchor ? { ...anchor.pos } : p.hookAim;
+    if (point && spendInk(p, evs)) {
+      const to = sub(point, b.pos), d = len(to);
+      p.grapple = { t: 0, anchor, point, len: Math.max(TUNE.ropeMin, d) };
+      p.dash = null; p.slamming = false; p.jumped = false;
+      if (d > 1e-6) { b.vel.x += to.x / d * TUNE.grappleYank; b.vel.y += to.y / d * TUNE.grappleYank; b.vel.z += to.z / d * TUNE.grappleYank; }
+      evs.push({ type: 'grapple', anchor, point });
     }
+  }
+  // letting go of E drops the rope; jumping off it gives a boost (and doesn't spend an Up Stroke)
+  let jumpUsed = false;
+  if (p.grapple && !input.grapplePressed) {
+    if (input.jumpPressed) {
+      p.grapple = null; jumpUsed = true;
+      b.vel.y = Math.max(b.vel.y, 0) + TUNE.ropeJumpBoost; p.jumped = false; p.airStrokeUsed = false;
+      evs.push({ type: 'grappleJump' });
+    } else if (!input.grappleHeld) p.grapple = null;
   }
 
   // --- jumping ---
   const canGroundJump = !p.jumped && (b.onGround || b.sinceGround <= TUNE.coyote);
-  if (p.jumpBuffer > 0 && canGroundJump && !p.lunge) {
+  if (jumpUsed) { /* the jump went into leaving the rope */ }
+  else if (p.jumpBuffer > 0 && canGroundJump && !p.lunge) {
     b.vel.y = TUNE.jumpVel; p.jumpBuffer = 0; p.jumped = true; p.jumpCut = false;
     evs.push({ type: 'jump' });
   } else if (input.jumpPressed && !canGroundJump && !b.onGround && !p.airStrokeUsed && !p.lunge && !p.slamming && !landingSoon(b, ctx.blocks)) {
@@ -149,8 +170,34 @@ export function updatePlayer(p, input, ctx, h) {
     const sp = TUNE.dashSpeed + over * (1 - TUNE.dashTaper * prog) + Math.min(0, D.speed - TUNE.dashSpeed);   // extra speed eases off
     b.vel.x = D.dir.x * sp; b.vel.z = D.dir.z * sp; b.vel.y = 0; b.gravityScale = 0;
   } else if (p.grapple) {
-    const nv = scale(norm(sub(p.grapple.anchor.pos, b.pos)), TUNE.grappleSpeed);
-    b.vel.x = nv.x; b.vel.y = nv.y; b.vel.z = nv.z; b.gravityScale = 0;
+    // a real rope: gravity and your facing swing you; the rope only pulls when taut, and slowly reels in
+    const G = p.grapple; G.t += h;
+    moveNormally(p, input, h);
+    // winch in while still swinging toward the hook and below it; past it the rope holds, so the arc carries you up
+    // (a ring winches from any height and takes up slack, so it always flings you round it)
+    const toHx = G.point.x - b.pos.x, toHz = G.point.z - b.pos.z, toward = b.vel.x * toHx + b.vel.z * toHz > 0;
+    if (G.anchor && toward) G.len = Math.max(TUNE.ropeMin, Math.min(G.len, len(sub(b.pos, G.point))) - TUNE.ringReelSpeed * h);
+    else if (!G.anchor && toward && b.pos.y < G.point.y - 1) G.len = Math.max(TUNE.ropeMin, G.len - TUNE.reelSpeed * h);   // winches you up to it, never into a loop over it
+    b.vel.y -= TUNE.gravity * h; b.gravityScale = 0;
+    const r = sub(b.pos, G.point), d = len(r);
+    if (d > 1e-6) {
+      const n = scale(r, 1 / d), f = input.forward, fn = f.x * n.x + f.y * n.y + f.z * n.z;
+      const tx = f.x - n.x * fn, ty = f.y - n.y * fn, tz = f.z - n.z * fn, tl = Math.hypot(tx, ty, tz);
+      // facing pushes you along the swing, in proportion to how much of it lies across the rope
+      if (tl > 0.05) { const k = TUNE.swingAccel * h; b.vel.x += tx * k; b.vel.y += ty * k; b.vel.z += tz * k; }
+      // where this step would end up; if past the rope, take out the outward speed and pull back onto it
+      const nx = b.pos.x + b.vel.x * h - G.point.x, ny = b.pos.y + b.vel.y * h - G.point.y, nz = b.pos.z + b.vel.z * h - G.point.z;
+      const nd = Math.hypot(nx, ny, nz);
+      if (nd > G.len) {
+        const m = { x: nx / nd, y: ny / nd, z: nz / nd };
+        const vn = b.vel.x * m.x + b.vel.y * m.y + b.vel.z * m.z;
+        if (vn > 0) { b.vel.x -= m.x * vn; b.vel.y -= m.y * vn; b.vel.z -= m.z * vn; }
+        const over = Math.max(0, d - G.len) / h;
+        b.vel.x -= n.x * over; b.vel.y -= n.y * over; b.vel.z -= n.z * over;
+      }
+      const sp = Math.hypot(b.vel.x, b.vel.y, b.vel.z);
+      if (sp > TUNE.swingMaxSpeed) { const k = TUNE.swingMaxSpeed / sp; b.vel.x *= k; b.vel.y *= k; b.vel.z *= k; }
+    }
   } else if (p.slamming) {
     b.vel.x *= 0.9; b.vel.z *= 0.9; b.vel.y = -TUNE.slamSpeed;
   } else {
@@ -212,10 +259,6 @@ export function updatePlayer(p, input, ctx, h) {
       if (Math.hypot(dx, dz) <= TUNE.dashHitRadius && Math.abs(e.pos.y - b.pos.y) <= 1.6) killEnemy(p, e, evs, 'dash');
     }
     p.dash.t -= h; if (p.dash.t <= 0) p.dash = null;
-  }
-  if (p.grapple) {
-    const G = p.grapple; G.t += h;
-    if (len(sub(G.anchor.pos, b.pos)) < 1.5 || G.t > 1.2) { p.grapple = null; b.vel.y += 4; p.airStrokeUsed = false; }
   }
   if (p.slamming && b.onGround) {
     const g = b.groundBlock;

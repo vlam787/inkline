@@ -77,6 +77,9 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block}
 #anchorMark{position:absolute;width:50px;height:50px;margin:-25px;display:none;overflow:visible}
 #anchorMark circle{fill:none;stroke:var(--paper);stroke-width:5}
 #anchorMark circle+circle{stroke:var(--red);stroke-width:2.5;stroke-dasharray:3 6}
+#hookMark{position:absolute;width:22px;height:22px;margin:-11px;display:none;overflow:visible;pointer-events:none}
+#hookMark path{fill:none;stroke:var(--paper);stroke-width:4;stroke-linecap:round}
+#hookMark path+path{stroke:var(--red);stroke-width:2}
 @keyframes spin{to{transform:rotate(360deg)}}
 #hint{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);max-width:min(660px,90vw);text-align:center;font-size:15px;padding:8px 18px}
 #flash{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);font:700 40px "Space Grotesk",sans-serif;letter-spacing:6px;text-transform:uppercase;color:var(--ink);text-shadow:0 0 14px var(--paper);opacity:0;transition:opacity .2s}
@@ -162,6 +165,7 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
   <svg id="inkRing" viewBox="0 0 36 36" aria-hidden="true"></svg>
   <div id="target"><svg viewBox="0 0 64 64"><path d="M6 20V6h14M44 6h14v14M58 44v14H44M20 58H6V44"/></svg></div>
   <svg id="anchorMark" viewBox="0 0 54 54"><circle cx="27" cy="27" r="22"/><circle cx="27" cy="27" r="22"/></svg>
+  <svg id="hookMark" viewBox="0 0 22 22" aria-hidden="true"><path d="M3 3l5 5M19 3l-5 5M3 19l5-5M19 19l-5-5"/><path d="M3 3l5 5M19 3l-5 5M3 19l5-5M19 19l-5-5"/></svg>
   <div id="timer">0:00.00</div>
   <div id="medalLine" class="plate"></div>
   <div id="ghostDelta"></div>
@@ -194,7 +198,7 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
       <div><kbd>Shift</kbd> Dash Line</div>
       <div><kbd>Right-click</kbd> Deflect: face the shooter to send its shot back</div>
       <div><kbd>C</kbd> in air: Slam</div>
-      <div><kbd>E</kbd> Grapple to a ring</div>
+      <div><kbd>E</kbd> (hold) Grappling hook: rings or any wall. Swing where you face; let go, or <kbd>Space</kbd> to jump off</div>
       <div>Shields: strike through with Ink, or Dash through</div>
       <div><kbd>R</kbd> restart · <kbd>Esc</kbd> pause</div>
       <div>Kills give Ink. Each stroke costs 1.</div>

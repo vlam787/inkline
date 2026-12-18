@@ -98,6 +98,8 @@ export function createHud() {
       const p = world.player, live = world.state === 'running' || world.state === 'ready';
       mark($('target'), live && p.target ? p.target.pos : null, camera);
       mark($('anchorMark'), live && p.anchor ? p.anchor.pos : null, camera);
+      // a small hook tick where E would catch a wall (only when not already on the rope, and you have Ink)
+      mark($('hookMark'), live && !p.grapple && !p.anchor && p.ink > 0 ? p.hookAim : null, camera);
       const hint = $('hint');
       hint.style.display = world.state === 'ready' && world.level.hint ? 'block' : 'none';
       hint.textContent = world.level.hint;

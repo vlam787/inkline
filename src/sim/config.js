@@ -26,9 +26,15 @@ export const TUNE = {
   dashHitRadius: 1.5,     // m: a dash knocks out any enemy this close
   slamRadius: 3,          // m
   slamSpeed: 50,          // m/s downward
-  grappleRange: 28,       // m
-  grappleConeDeg: 30,
-  grappleSpeed: 36,
+  grappleRange: 28,       // m: the hook flies this far (rings or any solid surface)
+  grappleConeDeg: 30,     // rings inside this cone win over the surface under the crosshair
+  grappleYank: 8,         // m/s toward the hook the moment it catches
+  reelSpeed: 9,           // m/s the rope winches in while you hold on
+  ringReelSpeed: 24,      // m/s: rings winch you in fast, so you whip round them
+  ropeMin: 4,             // m: shortest the rope reels to
+  swingAccel: 16,         // m/s² your facing adds along the swing
+  swingMaxSpeed: 30,      // m/s
+  ropeJumpBoost: 7,       // m/s upward when you jump off the rope
   scribblerPeriod: 1.6,   // s between shots (was 2: faster, so deflecting pays)
   scribblerRange: 30,     // m
   projectileSpeed: 13,    // m/s (was 10)

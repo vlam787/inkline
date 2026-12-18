@@ -154,6 +154,7 @@ export function createAudio() {
 
   const SFX = {
     jump: () => { thump(R(120, 140), 55, 0.12, 0.45); sweep('bandpass', R(500, 700), R(1800, 2400), 0.14, 0.16, 2); },
+    grappleJump: () => { SFX.airJump(); sweep('bandpass', 2400, 600, 0.1, 0.12, 3); },
     airJump: () => { thump(R(170, 200), 80, 0.1, 0.4); click(0.15, 1800); sweep('bandpass', R(700, 900), R(3000, 4000), 0.18, 0.2, 3); },
     land: () => { thump(R(85, 100), 40, 0.12, 0.45); sweep('lowpass', 500, 100, 0.08, 0.15); },
     strike: () => { thump(R(100, 120), 60, 0.08, 0.3); sweep('bandpass', R(600, 900), R(2500, 3500), 0.12, 0.2, 2); },   // the lunge launching

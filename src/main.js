@@ -34,7 +34,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   const cam = createFpCam(view.camera, settings);
   const arms = createViewmodel(view.M);
   const film = createFilm();
-  const fx = createFx(view.scene);
+  const fx = createFx(view.scene, view.camera);
   const motes = createMotes(view.scene);
   const audio = createAudio();
   const music = createMusic(audio);
@@ -161,7 +161,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     else if (!settingsUI.isOpen && !input.st.free) showPause();
   });
 
-  const SOUND = new Set(['deflectSwing', 'parry', 'pierce', 'jump', 'airJump', 'strike', 'kill', 'whiff', 'dash', 'slam', 'slamLand', 'breakFloor', 'grapple', 'blocked', 'death', 'gateOpen', 'finish', 'noInk', 'land', 'mantle', 'bonus']);   // rankUp is played above, only for the higher ranks
+  const SOUND = new Set(['deflectSwing', 'parry', 'grappleJump', 'pierce', 'jump', 'airJump', 'strike', 'kill', 'whiff', 'dash', 'slam', 'slamLand', 'breakFloor', 'grapple', 'blocked', 'death', 'gateOpen', 'finish', 'noInk', 'land', 'mantle', 'bonus']);   // rankUp is played above, only for the higher ranks
   function handle(e) {
     if (SOUND.has(e.type)) audio.play(e.type);
     fx.onEvent(e, world);

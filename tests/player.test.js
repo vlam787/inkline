@@ -160,19 +160,6 @@ test('slam bounce when holding jump', () => {
   }
 });
 
-test('grapple pulls toward anchor', () => {
-  const p = grounded(1);
-  const a = { id: 'a', pos: { x: 0, y: HY + 6, z: -14 } };
-  const d0v = { x: 0, y: 6, z: -14 }; const L = Math.hypot(6, 14);
-  const fwd = { x: 0, y: d0v.y / L, z: d0v.z / L };
-  const ctx = ctxOf({ anchors: [a] });
-  const dist = () => Math.hypot(a.pos.x - p.body.pos.x, a.pos.y - p.body.pos.y, a.pos.z - p.body.pos.z);
-  const d0 = dist();
-  assert.ok(has(run(p, ctx, h, { grapplePressed: true, forward: fwd }, { forward: fwd }), 'grapple'));
-  run(p, ctx, 0.3, {}, { forward: fwd });
-  assert.ok(dist() < d0 - 5, `d0 ${d0} now ${dist()}`);
-});
-
 test('shielded enemy blocks strike', () => {
   const p = grounded();
   const e = enemy(0, HY, -6);
@@ -250,14 +237,12 @@ test('grapple exit is not cut by releasing jump', () => {
   const L = Math.hypot(4, 8), fwd = { x: 0, y: 4 / L, z: -8 / L };
   const ctx = ctxOf({ anchors: [a] });
   run(p, ctx, h, { jumpPressed: true }, { jumpHeld: true, forward: fwd });     // jump first
-  run(p, ctx, h, { grapplePressed: true }, { jumpHeld: true, forward: fwd });
-  let exitVy = null;
-  for (let i = 0; i < 120 && exitVy === null; i++) {
-    updatePlayer(p, inp({ jumpHeld: false, forward: fwd }), ctx, h);          // Space released
-    if (!p.grapple) exitVy = p.body.vel.y;
-  }
-  updatePlayer(p, inp({ jumpHeld: false, forward: fwd }), ctx, h);
-  assert.ok(p.body.vel.y > exitVy * 0.75 - 1, `exit ${exitVy} now ${p.body.vel.y}`);
+  run(p, ctx, h, { grapplePressed: true }, { jumpHeld: true, grappleHeld: true, forward: fwd });
+  run(p, ctx, 0.3, {}, { jumpHeld: false, grappleHeld: true, forward: fwd });  // Space released mid-swing
+  updatePlayer(p, inp({ forward: fwd }), ctx, h);                              // let go of E
+  const exitVy = p.body.vel.y;
+  updatePlayer(p, inp({ forward: fwd }), ctx, h);
+  assert.ok(p.body.vel.y > exitVy - 1, `exit ${exitVy} now ${p.body.vel.y}`);
 });
 
 test('with Ink, a strike into a shield pierces it: kill, no bounce back, Ink spent then refunded', () => {
@@ -382,4 +367,101 @@ test('a dash never slows you down: it starts from any faster speed you already h
   p.body.vel.z = -40;
   dashFwd(p, ctxOf({ blocks: [] }), h);
   assert.ok(hs(p) >= 40 - 0.2 && hs(p) <= TUNE.dashMaxSpeed, `hs ${hs(p)}`);
+});
+
+
+// ---------- grappling hook: walls and rings, a real swinging rope ----------
+const sky = (ink = 1) => { const p = createPlayer([0, 20, 0], ink); return p; };   // in the air, high over the floor
+const dist3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+const wall = { min: [-20, 0, -30], max: [20, 40, -29], kind: 'solid', id: 'wall' };   // a tall wall 29 m ahead
+const aimAt = (from, to) => { const d = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z }, l = Math.hypot(d.x, d.y, d.z); return { x: d.x / l, y: d.y / l, z: d.z / l }; };
+
+test('the hook catches a wall where you aim, and costs 1 Ink', () => {
+  const p = grounded(1), ctx = ctxOf({ blocks: [floor, { ...wall, min: [-20, 0, -21], max: [20, 40, -20] }] });
+  const fwd = aimAt(p.body.pos, { x: 0, y: 12, z: -20 });
+  const evs = run(p, ctx, h, { grapplePressed: true, forward: fwd }, { grappleHeld: true, forward: fwd });
+  assert.ok(has(evs, 'grapple'));
+  assert.ok(Math.abs(p.grapple.point.z + 20) < 0.05 && Math.abs(p.grapple.point.y - 12) < 0.6, JSON.stringify(p.grapple.point));
+  assert.equal(p.ink, 0);
+});
+
+test('aiming at empty sky or a wall out of range hooks nothing and spends nothing', () => {
+  for (const blocks of [[floor], [floor, { ...wall, min: [-20, 0, -(TUNE.grappleRange + 6)], max: [20, 40, -(TUNE.grappleRange + 5)] }]]) {
+    const p = grounded(1);
+    const evs = run(p, ctxOf({ blocks }), h, { grapplePressed: true, forward: { x: 0, y: 0.2, z: -0.98 } }, { grappleHeld: true });
+    assert.equal(has(evs, 'grapple'), false); assert.equal(p.grapple, null); assert.equal(p.ink, 1);
+  }
+});
+
+test('the rope never stretches, and it slowly reels in: its length is not fixed', () => {
+  const p = sky(), ctx = ctxOf({ blocks: [floor, { ...wall, min: [-20, 0, -21], max: [20, 40, -20] }] });
+  const fwd = aimAt(p.body.pos, { x: 0, y: 28, z: -20 });
+  run(p, ctx, h, { grapplePressed: true, forward: fwd }, { grappleHeld: true, forward: fwd });
+  const L0 = p.grapple.len;
+  for (let i = 0; i < 120; i++) { run(p, ctx, h, {}, { grappleHeld: true, forward: fwd }); assert.ok(dist3(p.body.pos, p.grapple.point) <= p.grapple.len + 0.08); }
+  assert.ok(p.grapple.len < L0 - 3, `reeled ${L0} -> ${p.grapple.len}`);
+  assert.ok(p.grapple.len >= TUNE.ropeMin);
+});
+
+// a beam overhead: hooking its underside gives a free pendulum (the hook point is ~ (0, 20, -10))
+const beam = { min: [-30, 20, -10.5], max: [30, 21, -9.5], kind: 'solid', id: 'beam' };
+const hookBeam = () => {
+  const p = createPlayer([0, 12, 0], 1), ctx = ctxOf({ blocks: [floor, beam] });
+  const fwd = aimAt({ x: 0, y: 12.6, z: 0 }, { x: 0, y: 20, z: -10 });
+  run(p, ctx, h, { grapplePressed: true, forward: fwd }, { grappleHeld: true, forward: fwd });
+  assert.ok(p.grapple && !p.grapple.anchor, 'hooked the beam');
+  return { p, ctx, point: p.grapple.point };
+};
+
+test('it swings in an arc: from behind the hook you sweep under it and rise up the far side', () => {
+  const { p, ctx, point } = hookBeam();
+  let minY = Infinity, passed = false, roseAfter = false;
+  for (let i = 0; i < 240 && p.grapple; i++) {
+    run(p, ctx, h, {}, { grappleHeld: true, forward: { x: 0, y: 0, z: -1 } });
+    const y = p.body.pos.y; minY = Math.min(minY, y);
+    if (p.body.pos.z < point.z - 2) passed = true;
+    if (passed && y > minY + 2) roseAfter = true;
+  }
+  assert.ok(minY < point.y - 6, `swung low under the hook: ${minY}`);
+  assert.ok(passed && roseAfter, 'swung through and up the far side');
+});
+
+test('where you face steers the swing', () => {
+  const side = sign => {
+    const { p, ctx } = hookBeam();
+    run(p, ctx, 0.8, {}, { grappleHeld: true, forward: { x: sign * 0.7, y: 0, z: -0.7 } });
+    return p.body.pos.x;
+  };
+  assert.ok(side(1) > 1 && side(-1) < -1, `${side(1)} ${side(-1)}`);
+});
+
+test('letting go of E releases the rope and keeps your momentum; jumping off adds a boost', () => {
+  const swing = () => { const p = createPlayer([0, 12, 0], 1), anchor = { id: 'r', pos: { x: 0, y: 20, z: -10 } }, ctx = ctxOf({ anchors: [anchor] });
+    const fwd = aimAt(p.body.pos, anchor.pos); run(p, ctx, h, { grapplePressed: true, forward: fwd }, { grappleHeld: true, forward: fwd });
+    run(p, ctx, 0.5, {}, { grappleHeld: true, forward: { x: 0, y: 0, z: -1 } }); return { p, ctx }; };
+  let { p, ctx } = swing(); const v0 = { ...p.body.vel };
+  run(p, ctx, h);
+  assert.equal(p.grapple, null);
+  assert.ok(Math.abs(p.body.vel.z - v0.z) < 1.5, `kept speed ${v0.z} -> ${p.body.vel.z}`);
+  ({ p, ctx } = swing()); const vy0 = p.body.vel.y;
+  const evs = run(p, ctx, h, { jumpPressed: true }, { jumpHeld: true, grappleHeld: true });
+  assert.equal(p.grapple, null); assert.ok(has(evs, 'grappleJump'));
+  assert.ok(p.body.vel.y > vy0 + TUNE.ropeJumpBoost * 0.8, `boost ${vy0} -> ${p.body.vel.y}`);
+});
+
+test('a ring in your aim cone wins over the wall behind it', () => {
+  const p = grounded(1), anchor = { id: 'r', pos: { x: 0, y: 8, z: -12 } };
+  const ctx = ctxOf({ anchors: [anchor], blocks: [floor, { ...wall, min: [-20, 0, -21], max: [20, 40, -20] }] });
+  const fwd = aimAt(p.body.pos, { x: 0.6, y: 8, z: -12 });
+  run(p, ctx, h, { grapplePressed: true, forward: fwd }, { grappleHeld: true, forward: fwd });
+  assert.equal(p.grapple.anchor, anchor);
+  assert.deepEqual(p.grapple.point, anchor.pos);
+});
+
+test('hookAim shows where the hook would catch: the wall under the crosshair, or nothing', () => {
+  const p = grounded(1), ctx = ctxOf({ blocks: [floor, { ...wall, min: [-20, 0, -21], max: [20, 40, -20] }] });
+  run(p, ctx, h, {}, { forward: aimAt(p.body.pos, { x: 0, y: 8, z: -20 }) });
+  assert.ok(p.hookAim && Math.abs(p.hookAim.z + 20) < 0.05, JSON.stringify(p.hookAim));
+  run(p, ctx, h, {}, { forward: { x: 0, y: 0.2, z: 0.98 } });           // facing away, at the sky
+  assert.equal(p.hookAim, null);
 });
