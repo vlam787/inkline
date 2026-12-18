@@ -15,7 +15,8 @@ export function createFilm() {
     g.putImageData(img, 0, 0);
     frames.push(`url(${c.toDataURL()})`);
   }
-  let acc = 0, frame = 0, irisAnim = null;
+  let acc = 0, frame = 0, irisAnim = null, strength = 0.6;
+  const vignette = $('vignette');
   const scratchLife = scratches.map(() => 0);
 
   function setIris(r) { iris.style.setProperty('--r', `${r}vmax`); }
@@ -27,6 +28,7 @@ export function createFilm() {
       irisAnim = { dir, t: 0, dur, then };
       if (reduced) { irisAnim.t = dur; }
     },
+    setStrength(k) { strength = k; grain.style.opacity = String(0.22 * k); vignette.style.opacity = String(0.35 + 0.65 * k); if (!k) flicker.style.opacity = '0'; },
     update(dt) {
       if (irisAnim) {
         irisAnim.t += dt;
@@ -39,11 +41,11 @@ export function createFilm() {
       acc = 0; frame = (frame + 1) % frames.length;
       grain.style.backgroundImage = frames[frame];
       grain.style.transform = `translate(${(Math.random() * 40) | 0}px,${(Math.random() * 40) | 0}px)`;
-      if (reduced) return;
-      flicker.style.opacity = (Math.random() * 0.04).toFixed(3);
+      if (reduced || !strength) return;
+      flicker.style.opacity = (Math.random() * 0.03 * strength).toFixed(3);
       scratches.forEach((s, i) => {
         if (scratchLife[i] > 0) { scratchLife[i]--; if (!scratchLife[i]) s.style.display = 'none'; }
-        else if (Math.random() < 0.03) { scratchLife[i] = 2 + (Math.random() * 4 | 0); s.style.left = `${(Math.random() * 100).toFixed(1)}%`; s.style.display = 'block'; }
+        else if (Math.random() < 0.03 * strength) { scratchLife[i] = 2 + (Math.random() * 4 | 0); s.style.left = `${(Math.random() * 100).toFixed(1)}%`; s.style.display = 'block'; }
       });
     },
   };

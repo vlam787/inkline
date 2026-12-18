@@ -11,9 +11,10 @@ function spring(s, target, dt, k = 120, c = 18) {
 }
 
 /** First-person camera: interpolated eye, head bob, landing dip, strafe lean, speed FOV. */
-export function createFpCam(camera) {
+/** opts: live settings (fov, speedFov, headBob). */
+export function createFpCam(camera, opts = { fov: 90, speedFov: true, headBob: 0.6 }) {
   let phase = 0, bobAmp = 0, speedK = 0;
-  const dip = { x: 0, v: 0 }, roll = { x: 0, v: 0 }, fov = { x: 88, v: 0 };
+  const dip = { x: 0, v: 0 }, roll = { x: 0, v: 0 }, fov = { x: opts.fov, v: 0 };
   let punch = 0;
 
   return {
@@ -29,7 +30,7 @@ export function createFpCam(camera) {
       const hs = Math.hypot(b.vel.x, b.vel.z);
       // head bob only when running on the ground
       const running = b.onGround && hs > 1 && !world.player.dash;
-      bobAmp = lerp(bobAmp, running ? Math.min(1, hs / 14) : 0, Math.min(1, dt * 10));
+      bobAmp = lerp(bobAmp, running ? Math.min(1, hs / 14) * opts.headBob : 0, Math.min(1, dt * 10));
       phase += hs * dt * 0.75;
       const bobY = reduced ? 0 : Math.abs(Math.sin(phase)) * 0.06 * bobAmp;
       const bobX = reduced ? 0 : Math.cos(phase) * 0.035 * bobAmp;
@@ -37,12 +38,12 @@ export function createFpCam(camera) {
       // lean into strafes: lateral speed relative to the view
       const rx = -Math.cos(yaw), rz = Math.sin(yaw);
       const lateral = b.vel.x * rx + b.vel.z * rz;
-      spring(roll, reduced ? 0 : Math.max(-0.06, Math.min(0.06, -lateral * 0.003)), dt, 90, 16);
+      spring(roll, reduced ? 0 : Math.max(-0.06, Math.min(0.06, -lateral * 0.003)) * opts.headBob, dt, 90, 16);
       speedK = lerp(speedK, Math.max(0, Math.min(1, (hs - 14) / 21)), Math.min(1, dt * 5));
       punch = Math.max(0, punch - dt * 6);
-      spring(fov, 88 + 22 * speedK + 6 * punch, dt, 140, 20);
+      spring(fov, opts.fov + (opts.speedFov ? 20 * speedK + 6 * punch : 0), dt, 140, 20);
 
-      camera.position.set(p.x + rx * bobX + shake.x, p.y + EYE + bobY + dip.x + shake.y, p.z + rz * bobX);
+      camera.position.set(p.x + rx * bobX + shake.x, p.y + EYE + bobY + dip.x * Math.max(0.3, opts.headBob) + shake.y, p.z + rz * bobX);
       camera.rotation.set(pitch, yaw + Math.PI, roll.x, 'YXZ');
       if (Math.abs(camera.fov - fov.x) > 0.01) { camera.fov = fov.x; camera.updateProjectionMatrix(); }
       return { speedK, bobPhase: phase, bobAmp };

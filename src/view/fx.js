@@ -13,10 +13,10 @@ function burstTex(word) {
   g.beginPath();
   for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, r = i % 2 ? 70 : 118 - (i % 4) * 10; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
   g.closePath();
-  g.fillStyle = '#fbf5e4'; g.fill(); g.lineWidth = 10; g.strokeStyle = '#16110c'; g.stroke();
+  g.fillStyle = '#ffd25a'; g.fill(); g.lineWidth = 10; g.strokeStyle = '#1a1220'; g.stroke();
   g.rotate(-0.15);
   g.font = '52px Rye, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.lineWidth = 8; g.strokeStyle = '#fbf5e4'; g.strokeText(word, 0, 4); g.fillStyle = '#16110c'; g.fillText(word, 0, 4);
+  g.lineWidth = 8; g.strokeStyle = '#fff4d8'; g.strokeText(word, 0, 4); g.fillStyle = '#b8302c'; g.fillText(word, 0, 4);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
@@ -27,8 +27,9 @@ export function createFx(scene) {
   const mat = {
     ink: new THREE.MeshBasicMaterial({ color: COL.ink }),
     white: new THREE.MeshBasicMaterial({ color: COL.white, transparent: true }),
-    paper: new THREE.MeshBasicMaterial({ color: COL.white, side: THREE.DoubleSide }),
+    paper: new THREE.MeshBasicMaterial({ color: COL.top, side: THREE.DoubleSide }),
   };
+  const paints = [COL.ink, COL.ink, COL.teal, COL.gold, COL.red, 0xb05aa8].map(c => new THREE.MeshBasicMaterial({ color: c }));
   let bursts = null;
   let shake = 0, trail = 0;
 
@@ -63,7 +64,7 @@ export function createFx(scene) {
         // splats fly away from the player so they never fill the view
         const out = at.clone().sub(P).setY(0); if (out.lengthSq() < 1e-6) out.set(0, 0, -1); out.normalize();
         const from = at.clone().addScaledVector(out, 1.2);
-        for (let i = 0; i < 14; i++) spawn(geo.blob, mat.ink, from, new THREE.Vector3(out.x * 9 + rnd(6), Math.random() * 8 + 2, out.z * 9 + rnd(6)), 0.04 + Math.random() * 0.07, 0.45 + Math.random() * 0.3);
+        for (let i = 0; i < 14; i++) spawn(geo.blob, paints[i % paints.length], from, new THREE.Vector3(out.x * 9 + rnd(6), Math.random() * 8 + 2, out.z * 9 + rnd(6)), 0.04 + Math.random() * 0.07, 0.45 + Math.random() * 0.3);
       }
     }
     if (e.type === 'slamLand') {

@@ -1,13 +1,26 @@
 // Cartoon sound effects, all synthesized: slide whistles, boings, bonks, xylophone, a sad trombone.
 export function createAudio() {
-  let ctx = null, master = null, noise = null;
+  let ctx = null, master = null, sfxBus = null, musicBus = null, noise = null;
+  const vol = { master: 0.8, sfx: 0.9, music: 0.7 };
+  const listeners = [];
+  function applyVolumes() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    master.gain.setTargetAtTime(vol.master * 0.9, t, 0.03);
+    sfxBus.gain.setTargetAtTime(vol.sfx * 0.5, t, 0.03);
+    musicBus.gain.setTargetAtTime(vol.music * 0.55, t, 0.03);
+  }
 
   function unlock() {
     try {
       if (!ctx) {
         ctx = new (window.AudioContext || window.webkitAudioContext)();
-        master = ctx.createGain(); master.gain.value = 0.45;
+        master = ctx.createGain();
         const comp = ctx.createDynamicsCompressor(); master.connect(comp).connect(ctx.destination);
+        sfxBus = ctx.createGain(); sfxBus.connect(master);
+        musicBus = ctx.createGain(); musicBus.connect(master);
+        applyVolumes();
+        for (const fn of listeners) fn(ctx, musicBus);
         noise = ctx.createBuffer(1, ctx.sampleRate * 0.6, ctx.sampleRate);
         const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       }
@@ -30,13 +43,13 @@ export function createAudio() {
       const lfo = ctx.createOscillator(), lg = ctx.createGain();
       lfo.frequency.value = vib; lg.gain.value = vibDepth; lfo.connect(lg).connect(o.frequency); lfo.start(t); lfo.stop(t + dur + 0.05);
     }
-    env(g, t, 0.01, vol, dur); o.connect(g).connect(master); o.start(t); o.stop(t + dur + 0.05);
+    env(g, t, 0.01, vol, dur); o.connect(g).connect(sfxBus); o.start(t); o.stop(t + dur + 0.05);
   }
   function hiss(ftype, f0, f1, dur, vol = 0.2, q = 1, delay = 0) {
     const t = ctx.currentTime + delay, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
     s.buffer = noise; f.type = ftype; f.Q.value = q;
     f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
-    env(g, t, 0.004, vol, dur); s.connect(f).connect(g).connect(master); s.start(t); s.stop(t + dur + 0.02);
+    env(g, t, 0.004, vol, dur); s.connect(f).connect(g).connect(sfxBus); s.start(t); s.stop(t + dur + 0.02);
   }
   /** a xylophone/wood-block note: bright triangle with a fast decay */
   const xylo = (f, delay = 0, vol = 0.22) => { tone('triangle', f, f, 0.22, vol, delay); tone('sine', f * 4, f * 4, 0.05, vol * 0.3, delay); };
@@ -62,6 +75,9 @@ export function createAudio() {
 
   return {
     unlock,
+    /** fn(ctx, musicBus) runs once the audio context exists */
+    onReady(fn) { if (ctx) fn(ctx, musicBus); else listeners.push(fn); },
+    setVolumes(v) { vol.master = v.masterVolume; vol.sfx = v.sfxVolume; vol.music = v.musicVolume; applyVolumes(); },
     play(name) { if (!ctx || ctx.state !== 'running' || !SFX[name]) return; try { SFX[name](); } catch { /* ignore */ } },
   };
 }

@@ -41,7 +41,10 @@ export function createHud() {
   }
 
   return {
-    update(world, camera, speedK, dt) {
+    update(world, camera, speedK, dt, opts = { speedLines: true, showSpeed: false }) {
+      const sp = $('speedo'); sp.style.display = opts.showSpeed ? 'block' : 'none';
+      if (opts.showSpeed) { const b = world.player.body.vel; sp.textContent = `${Math.round(Math.hypot(b.x, b.z) * 3.6)} km/h`; }
+      if (!opts.speedLines) speedK = 0;
       $('timer').textContent = fmt(world.time);
       $('medalLine').textContent = nextTarget(world.level, world.best);
       blobs.forEach((b, i) => b.classList.toggle('on', i < world.player.ink));

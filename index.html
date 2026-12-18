@@ -4,69 +4,80 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>INKLINE</title>
-<meta name="claude:search" content="INKLINE is a fast first-person speedrun action game drawn like a 1930s rubber-hose cartoon. You run, jump and dash-strike bouncing ink critters with your gloved cartoon hands, spending Ink on movement strokes to clear short levels as fast as possible for medals. Sepia black-and-white film look with grain, flicker and iris wipes. A parkour time-attack platformer.">
+<meta name="claude:search" content="INKLINE is a fast first-person speedrun action game drawn as a dark painted storybook with rubber-hose cartoon critters. You run, jump and dash-strike bouncing ink critters with your gloved cartoon hands, spending Ink on movement strokes to clear short levels as fast as possible for medals. Painted dusk storybook look with ink drips, a glowing ink sea, crooked spires, an orchestral soundtrack and full settings for mouse sensitivity, aim assist, field of view and volume. A parkour time-attack platformer.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Rye&family=Special+Elite&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Rye&family=Alegreya:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
 <style>
-:root{--paper:#efe4c8;--ink:#16110c;--shade:#d6c8a4;--white:#fbf5e4;color-scheme:light}
+:root{--night:#1d1430;--panel:#2a1d40;--panel2:#3a2a55;--gold:#e8b84a;--gold2:#ffd98a;--cream:#f8efdc;--red:#c8443c;--ink:#1a1220;--teal:#2fbfa0;color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);overflow:hidden;font:18px/1.4 "Special Elite","Courier New",monospace}
+html,body{margin:0;height:100%;background:var(--night);color:var(--cream);overflow:hidden;font:18px/1.4 "Alegreya","Georgia",serif}
 canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block}
 #hud{position:fixed;inset:0;pointer-events:none;user-select:none}
-#timer{position:absolute;top:12px;left:50%;transform:translateX(-50%);font:44px/1 "Rye",serif;letter-spacing:1px;color:var(--ink);text-shadow:0 0 6px var(--paper),2px 2px 0 var(--white)}
-#medalLine{position:absolute;top:62px;left:50%;transform:translateX(-50%);font-size:18px;background:var(--white);border:2px solid var(--ink);border-radius:999px;padding:0 12px}
-#ink{position:absolute;left:22px;bottom:20px;display:flex;gap:10px;align-items:center;background:var(--white);border:3px solid var(--ink);border-radius:999px;padding:6px 14px}
-#ink .lbl{font:20px "Rye",serif;margin-right:4px}
+.plate{background:linear-gradient(180deg,var(--panel2),var(--panel));border:3px solid var(--gold);box-shadow:0 0 0 2px var(--ink),0 6px 18px rgba(10,4,20,.55);color:var(--cream)}
+#timer{position:absolute;top:10px;left:50%;transform:translateX(-50%);font:46px/1 "Rye",serif;color:var(--gold2);-webkit-text-stroke:2px var(--ink);text-shadow:3px 3px 0 var(--ink),0 0 18px rgba(255,200,120,.35)}
+#medalLine{position:absolute;top:64px;left:50%;transform:translateX(-50%);font-size:17px;border-radius:999px;padding:0 14px}
+#speedo{position:absolute;top:96px;left:50%;transform:translateX(-50%);font:18px "Rye",serif;color:var(--cream);text-shadow:2px 2px 0 var(--ink);display:none}
+#ink{position:absolute;left:22px;bottom:20px;display:flex;gap:10px;align-items:center;border-radius:999px;padding:6px 16px}
+#ink .lbl{font:20px "Rye",serif;margin-right:4px;color:var(--gold2)}
 .blob{width:34px;height:34px;overflow:visible}
-.blob path{stroke:var(--ink);stroke-width:3;fill:var(--white);transition:fill .08s,transform .12s;transform-origin:50% 60%}
-.blob.on path{fill:var(--ink)}
+.blob path{stroke:var(--gold);stroke-width:3;fill:rgba(0,0,0,.25);transition:fill .08s;transform-origin:50% 60%}
+.blob.on path{fill:var(--teal);filter:drop-shadow(0 0 5px rgba(47,191,160,.8))}
 #ink.flash{animation:shake .2s}
 @keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
-#enemies{position:absolute;right:22px;bottom:20px;font-size:20px;background:var(--white);border:3px solid var(--ink);border-radius:999px;padding:6px 16px}
-#enemies b{font:26px "Rye",serif}
-#reticle{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px}
-#reticle i{position:absolute;background:var(--ink);border-radius:2px}
-#reticle i:nth-child(1){left:8px;top:0;width:2px;height:6px}#reticle i:nth-child(2){left:8px;bottom:0;width:2px;height:6px}
-#reticle i:nth-child(3){top:8px;left:0;height:2px;width:6px}#reticle i:nth-child(4){top:8px;right:0;height:2px;width:6px}
-#target{position:absolute;width:64px;height:64px;margin:-32px;display:none}
-#target svg{width:100%;height:100%;animation:spin 1.2s linear infinite}
-#target circle{fill:none;stroke:var(--ink);stroke-width:4;stroke-dasharray:12 7}
-#anchorMark{position:absolute;width:54px;height:54px;margin:-27px;display:none}
-#anchorMark circle{fill:none;stroke:var(--white);stroke-width:5}
-#anchorMark circle+circle{stroke:var(--ink);stroke-width:2.5;stroke-dasharray:6 6}
+#enemies{position:absolute;right:22px;bottom:20px;font-size:20px;border-radius:999px;padding:6px 18px}
+#enemies b{font:26px "Rye",serif;color:var(--gold2)}
+#reticle{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px}
+#reticle i{position:absolute;background:var(--cream);border-radius:2px;box-shadow:0 0 0 1.5px var(--ink)}
+#reticle i:nth-child(1){left:10px;top:0;width:2px;height:7px}#reticle i:nth-child(2){left:10px;bottom:0;width:2px;height:7px}
+#reticle i:nth-child(3){top:10px;left:0;height:2px;width:7px}#reticle i:nth-child(4){top:10px;right:0;height:2px;width:7px}
+#target{position:absolute;width:70px;height:70px;margin:-35px;display:none}
+#target svg{width:100%;height:100%;animation:spin 1.2s linear infinite;filter:drop-shadow(0 0 4px rgba(255,210,90,.9))}
+#target circle{fill:none;stroke:var(--gold2);stroke-width:4.5;stroke-dasharray:12 7}
+#anchorMark{position:absolute;width:56px;height:56px;margin:-28px;display:none}
+#anchorMark circle{fill:none;stroke:var(--ink);stroke-width:6}
+#anchorMark circle+circle{stroke:var(--teal);stroke-width:3;stroke-dasharray:6 6}
 @keyframes spin{to{transform:rotate(360deg)}}
-#hint{position:absolute;left:50%;bottom:82px;transform:translateX(-50%);max-width:min(640px,90vw);text-align:center;font-size:19px;background:var(--white);border:3px double var(--ink);border-radius:6px;padding:8px 16px;outline:2px solid var(--ink);outline-offset:3px}
-#flash{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%) rotate(-4deg);font:44px "Rye",serif;color:var(--white);-webkit-text-stroke:2px var(--ink);text-shadow:4px 4px 0 var(--ink);opacity:0;transition:opacity .2s}
-#speedlines{position:absolute;inset:0;opacity:0;background:repeating-conic-gradient(from 0deg at 50% 50%,transparent 0deg 5deg,rgba(22,17,12,.28) 5deg 5.5deg,transparent 5.5deg 12deg);-webkit-mask:radial-gradient(circle at 50% 50%,transparent 42%,#000 78%);mask:radial-gradient(circle at 50% 50%,transparent 42%,#000 78%)}
-/* the old-film treatment */
+#hint{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);max-width:min(640px,90vw);text-align:center;font-size:19px;border-radius:10px;padding:8px 18px}
+#flash{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%) rotate(-4deg);font:48px "Rye",serif;color:var(--gold2);-webkit-text-stroke:2px var(--ink);text-shadow:4px 4px 0 var(--ink);opacity:0;transition:opacity .2s}
+#speedlines{position:absolute;inset:0;opacity:0;background:repeating-conic-gradient(from 0deg at 50% 50%,transparent 0deg 5deg,rgba(255,236,200,.22) 5deg 5.5deg,transparent 5.5deg 12deg);-webkit-mask:radial-gradient(circle at 50% 50%,transparent 42%,#000 78%);mask:radial-gradient(circle at 50% 50%,transparent 42%,#000 78%)}
 #film{position:fixed;inset:0;pointer-events:none}
-#grain{position:absolute;inset:-50%;opacity:.16;mix-blend-mode:multiply;background-size:220px 220px}
-#vignette{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 50%,transparent 55%,rgba(40,28,14,.55) 100%)}
-#flicker{position:absolute;inset:0;background:#fff8e6;opacity:0}
-.scratch{position:absolute;top:0;bottom:0;width:1.5px;background:rgba(22,17,12,.35);display:none}
+#grain{position:absolute;inset:-50%;opacity:.13;mix-blend-mode:overlay;background-size:220px 220px}
+#vignette{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 50%,transparent 50%,rgba(20,8,32,.7) 100%)}
+#flicker{position:absolute;inset:0;background:#fff3dc;opacity:0}
+.scratch{position:absolute;top:0;bottom:0;width:1.5px;background:rgba(255,240,210,.25);display:none}
 #iris{position:fixed;inset:0;pointer-events:none;--r:150vmax;background:radial-gradient(circle at 50% 50%,transparent var(--r),var(--ink) calc(var(--r) + 1px))}
-.overlay{position:fixed;inset:0;display:none;place-items:center;background:rgba(239,228,200,.82);pointer-events:auto;padding:16px}
+.overlay{position:fixed;inset:0;display:none;grid-template-columns:minmax(0,1fr);place-items:safe center;background:radial-gradient(ellipse at 50% 40%,rgba(42,29,64,.55),rgba(14,8,24,.85));pointer-events:auto;padding:16px;overflow:auto}
 .overlay.show{display:grid}
-.card{background:var(--white);border:4px double var(--ink);outline:3px solid var(--ink);outline-offset:6px;border-radius:10px;padding:26px 30px;max-width:740px;width:100%;text-align:center;box-shadow:0 0 0 14px var(--paper),0 0 0 17px var(--ink)}
-h1{font:clamp(48px,10vw,96px)/1 "Rye",serif;margin:0;letter-spacing:3px;color:var(--white);-webkit-text-stroke:2.5px var(--ink);text-shadow:5px 5px 0 var(--ink)}
-.presents{font-size:17px;letter-spacing:4px;margin:0 0 4px}
-h2{font:38px/1.05 "Rye",serif;margin:0 0 10px}
-.sub{font-size:19px;margin:8px 0 18px}
+.card{background:linear-gradient(180deg,#33244c,#22183a);border:3px solid var(--gold);outline:2px solid var(--ink);outline-offset:4px;border-radius:16px;padding:26px 30px;max-width:760px;width:100%;text-align:center;box-shadow:0 0 0 9px #2a1d40,0 0 0 12px var(--gold),0 20px 60px rgba(0,0,0,.6)}
+h1{font:clamp(52px,11vw,104px)/1 "Rye",serif;margin:0;letter-spacing:3px;color:var(--gold2);-webkit-text-stroke:3px var(--ink);text-shadow:6px 6px 0 var(--ink),0 0 30px rgba(255,190,90,.45)}
+.presents{font:17px "Rye",serif;letter-spacing:5px;margin:0 0 6px;color:var(--teal)}
+h2{font:40px/1.05 "Rye",serif;margin:0 0 10px;color:var(--gold2);text-shadow:3px 3px 0 var(--ink)}
+.sub{font-size:20px;margin:8px 0 18px;font-style:italic}
 .levels{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));text-align:left}
-button{font:inherit;font-size:19px;color:var(--ink);background:var(--white);border:3px solid var(--ink);border-radius:12px;padding:10px 16px;cursor:pointer;min-height:44px;box-shadow:3px 3px 0 var(--ink)}
-button:hover,button:focus-visible{background:var(--shade);outline:none;transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}
+button{font:inherit;font-size:19px;color:var(--cream);background:linear-gradient(180deg,#4a3668,#33244c);border:3px solid var(--gold);border-radius:12px;padding:10px 16px;cursor:pointer;min-height:44px;box-shadow:0 4px 0 var(--ink)}
+button:hover,button:focus-visible{background:linear-gradient(180deg,#5d4582,#40305e);outline:2px solid var(--gold2);outline-offset:2px;transform:translateY(-1px)}
 .lv{display:grid;gap:2px}
-.lv .n{font:23px "Rye",serif}
+.lv .n{font:23px "Rye",serif;color:var(--gold2)}
 .lv .b{font-size:16px}
-.medal{display:inline-block;padding:0 8px;border-radius:999px;border:2px solid var(--ink);font-size:15px;margin-left:4px;background:var(--white)}
-.m-ace{background:var(--ink);color:var(--white)}.m-gold{background:var(--shade);font-weight:bold}
+.medal{display:inline-block;padding:0 8px;border-radius:999px;border:2px solid var(--gold);font-size:15px;margin-left:4px}
+.m-ace{background:var(--teal);color:var(--ink)}.m-gold{background:var(--gold);color:var(--ink)}.m-silver{background:#c9c3d6;color:var(--ink)}.m-bronze{background:#b0703c;color:var(--ink)}
 .keys{margin-top:18px;font-size:15px;columns:2 220px;text-align:left}
-.keys kbd{font:inherit;border:2px solid var(--ink);border-radius:6px;padding:0 6px;background:var(--paper)}
-.big{font:60px/1 "Rye",serif;margin:6px 0}
+.keys kbd{font:inherit;border:2px solid var(--gold);border-radius:6px;padding:0 6px;background:var(--ink);color:var(--gold2)}
+.big{font:62px/1 "Rye",serif;margin:6px 0;color:var(--gold2);text-shadow:3px 3px 0 var(--ink)}
 .row{display:flex;gap:12px;flex-wrap:wrap;margin-top:18px;justify-content:center}
 .note{font-size:16px;margin-top:10px}
-#loading{position:fixed;inset:0;display:grid;place-items:center;font:30px "Rye",serif;background:var(--paper)}
+#settings .card{max-width:820px;text-align:left}
+#settingsBody{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));margin-top:6px}
+fieldset{border:2px solid rgba(232,184,74,.6);border-radius:12px;padding:8px 14px 12px;margin:0}
+legend{font:20px "Rye",serif;color:var(--gold2);padding:0 6px}
+.set{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:10px;min-height:38px}
+.set .sn{font-size:17px}
+.set .sv{font-variant-numeric:tabular-nums;min-width:52px;text-align:right;color:var(--gold2)}
+.set input[type=range]{width:min(150px,32vw);accent-color:var(--gold)}
+.set input[type=checkbox]{width:22px;height:22px;accent-color:var(--teal);grid-column:2/4;justify-self:end}
+.set select{grid-column:2/4;justify-self:end;font:inherit;font-size:16px;background:var(--ink);color:var(--cream);border:2px solid var(--gold);border-radius:8px;padding:4px 8px;min-height:36px}
+#loading{position:fixed;inset:0;display:grid;place-items:center;font:30px "Rye",serif;background:var(--night);color:var(--gold2)}
 @media (prefers-reduced-motion:reduce){#speedlines,#flicker,.scratch{display:none}#target svg{animation:none}}
 </style>
 <script type="importmap">
@@ -77,7 +88,7 @@ button:hover,button:focus-visible{background:var(--shade);outline:none;transform
 </script>
 </head>
 <body>
-<div id="loading">winding the projector…</div>
+<div id="loading">raising the curtain…</div>
 <canvas id="game"></canvas>
 <div id="hud">
   <div id="speedlines"></div>
@@ -85,19 +96,20 @@ button:hover,button:focus-visible{background:var(--shade);outline:none;transform
   <div id="target"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="27"/></svg></div>
   <svg id="anchorMark" viewBox="0 0 54 54"><circle cx="27" cy="27" r="22"/><circle cx="27" cy="27" r="22"/></svg>
   <div id="timer">0:00.00</div>
-  <div id="medalLine"></div>
-  <div id="ink"><span class="lbl">Ink</span></div>
-  <div id="enemies">critters <b id="enemyCount">0</b></div>
-  <div id="hint"></div>
+  <div id="medalLine" class="plate"></div>
+  <div id="speedo"></div>
+  <div id="ink" class="plate"><span class="lbl">Ink</span></div>
+  <div id="enemies" class="plate">critters <b id="enemyCount">0</b></div>
+  <div id="hint" class="plate"></div>
   <div id="flash"></div>
 </div>
 <div id="film"><div id="grain"></div><div id="vignette"></div><div id="flicker"></div><div class="scratch"></div><div class="scratch"></div></div>
 <div id="iris"></div>
 <div id="menu" class="overlay">
   <div class="card">
-    <p class="presents">A SKETCHBOOK PICTURE</p>
+    <p class="presents">A TALE IN INK AND PAINT</p>
     <h1>INKLINE</h1>
-    <p class="sub">A rubber-hose run. Strike to move, move to strike, beat the clock.</p>
+    <p class="sub">Race through a forgotten storybook. Strike to move, move to strike, beat the clock.</p>
     <div class="levels" id="levelList"></div>
     <div class="keys">
       <div><kbd>WASD</kbd> move · <kbd>Mouse</kbd> look</div>
@@ -109,13 +121,21 @@ button:hover,button:focus-visible{background:var(--shade);outline:none;transform
       <div><kbd>R</kbd> restart · <kbd>Esc</kbd> pause</div>
       <div>Knock out critters for Ink. Strokes cost 1.</div>
     </div>
+    <div class="row"><button id="menuSettings">Settings</button></div>
   </div>
 </div>
 <div id="pause" class="overlay">
   <div class="card">
     <h2>Intermission</h2>
     <p class="sub">Click to keep running.</p>
-    <div class="row"><button id="resumeBtn">Resume</button><button id="pauseRestart">Restart (R)</button><button id="pauseMenu">Level select</button></div>
+    <div class="row"><button id="resumeBtn">Resume</button><button id="pauseRestart">Restart (R)</button><button id="pauseSettings">Settings</button><button id="pauseMenu">Level select</button></div>
+  </div>
+</div>
+<div id="settings" class="overlay">
+  <div class="card">
+    <h2>Settings</h2>
+    <div id="settingsBody"></div>
+    <div class="row"><button id="setBack">Done</button><button id="setReset">Reset to defaults</button></div>
   </div>
 </div>
 <div id="results" class="overlay">

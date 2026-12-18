@@ -1,12 +1,14 @@
 // Keyboard + mouse → InputFrame. Pressed flags are edge-triggered and cleared by frame().
-const SENS = 0.0022;
+const SENS = 0.0022; // radians per pixel at sensitivity 1
 const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyC', 'KeyE', 'KeyR', 'KeyN', 'Enter']);
 
-export function createInput(canvas) {
+/** settings: the live settings object (sensitivity, invertY, smoothing are read on every event). */
+export function createInput(canvas, settings = { sensitivity: 1, invertY: false, smoothing: 0 }) {
   const held = new Set();
   let pressed = {};
   const listeners = [];
   const st = { yaw: Math.PI, pitch: -0.08, locked: false };
+  const aim = { yaw: Math.PI, pitch: -0.08 }; // where the mouse has put the view; st follows it (smoothing)
   const press = k => { pressed[k] = true; };
 
   addEventListener('keydown', e => {
@@ -31,8 +33,10 @@ export function createInput(canvas) {
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   addEventListener('mousemove', e => {
     if (!st.locked) return;
-    st.yaw -= e.movementX * SENS;
-    st.pitch = Math.max(-1.2, Math.min(1.2, st.pitch - e.movementY * SENS));
+    const k = SENS * settings.sensitivity;
+    aim.yaw -= e.movementX * k;
+    aim.pitch = Math.max(-1.25, Math.min(1.25, aim.pitch - e.movementY * k * (settings.invertY ? -1 : 1)));
+    if (!settings.smoothing) { st.yaw = aim.yaw; st.pitch = aim.pitch; }
   });
   document.addEventListener('pointerlockchange', () => {
     st.locked = document.pointerLockElement === canvas;
@@ -47,7 +51,12 @@ export function createInput(canvas) {
       try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch { /* refused */ }
     },
     onLockChange: fn => listeners.push(fn),
-    frame() {
+    setView(yaw, pitch) { st.yaw = aim.yaw = yaw; st.pitch = aim.pitch = pitch; },
+    frame(dt = 1 / 60) {
+      if (settings.smoothing) {
+        const f = 1 - Math.pow(settings.smoothing * 0.92, dt * 60);
+        st.yaw += (aim.yaw - st.yaw) * f; st.pitch += (aim.pitch - st.pitch) * f;
+      } else { st.yaw = aim.yaw; st.pitch = aim.pitch; }
       const { yaw, pitch } = st;
       const fx = Math.sin(yaw), fz = Math.cos(yaw), rx = -Math.cos(yaw), rz = Math.sin(yaw);
       const f = (held.has('KeyW') ? 1 : 0) - (held.has('KeyS') ? 1 : 0);
