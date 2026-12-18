@@ -30,3 +30,12 @@ test('picks anchor in range', () => {
   const far = { id: 'a2', pos: { x: 0, y: 0, z: -26 } };
   assert.equal(pickAnchor(O, F, [far], []), null);
 });
+
+import { rayHit } from '../src/sim/targeting.js';
+test('rayHit returns the nearest hit fraction or null', () => {
+  const wall = { min: [-2, -2, 3], max: [2, 2, 4], kind: 'solid', id: 'w' };
+  const near = { min: [-2, -2, 1], max: [2, 2, 1.5], kind: 'solid', id: 'n' };
+  const t = rayHit({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 10 }, [wall, near]);
+  assert.ok(Math.abs(t - 0.1) < 1e-9, `t ${t}`);
+  assert.equal(rayHit({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -10 }, [wall]), null);
+});
