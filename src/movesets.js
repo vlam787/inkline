@@ -6,7 +6,7 @@
 //   sound: the layer the audio adds on a swing and a hit
 
 export const CUT_NAMES = ['sweep', 'diagonal', 'rising', 'backhand', 'thrust',
-  'rake', 'rakeUp', 'reap', 'overhead', 'hook', 'flick', 'stab', 'twirl', 'jab', 'cross', 'uppercut'];
+  'rake', 'rakeUp', 'reap', 'overhead', 'hook', 'flick', 'stab', 'twirl', 'jab', 'cross', 'uppercut', 'plunge', 'smash', 'homer'];
 
 export const MOVESETS = {
   blade: { cuts: ['sweep', 'diagonal', 'rising', 'backhand', 'thrust'], pair: 'sweep', guard: 'diagonal', dur: 0.13, arc: 0.12, sound: 'steel' },
@@ -16,6 +16,8 @@ export const MOVESETS = {
   lightblade: { cuts: ['twirl', 'sweep', 'rising', 'diagonal'], pair: 'twirl', guard: 'sweep', dur: 0.16, arc: 0.16, sound: 'hum' },
   kunai: { cuts: ['stab', 'flick', 'thrust', 'diagonal'], pair: 'stab', guard: 'flick', dur: 0.085, arc: 0.04, sound: 'needle' },
   fists: { cuts: ['jab', 'cross', 'uppercut'], pair: 'cross', guard: 'jab', dur: 0.075, arc: 0.03, sound: 'knuckle' },
+  mace: { cuts: ['smash', 'overhead', 'sweep', 'backhand'], pair: 'smash', guard: 'sweep', dur: 0.17, arc: 0.14, sound: 'mace' },
+  bat: { cuts: ['homer', 'backhand', 'diagonal', 'rising'], pair: 'homer', guard: 'backhand', dur: 0.18, arc: 0.2, sound: 'bat' },
 };
 
 export const movesetOf = id => MOVESETS[id] || MOVESETS.blade;

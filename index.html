@@ -113,16 +113,27 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block}
 .customBtn{display:inline-flex;align-items:center;gap:9px}.customBtn .dot{width:16px;height:16px;border-radius:50%;background:var(--red);border:1.5px solid var(--ink);box-shadow:inset 0 0 0 2px var(--paper)}
 #custom .card{max-width:860px}
 #customPreview{display:block;width:100%;height:210px;margin:6px 0 4px;background:radial-gradient(ellipse at 50% 60%,rgba(var(--red-rgb),.10),transparent 65%)}
-.customBody{display:grid;gap:14px;grid-template-columns:minmax(0,1fr) 250px;align-items:start}
-@media (max-width:720px){.customBody{grid-template-columns:minmax(0,1fr)}}
-.customBody .tip{margin:2px 0 8px;font-size:13px;color:var(--ink2)}
-.customBody .hand{display:grid;gap:6px;margin-bottom:12px}.customBody .hand>span{font:700 12px "JetBrains Mono",monospace;letter-spacing:2px;text-transform:uppercase}
+.ctabs{display:flex;gap:4px;border-bottom:2px solid var(--ink);margin:4px 0 8px}
+.ctab{font:700 12px "JetBrains Mono",monospace;letter-spacing:2px;text-transform:uppercase;padding:7px 14px;min-height:0;border:2px solid var(--ink);border-bottom:none;background:var(--paper2);box-shadow:none;margin-bottom:-2px}
+.ctab.on{background:var(--ink);color:var(--paper)}
+.cpane .tip{margin:2px 0 8px;font-size:13px;color:var(--ink2)}
+.cpane .hand{display:grid;gap:6px;margin-bottom:12px}.cpane .hand>span{font:700 12px "JetBrains Mono",monospace;letter-spacing:2px;text-transform:uppercase}
+.colourGrid{display:grid;gap:12px;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
+@media (max-width:760px){.colourGrid{grid-template-columns:minmax(0,1fr)}}
+.hwheel{width:140px;height:140px;cursor:crosshair;touch-action:none}
+.hpresets{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}.hpresets .preset{flex:none;width:18px;height:18px;min-height:0;min-width:0;box-sizing:border-box;border-radius:50%;border:1.5px solid var(--ink);cursor:pointer;padding:0}
+.hbtns{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}.hbtns .small.on{background:var(--ink);color:var(--paper)}
+.themeGrid{display:grid;gap:14px;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);align-items:start}
+@media (max-width:720px){.themeGrid{grid-template-columns:minmax(0,1fr)}}
+.themeList{display:grid;gap:8px}.themeList .wpn{display:grid;gap:2px;text-align:left;padding:10px 12px}.themeList .wpn small{font:500 11px/1.3 "JetBrains Mono",monospace;opacity:.75}
+.themeShot{margin:0;border:2px solid var(--ink);box-shadow:4px 4px 0 var(--red);background:var(--paper2)}.themeShot img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover}
+.themeShot figcaption{font:600 11px "JetBrains Mono",monospace;letter-spacing:1px;text-transform:uppercase;padding:6px 8px;border-top:2px solid var(--ink)}
+#custom .card:has([data-pane="theme"]:not([hidden])) #customPreview{display:none}
 .wpns{display:flex;flex-wrap:wrap;gap:6px}
 button.wpn{font-size:13px;padding:6px 10px;min-height:34px;box-shadow:none}
-.looks{margin-top:12px}.looks .wpn{display:grid;gap:2px;text-align:left;padding:8px 12px}.looks .wpn small{font:500 11px/1.3 "JetBrains Mono",monospace;opacity:.75;max-width:340px}
 button.wpn.on{background:var(--ink);color:var(--paper);box-shadow:3px 3px 0 var(--red)}
 button.small{font:600 12px "JetBrains Mono",monospace;padding:4px 10px;min-height:0;box-shadow:none}
-.customBody .colour{display:grid;gap:10px;justify-items:center}
+.cpane .colour{display:grid;gap:10px;justify-items:center}
 #accentWheel{width:180px;height:180px;cursor:crosshair;touch-action:none}
 .colour .bright{display:flex;align-items:center;gap:8px;font:500 12px "JetBrains Mono",monospace;color:var(--ink);width:100%}.colour .bright input{flex:1;accent-color:var(--red)}
 #accentPresets{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}#accentPresets .preset{flex:none;width:20px;height:20px;min-height:0;min-width:0;box-sizing:border-box;border-radius:50%;border:1.5px solid var(--ink);cursor:pointer;padding:0}
@@ -146,6 +157,28 @@ button.small{font:600 12px "JetBrains Mono",monospace;padding:4px 10px;min-heigh
 .rpBtns{display:flex;flex-wrap:wrap;gap:6px}.rpBtns button{min-height:34px;padding:5px 10px;font-size:13px}.rpBtns button.on{background:var(--ink);color:var(--paper)}#rpExit{margin-left:auto}
 .rules{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0}.rule{font:700 11px "JetBrains Mono",monospace;letter-spacing:1px;text-transform:uppercase;padding:3px 7px;border:1.5px solid var(--ink);background:var(--paper)}.rule.no{border-color:var(--red);color:var(--red);text-decoration:line-through}
 #ruleStrip{position:absolute;left:50%;top:86px;transform:translateX(-50%);justify-content:center}
+.rule.hot{background:var(--ink);color:var(--paper)}
+#blackout{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .8s;background:radial-gradient(circle at 50% 52%,transparent 0,transparent 14vmin,rgba(8,7,6,.82) 30vmin,rgba(8,7,6,.97) 60vmin)}
+#blackout.on{opacity:1}
+#cadence{position:fixed;inset:0;z-index:30;display:none;pointer-events:none;--flash:0}
+#cadence.show{display:block}
+#cadence::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 160px rgba(var(--red-rgb),calc(var(--flash)*1.6))}
+#cadenceCanvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.cdTop{position:absolute;left:24px;top:20px;display:flex;gap:10px;align-items:center;font:700 13px "JetBrains Mono",monospace;letter-spacing:1px;background:var(--paper);border:1.5px solid var(--ink);padding:5px 9px}
+.cdScoreBox{position:absolute;right:24px;top:18px;text-align:right;background:var(--paper);border:1.5px solid var(--ink);box-shadow:3px 3px 0 var(--red);padding:6px 12px;font-family:"Oxanium",sans-serif;font-variant-numeric:tabular-nums}
+.cdScoreBox b{display:block;font-size:44px;line-height:1;color:var(--ink)}.cdScoreBox span{font:700 14px "JetBrains Mono",monospace}
+.cdHp{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);width:min(420px,60vw);height:12px;border:2px solid var(--ink);background:var(--paper)}
+.cdHp i{display:block;height:100%;background:var(--red);transition:width .15s}
+.cdCombo{position:absolute;left:50%;bottom:52px;transform:translateX(-50%);font:700 26px "Oxanium",sans-serif;color:var(--ink);text-shadow:2px 2px 0 var(--paper)}
+.cdJudge{position:absolute;left:50%;top:34%;transform:translate(-50%,-50%) scale(.8);font:800 44px "Oxanium",sans-serif;letter-spacing:3px;opacity:0;transition:transform .12s,opacity .12s;color:var(--ink);text-shadow:3px 3px 0 var(--paper)}
+.cdJudge.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.cdJudge.perfect{color:var(--red)}.cdJudge.miss{color:#5a5752}
+.cdHint{position:absolute;left:50%;bottom:90px;transform:translateX(-50%);font:600 12px "JetBrains Mono",monospace;background:var(--paper);border:1.5px solid var(--ink);padding:6px 10px;opacity:0;transition:opacity .4s;white-space:nowrap}
+.cdHint.show{opacity:1}
+.cdResults{position:absolute;inset:0;display:none;place-items:center;background:rgba(232,230,225,.6);pointer-events:auto}
+.cdResults.show{display:grid}
+.cdGrade{font:800 120px/1 "Oxanium",sans-serif;color:var(--ink)}.cdGrade.gS{color:var(--red)}
+.cdStats{white-space:pre-line;font:600 14px/1.6 "JetBrains Mono",monospace}
 .pickOpts{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));text-align:left}.pickOpts button{display:grid;gap:4px;align-content:start}.pickOpts .n{font:700 20px "Oxanium",sans-serif}.pickOpts .b{font:500 13px/1.35 "JetBrains Mono",monospace;color:var(--ink2)}
 .pzText{font:500 18px/1.45 "Oxanium",sans-serif;max-width:46ch}
 .overlay{position:fixed;inset:0;display:none;grid-template-columns:minmax(0,1fr);place-items:safe center;background:rgba(232,230,225,.72);backdrop-filter:blur(6px);pointer-events:auto;padding:16px;overflow:auto}
@@ -258,6 +291,17 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
   <div id="nowPlaying" aria-live="polite"></div>
   <div id="flash"></div>
   <div id="ruleStrip" class="rules" hidden></div>
+  <div id="blackout" aria-hidden="true"></div>
+  <div id="cadence">
+    <canvas id="cadenceCanvas" aria-label="Cadence: the rhythm run"></canvas>
+    <div class="cdTop"><span id="cdSong"></span><span class="devTag">in development</span></div>
+    <div class="cdScoreBox"><b id="cdScore">0</b><span id="cdAcc">100.0%</span></div>
+    <div class="cdHp"><i id="cdHpFill"></i></div>
+    <div id="cdCombo" class="cdCombo"></div>
+    <div id="cdJudge" class="cdJudge"></div>
+    <div id="cdHint" class="cdHint">A / D change lane &middot; Click: strike orbs &middot; Space: jump to high orbs (and over walls) &middot; Slam: ground rings &middot; Hook (hold): long notes &middot; R restart &middot; Esc leave</div>
+    <div id="cdResults" class="cdResults"><div class="card"><h2>Cadence</h2><div id="cdGrade" class="cdGrade"></div><p id="cdStats" class="cdStats"></p><p id="cdBest" class="note"></p><div class="row"><button id="cdRetry">Again</button><button id="cdBack">Back to songs</button></div></div></div>
+  </div>
   <div id="replayBar" role="toolbar" aria-label="Replay">
     <div class="rpTop"><span id="rpWho"></span><span id="rpTime">0:00.00</span></div>
     <div class="rpTrack"><div id="rpFill"></div></div>
@@ -279,6 +323,7 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
     <div class="levels" id="puzzleList" hidden></div>
     <div class="levels" id="arenaList" hidden></div>
     <div class="levels" id="stormList" hidden></div>
+    <div class="levels" id="cadenceList" hidden></div>
     <div id="modeSoon" class="modeSoon" hidden><h3></h3><p></p><p class="next">Coming in the next updates.</p></div>
     <div class="pickers">
       <label class="jukebox"><span>♪ Music</span><select id="jukebox" aria-label="Music for the stages"></select></label>
@@ -293,6 +338,7 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
       <div><kbd data-act="slam">C</kbd> in air: Slam</div>
       <div><kbd data-act="grapple">E</kbd> (hold) Grappling hook, free: rings or any wall. Swing where you face; let go, or <kbd data-act="jump">Space</kbd> to jump off</div>
       <div>Shields: strike through with Ink, or Dash through</div>
+      <div><kbd data-act="inspect">I</kbd> inspect your weapons</div>
       <div><kbd data-act="restart">R</kbd> restart · <kbd>Esc</kbd> pause · keys can be changed in Settings</div>
       <div>Kills give Ink. Up Stroke, Dash and Slam cost 1.</div>
     </div>
@@ -310,25 +356,46 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
 <div id="custom" class="overlay">
   <div class="card">
     <h2>Customisation</h2>
-    <canvas id="customPreview" aria-label="Preview of what each hand holds"></canvas>
-    <div class="customBody">
-      <fieldset class="weapons"><legend>Weapons</legend>
-        <p class="tip">Looks only: every weapon strikes the same, so it never changes your times.</p>
-        <div class="hand"><span>Left hand</span><div id="wpnLeft" class="wpns"></div></div>
-        <div class="hand"><span>Right hand</span><div id="wpnRight" class="wpns"></div></div>
-        <button type="button" id="wpnSame" class="small">Left hand same as right</button>
-      </fieldset>
-      <fieldset class="colour"><legend>Colour</legend>
-        <canvas id="accentWheel" width="180" height="180" aria-label="Colour wheel: drag to pick the accent colour"></canvas>
-        <label class="bright">Brightness <input id="accentVal" type="range" min="10" max="100" value="88"></label>
-        <div id="accentPresets"></div>
-        <button type="button" id="accentReset" class="small">Back to red</button>
-      </fieldset>
+    <div class="ctabs" role="tablist" aria-label="Customisation">
+      <button type="button" role="tab" class="ctab on" data-tab="weapons" aria-selected="true">Weapons</button>
+      <button type="button" role="tab" class="ctab" data-tab="colours" aria-selected="false">Colours</button>
+      <button type="button" role="tab" class="ctab" data-tab="theme" aria-selected="false">Theme</button>
     </div>
-    <fieldset class="looks"><legend>Look</legend>
-      <p class="tip">How the world is drawn. Looks only.</p>
-      <div id="themePick" class="wpns"></div>
-    </fieldset>
+    <canvas id="customPreview" aria-label="Preview of what each hand holds"></canvas>
+    <section class="cpane" data-pane="weapons">
+      <p class="tip">Looks only: every weapon strikes the same, so it never changes your times.</p>
+      <div class="hand"><span>Left hand</span><div id="wpnLeft" class="wpns"></div></div>
+      <div class="hand"><span>Right hand</span><div id="wpnRight" class="wpns"></div></div>
+      <div class="wpns"><button type="button" id="wpnSame" class="small">Left hand same as right</button><button type="button" id="wpnSameR" class="small">Right hand same as left</button></div>
+    </section>
+    <section class="cpane" data-pane="colours" hidden>
+      <div class="colourGrid">
+        <fieldset class="colour"><legend>Game accent</legend>
+          <canvas id="accentWheel" width="180" height="180" aria-label="Colour wheel: drag to pick the accent colour"></canvas>
+          <label class="bright">Brightness <input id="accentVal" type="range" min="10" max="100" value="88"></label>
+          <div id="accentPresets"></div>
+          <button type="button" id="accentReset" class="small">Back to red</button>
+        </fieldset>
+        <fieldset class="colour hc" data-hand="L"><legend>Left weapon</legend>
+          <canvas class="hwheel" width="140" height="140" aria-label="Colour wheel for the left hand's weapon"></canvas>
+          <label class="bright">Brightness <input class="hval" type="range" min="10" max="100" value="88"></label>
+          <div class="hpresets"></div>
+          <div class="hbtns"><button type="button" class="small hfollow">Follow accent</button><button type="button" class="small hsame">Same as right hand</button></div>
+        </fieldset>
+        <fieldset class="colour hc" data-hand="R"><legend>Right weapon</legend>
+          <canvas class="hwheel" width="140" height="140" aria-label="Colour wheel for the right hand's weapon"></canvas>
+          <label class="bright">Brightness <input class="hval" type="range" min="10" max="100" value="88"></label>
+          <div class="hpresets"></div>
+          <div class="hbtns"><button type="button" class="small hfollow">Follow accent</button><button type="button" class="small hsame">Same as left hand</button></div>
+        </fieldset>
+      </div>
+    </section>
+    <section class="cpane" data-pane="theme" hidden>
+      <div class="themeGrid">
+        <div id="themePick" class="themeList"></div>
+        <figure class="themeShot"><img id="themeShot" alt="What the selected theme looks like" width="480" height="270"><figcaption id="themeCap"></figcaption></figure>
+      </div>
+    </section>
     <div class="row"><button id="customBack">Done</button></div>
   </div>
 </div>
@@ -344,7 +411,7 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
     <h2 id="pzTitle"></h2>
     <p id="pzText" class="pzText"></p>
     <div id="pzRules"></div>
-    <p class="note">Reach the gate. It is open from the start. A move you have used up just won't fire.</p>
+    <p class="note" id="pzGateNote">Reach the gate. It is open from the start. A move you have used up just won't fire.</p>
     <div class="row"><button id="pzStart">Start</button></div>
   </div>
 </div>

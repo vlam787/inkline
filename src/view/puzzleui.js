@@ -31,7 +31,7 @@ export function showPuzzleList(puzzles, bests, onPick) {
 
 /** the card before a puzzle starts; onStart runs on the click that captures the mouse */
 export function showPuzzleIntro(level, num, onStart) {
-  $('pzTitle').textContent = `Puzzle ${num}: ${level.name}`;
+  $('pzTitle').textContent = `Puzzle ${num}: ${level.name}`;  $('pzGateNote').hidden = false;
   $('pzText').textContent = level.puzzle.intro;
   const r = $('pzRules'); r.replaceChildren(ruleChips(level.puzzle.rules));
   $('pzStart').onclick = () => { $('puzzleIntro').classList.remove('show'); onStart(); };
@@ -64,9 +64,10 @@ export function showArenaList(arenas, bests, onPick) {
   });
 }
 export function showArenaIntro(level, best, onStart) {
-  $('pzTitle').textContent = `Survival: ${level.name}`;
-  $('pzText').textContent = 'Last as long as you can. You cannot kill them. Jump on their heads to bounce off; Slam onto one to launch high and daze the ones around it. Dashes recharge on their own. The hook lets go after a moment and needs a few seconds before it fires again. Spitters keep their distance and shoot.';
-  const r = $('pzRules'); r.replaceChildren(ruleChips(level.survival.rules));
+  $('pzTitle').textContent = `Survival: ${level.name}`; $('pzGateNote').hidden = true;
+  $('pzText').textContent = 'Last as long as you can against waves that keep growing. Strike and Deflect work, but each needs a moment to recharge, so pick your cuts. Touching one ends the run; only a Slam onto one bounces you off it. Watch for chargers winding up, splitters that burst in two and hunters that cut you off. The floor cracks and falls away, and about once a minute something happens. Do not stand still.';
+  const r = $('pzRules'); r.replaceChildren(el('div', 'rules'));
+  for (const t of ['Strike 1s cooldown', 'Deflect 1.6s cooldown', 'Slam 3.5s cooldown', 'Endless waves']) r.firstChild.append(el('span', 'rule', t));
   if (best) r.append(el('p', 'note', `Your longest: ${fmt(best)}`));
   $('pzStart').onclick = () => { $('puzzleIntro').classList.remove('show'); onStart(); };
   $('puzzleIntro').classList.add('show');
@@ -78,17 +79,23 @@ export function updateSurvivalStrip(world, SURV) {
   const S = world.surv, P = world.player;
   const hook = P.grapple ? `Hook ${Math.max(0, SURV.hookMax - S.hookT).toFixed(1)}s` : S.hookCd > 0 ? `Hook ${S.hookCd.toFixed(1)}s` : 'Hook ready';
   const dash = `Dash ${Math.floor(P.ink)}/${SURV.dashCharges}`;
-  const swarm = `Swarm ${world.enemies.filter(e => e.alive).length}`;
-  const key = hook + dash + swarm;
+  const slam = S.slamCd > 0 ? `Slam ${S.slamCd.toFixed(1)}s` : 'Slam ready';
+  const strike = S.strikeCd > 0 ? `Strike ${S.strikeCd.toFixed(1)}s` : 'Strike ready';
+  const deflect = S.deflectCd > 0 ? `Deflect ${S.deflectCd.toFixed(1)}s` : 'Deflect ready';
+  const wave = S.rest > 0 ? `Wave ${S.wave + 1} in ${Math.ceil(S.rest)}` : `Wave ${S.wave}`;
+  const kills = `Kills ${S.kills}`;
+  const key = wave + kills + strike + deflect + hook + dash + slam;
   if (key === lastS) return;
   lastS = key; strip.hidden = false; strip.replaceChildren(
-    el('span', `rule${S.hookCd > 0 && !P.grapple ? ' no' : ''}`, hook), el('span', `rule${P.ink < 1 ? ' no' : ''}`, dash), el('span', 'rule', swarm));
+    el('span', 'rule hot', wave), el('span', 'rule', kills),
+    el('span', `rule${S.strikeCd > 0 ? ' no' : ''}`, strike), el('span', `rule${S.deflectCd > 0 ? ' no' : ''}`, deflect),
+    el('span', `rule${S.slamCd > 0 ? ' no' : ''}`, slam), el('span', `rule${S.hookCd > 0 && !P.grapple ? ' no' : ''}`, hook), el('span', `rule${P.ink < 1 ? ' no' : ''}`, dash));
 }
 /** the results card, for a survival run */
-export function showSurvived(level, t, best, improved) {
+export function showSurvived(level, t, best, improved, wave = 0, kills = 0) {
   $('resTitle').textContent = `${level.name}: caught`;
   $('resTime').textContent = fmt(t);
-  $('resMedal').textContent = improved ? 'Your longest yet!' : '';
+  $('resMedal').textContent = (improved ? 'Your longest yet! ' : '') + (wave ? `Wave ${wave} \u00b7 ${kills} kills` : '');
   $('resBest').textContent = best ? `Longest: ${fmt(best)}` : '';
   $('resBoard').replaceChildren();
   $('resNext').style.display = 'none';

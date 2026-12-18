@@ -58,3 +58,47 @@ test('a kill cuts the nearest live enemy near the ghost, never one far away', ()
   assert.equal(enemyCutAt(es, { x: 0, y: 1, z: 0 }).id, 'b');
   assert.equal(enemyCutAt(es, { x: 0, y: 1, z: 60 }), null);
 });
+
+// ---- the grappling hook in replays ----
+import { parseGhost } from '../src/sim/ghost.js';
+test('a replay knows where the hook caught, so the rope can be drawn, even for a hook shorter than one sample', () => {
+  const rec = createRecorder(), dt = 1 / 120;
+  for (let k = 0; k < 120; k++) {
+    const t = k * dt, hooked = k >= 30 && k < 32;   // a 1/60 s tap on the floor: between two samples
+    if (k === 30) rec.hooks.push(t, 3, 0, -4);
+    recordGhost(rec, t, t, { x: 0, y: 1, z: -t * 8 }, 0, (hooked ? GF.grapple | GF.hook : 0) | GF.ground);
+  }
+  const g = parseGhost(JSON.parse(JSON.stringify(finishGhost(rec, 1))));
+  assert.deepEqual(g.hooks.slice(1), [3, 0, -4]);
+  const rp = createReplay(g); let seen = null;
+  for (let i = 0; i < 60 && !seen; i++) seen = stepReplay(rp, 1 / 60).hook;
+  assert.ok(seen, 'the rope shows');
+  assert.deepEqual(seen, { x: 3, y: 0, z: -4 });
+});
+
+test('an older replay with no hook points still shows a rope, aimed the way the hook pulled', () => {
+  // a v2 ghost: samples only. The runner is yanked down and forward at 0.5 s
+  const rec = createRecorder(), dt = 1 / 120; let v = { x: 0, y: 0, z: -6 }, p = { x: 0, y: 3, z: 0 };
+  for (let k = 0; k < 120; k++) {
+    const hooked = k >= 60 && k < 80;
+    if (k === 60) { v.y -= 6; v.z -= 5; }
+    p = { x: p.x + v.x * dt, y: p.y + v.y * dt, z: p.z + v.z * dt };
+    recordGhost(rec, k * dt, k * dt, p, 0, hooked ? GF.grapple : 0);
+  }
+  const g0 = finishGhost(rec, 1); delete g0.hooks;
+  const g = parseGhost(JSON.parse(JSON.stringify(g0)));
+  const floor = [{ kind: 'solid', min: [-20, -2, -40], max: [20, 0, 20] }];
+  const rp = createReplay(g, floor); let seen = null;
+  for (let i = 0; i < 60 && !seen; i++) seen = stepReplay(rp, 1 / 60).hook;
+  assert.ok(seen, 'a rope is guessed');
+  assert.ok(Math.abs(seen.y) < 0.05, `on the floor: ${seen.y}`); assert.ok(seen.z < p.z + 6, 'ahead of the runner');
+});
+
+test('a replay shows the run clock, with time taken off for bonus kills, not just how long it has played', () => {
+  const rec = createRecorder();
+  for (let k = 0; k <= 60; k++) { const t = k / 30; recordGhost(rec, t, t < 1 ? t : t - 2 > 0 ? t - 2 : 0, { x: 0, y: 1, z: -t }, 0, GF.ground); }
+  const rp = createReplay(finishGhost(rec, 0));
+  let r; for (let i = 0; i < 90; i++) r = stepReplay(rp, 1 / 60);   // 1.5 s in: clock was cut by 2 s at 1 s
+  assert.ok(Math.abs(r.clock - 0) < 0.05, `clock ${r.clock}`);
+  assert.ok(Math.abs(rp.t - 1.5) < 0.02);
+});

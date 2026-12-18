@@ -22,6 +22,7 @@ import { modeTrack, SURVIVAL_LATE } from './loops.js';
 import { setAccent, loadAccent, onAccent, applyCss } from './accent.js';
 import { createAccentUI } from './view/accentui.js';
 import { createCustomUI } from './view/customui.js';
+import { createCadence, showCadenceList } from './view/cadenceview.js';
 import { createModeTabs } from './view/modeui.js';
 import { movesetOf } from './movesets.js';
 import { createReplay, stepReplay, enemyCutAt, ghostEndTime, REPLAY_SPEEDS } from './sim/replay.js';
@@ -56,6 +57,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   const view = createScene(canvas);
   const cam = createFpCam(view.camera, settings);
   const arms = createViewmodel(view.M);
+  arms.onCue = name => audio.play(name);   // inspect sounds
   const film = createFilm();
   const fx = createFx(view.scene, view.camera);
   const motes = createMotes(view.scene);
@@ -125,6 +127,9 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     onWatch: (levelId, ghost, label) => { const i = ALL.findIndex(l => l.id === levelId); if (i >= 0) watch(i, ghost, label); } });
   let binds = loadBinds(storage);
   const input = createInput(canvas, settings, () => binds);
+  // Cadence: the rhythm run (in development), on its own canvas over the game
+  const cadence = createCadence({ input, music, audio, storage, onExit: () => { mode = 'menu'; openMenu(); } });
+  const playCadence = id => { hud.show('menu', false); mode = 'cadence'; input.lock(); cadence.start(id); };
   // the controls list on the menu shows your keys
   function showBinds() {
     for (const el of document.querySelectorAll('kbd[data-act]')) el.textContent = bindLabel(binds, el.dataset.act);
@@ -140,7 +145,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     if (!ghost) return;
     replayFrom = mode === 'results' ? 'results' : 'menu';
     rival = null; load(i);
-    replay = createReplay(ghost); replay.label = label; replay.from = replayFrom;
+    replay = createReplay(ghost, world.blocks); replay.label = label; replay.from = replayFrom;
     world.state = 'replay';
     mode = 'replay';
     try { document.exitPointerLock(); } catch { /* not locked */ }
@@ -163,19 +168,20 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     world.prevPos = { x: r.x, y: r.y, z: r.z }; b.pos = { x: r.x, y: r.y, z: r.z }; b.vel = r.vel;
     b.onGround = !!(r.flags & GF.ground);
     P.dash = r.flags & GF.dash ? {} : null; P.lunge = r.flags & GF.lunge ? {} : null; P.slamming = !!(r.flags & GF.slam);
-    world.time = replay.t; world.elapsed = replay.t;
+    P.grapple = r.hook ? { point: r.hook } : null;   // so the rope is drawn
+    world.time = r.clock ?? replay.t; world.elapsed = replay.t;   // the timer shows the run's clock: bonus kills take time off it
     for (const ev of r.events) {
       try {
         if (ev === 'kill') {
           const e = enemyCutAt(world.enemies, b.pos);
-          if (e) { e.alive = false; handle({ type: 'kill', enemy: e, via: 'lunge' }); }
-          if (!world.gateOpen && world.enemies.every(x => !x.alive || x.bonus)) { world.gateOpen = true; handle({ type: 'gateOpen' }); }
+          if (e) { e.alive = false; safely(handle, { type: 'kill', enemy: e, via: 'lunge' }); }
+          if (!world.gateOpen && world.enemies.every(x => !x.alive || x.bonus)) { world.gateOpen = true; safely(handle, { type: 'gateOpen' }); }
         } else if (ev === 'grapple' || ev === 'bonus') audio.play(ev);
-        else handle({ type: ev });
+        else safely(handle, { type: ev });
       } catch { /* a replayed event the effects could not draw: skip it */ }
     }
     const end = ghostEndTime(replay.g);
-    $('rpTime').textContent = `${fmt(Math.min(replay.t, end))} / ${fmt(end)}`;
+    $('rpTime').textContent = `${fmt(world.time)} / ${fmt(replay.g.time || end)}`;
     $('rpFill').style.width = `${(replay.t / end) * 100}%`;
     if (r.done && replay.speed) setSpeed(0);
     return r;
@@ -227,7 +233,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
 
   let shownFor = -1;
   function begin(i) {
-    audio.unlock();
+    audio.unlock(); document.getElementById('blackout')?.classList.remove('on');
     if (i !== world.index) load(i); else doRestart();
     applyGhostChoice();
     mode = 'play';
@@ -274,7 +280,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     clearTimeout(lockTimer);
     lockTimer = setTimeout(() => { if (mode === 'play' && !input.st.locked) playFree(); }, 400);
   }
-  input.onEscape(() => { if (mode === 'play' && !world.storm?.picking) showPause(); });
+  input.onEscape(() => { if (mode === 'play' && !world.storm?.picking) showPause(); else if (mode === 'cadence') cadence.exit(); });
   function openMenu() {
     mode = 'menu'; introFor = -1; hidePuzzleIntro(); hidePick();
     music.setMode('menu');
@@ -296,6 +302,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     showPuzzleList(PUZZLES, PUZZLES.map(l => loadBest(l.id, storage)), k => pick(LEVELS.length + k));
     showArenaList(ARENAS, ARENAS.map(a => loadSurvivalBest(a.id, storage)), k => pick(LEVELS.length + PUZZLES.length + k));
     showStormList(STORMS, STORMS.map(a => loadStormBest(a.id, storage)), k => pick(LEVELS.length + PUZZLES.length + ARENAS.length + k));
+    showCadenceList(TRACKS, storage, id => playCadence(id));
   }
   function finish() {
     mode = 'results';
@@ -343,6 +350,8 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   });
 
   const SOUND = new Set(['breakWall', 'deflectSwing', 'parry', 'grappleJump', 'pierce', 'jump', 'airJump', 'strike', 'kill', 'whiff', 'dash', 'slam', 'slamLand', 'stomp', 'breakFloor', 'grapple', 'blocked', 'death', 'gateOpen', 'finish', 'noInk', 'land', 'mantle', 'bonus']);   // rankUp is played above, only for the higher ranks
+  /** run an event handler; if it throws, log it and carry on, so the game never freezes on one bad event */
+  function safely(fn, e) { try { fn(e); } catch (err) { console.error('event', e?.type, err); } }
   function handle(e) {
     if (SOUND.has(e.type) && !e.quiet) audio.play(e.type);
     fx.onEvent(e, world);
@@ -356,7 +365,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
       for (const s of sides) audio.weapon(movesetOf(arms.weaponIn(s)).sound, hit);
     }
     if (e.type === 'noInk') hud.noInk();
-    if (e.type === 'forbidden') { audio.play('noInk'); hud.flash(world.level.puzzle.rules[e.move] === 0 ? `No ${MOVE_LABEL[e.move]}` : `Out of ${MOVE_LABEL[e.move]}`, 0.7); }
+    if (e.type === 'forbidden') { const rules = world.level.puzzle?.rules || world.level.survival?.rules || {}; audio.play('noInk'); hud.flash(rules[e.move] === 0 ? `No ${MOVE_LABEL[e.move]}` : `Out of ${MOVE_LABEL[e.move]}`, 0.7); }
     if (e.type === 'rankUp' && e.rank >= 3) audio.play('rankUp');
     if (e.type === 'gateOpen') hud.flash('EXIT OPEN', 1);
     if (e.type === 'bonus') hud.bonusFlash();
@@ -368,10 +377,19 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     } else if (e.type === 'death' && world.surv) {
       const t = world.time, best = loadSurvivalBest(world.level.id, storage), improved = saveSurvivalBest(world.level.id, t, storage);
       hud.flash(e.cause === 'fall' ? 'FELL' : 'CAUGHT', 1);
-      setTimeout(() => { if (mode !== 'play' || !world.surv || world.state !== 'dead') return; mode = 'results'; music.setMode('menu'); try { document.exitPointerLock(); } catch { /* not locked */ } showSurvived(world.level, t, improved ? t : best, improved); }, 900);
+      setTimeout(() => { if (mode !== 'play' || !world.surv || world.state !== 'dead') return; mode = 'results'; music.setMode('menu'); try { document.exitPointerLock(); } catch { /* not locked */ } showSurvived(world.level, t, improved ? t : best, improved, world.surv.wave, world.surv.kills); }, 900);
     } else if (e.type === 'death') { hud.flash(e.cause === 'fall' ? 'FELL' : 'HIT', 0.6); deadT = 0.5; film.iris('out', 0.4); }
     if (e.type === 'bounce') audio.play(e.big ? 'bounceBig' : 'bounce');
     if (e.type === 'hookSnap' || e.type === 'hookWait' || e.type === 'spit' || e.type === 'caught') audio.play(e.type);
+    if (e.type === 'slamWait' || e.type === 'strikeWait' || e.type === 'deflectWait') audio.play('hookWait');
+    // survival: waves, events, camping and the floor giving way
+    if (e.type === 'wave') { hud.flash(`WAVE ${e.n}`, 1.1); audio.play('rankUp'); }
+    if (e.type === 'waveClear') hud.flash('WAVE CLEAR', 1);
+    if (e.type === 'camping') { hud.flash('KEEP MOVING', 1.2); audio.play('surge'); }
+    if (e.type === 'surge') { hud.flash({ blackout: 'BLACKOUT', lowGravity: 'LOW GRAVITY', hunt: 'THE HUNT' }[e.kind] || 'SURGE', 1.4); audio.play('surge'); }
+    if (e.type === 'tileCrack') audio.play('tileCrack');
+    if (e.type === 'surge' || e.type === 'surgeEnd') $('blackout').classList.toggle('on', e.type === 'surge' && e.kind === 'blackout');
+    if (e.type === 'tileFall') audio.play('breakFloor');
     if (e.type === 'spawn' && Math.random() < 0.5) audio.play('spawn');
     if (e.type === 'bruteSpawn') moodSwitch(modeTrack('boss', world.storm.kills));
     if (e.type === 'kill' && e.enemy?.type === 'brute' && !world.enemies.some(x => x.alive && x.type === 'brute')) moodSwitch(modeTrack('storm', stormPick + 1 + world.storm.kills));
@@ -399,11 +417,13 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     const t = now / 1000;
     const inp = input.frame(dt);
+    if (mode === 'cadence') { safely(() => cadence.frame(dt, inp)); requestAnimationFrame(frame); return; }   // the rhythm run draws itself
     let rp = null;
     if (mode === 'replay') rp = replayFrame(dt);
     else if (mode === 'play') {
       if (inp.restart) doRestart();
-      for (const e of stepWorld(world, inp, dt)) handle(e);
+      if (inp.inspect && !world.paused) arms.inspect();
+      for (const e of stepWorld(world, inp, dt)) safely(handle, e);
       if (world.state === 'dead' && deadT > 0) { deadT -= dt; if (deadT <= 0) doRestart(); }
       if (world.state === 'finished') finish();
     } else if (mode === 'results') {

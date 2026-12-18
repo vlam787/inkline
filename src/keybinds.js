@@ -15,13 +15,14 @@ export const ACTIONS = [
   { id: 'slam', label: 'Slam' },
   { id: 'grapple', label: 'Grappling hook (hold)' },
   { id: 'restart', label: 'Restart' },
+  { id: 'inspect', label: 'Inspect weapons' },
 ];
 const IDS = new Set(ACTIONS.map(a => a.id));
 
 export const DEFAULT_BINDS = Object.freeze({
   forward: ['KeyW'], back: ['KeyS'], left: ['KeyA'], right: ['KeyD'],
   jump: ['Space'], strike: ['Mouse0'], dash: ['ShiftLeft', 'ShiftRight'], deflect: ['Mouse2'],
-  slam: ['KeyC'], grapple: ['KeyE'], restart: ['KeyR'],
+  slam: ['KeyC'], grapple: ['KeyE'], restart: ['KeyR'], inspect: ['KeyI'],
 });
 
 const RESERVED = new Set(['Escape']);   // pause / give back the mouse

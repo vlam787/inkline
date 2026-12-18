@@ -14,7 +14,7 @@ const H = TUNE.bodyHalf;
 function build(world) {
   const l = world.level;
   // keep the same block objects across restarts so anything bound to them (the view) stays valid
-  if (world.blocks && world.blocksOf === l) for (const b of world.blocks) delete b.broken;
+  if (world.blocks && world.blocksOf === l) for (const b of world.blocks) { delete b.broken; b.crack = 0; }
   else world.blocks = l.blocks.map(b => ({ id: b.id, kind: b.kind, min: [...b.min], max: [...b.max] }));   // movers get placed by initSurvival
   world.blocksOf = l;
   world.enemies = l.enemies.map((d, i) => createEnemy(d, `e${i}`));
@@ -121,6 +121,7 @@ export function stepWorld(world, input, frameDt) {
       if (e.type === 'kill') gf |= GF.kill | (e.enemy.bonus ? GF.bonus : 0);
       if (e.type === 'slamLand' && e.kills.length) gf |= GF.kill | (e.kills.some(k => k.bonus) ? GF.bonus : 0);
       if (e.type === 'airJump') gf |= GF.airJump;
+      if (e.type === 'grapple' && e.point) { gf |= GF.hook | GF.grapple; world.rec.hooks.push(world.elapsed, e.point.x, e.point.y, e.point.z); }
     }
     recordGhost(world.rec, world.elapsed, world.time, pos, Math.atan2(fw.x, fw.z), gf);
     const bv = world.player.body.vel;

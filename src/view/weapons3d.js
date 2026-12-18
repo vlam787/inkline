@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { makeInkMaterial } from './inkmat.js';
 import { accent } from '../accent.js';
 
@@ -36,6 +37,47 @@ function edgeStrip(points, w = 0.011, x = 0.0095) {
 }
 const V2 = (x, y) => new THREE.Vector2(x, y);
 const mesh = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return m; };
+const rbox = (w, h, d, r = 0.01) => new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2 - 1e-4, h / 2 - 1e-4, d / 2 - 1e-4));
+
+/**
+ * A closed ink fist, knuckles forward (-z), back of the hand up (+y), the wrist behind (+z). sx: 1 right, -1 left
+ * (the thumb goes on the inside). Used bare (fists) and under the claws.
+ */
+export function buildFist(M, sx = 1) {
+  const g = new THREE.Group(), add = (geo, x, y, z, mat = M.ink) => { const m = mesh(geo, mat, x, y, z); g.add(m); return m; };
+  add(rbox(0.084, 0.034, 0.07, 0.012), 0, 0.012, 0.012);                       // back of the hand
+  add(rbox(0.08, 0.036, 0.056, 0.014), 0, -0.02, 0.016);                        // palm
+  for (let i = 0; i < 4; i++) {
+    const x = sx * (-0.03 + i * 0.02), k = i === 3 ? 0.86 : 1;                 // index on the thumb side, little finger smallest
+    add(new THREE.SphereGeometry(0.0135 * k, 10, 8), x, 0.015, -0.024);        // knuckle
+    add(rbox(0.018 * k, 0.024, 0.03, 0.007), x, 0.004, -0.036);                // first joint, forward
+    add(rbox(0.018 * k, 0.03, 0.02, 0.007), x, -0.019, -0.045);                // folded down: the flat front of the fist
+  }
+  add(new THREE.SphereGeometry(0.017, 10, 8), -sx * 0.042, -0.02, -0.006);    // the thumb's root
+  add(new THREE.CapsuleGeometry(0.0115, 0.034, 4, 8).rotateZ(Math.PI / 2), -sx * 0.014, -0.034, -0.05);   // thumb across the front
+  add(new THREE.CylinderGeometry(0.028, 0.031, 0.06, 12).rotateX(Math.PI / 2), 0, -0.006, 0.065);         // wrist
+  return g;
+}
+
+/**
+ * An ink hand closed round a grip that runs along z through the origin: fingers wrapped round it, knuckles toward
+ * the edge (+y, a hammer grip, so a cut lands like a punch), the back of the hand on +x, the wrist below (-y).
+ * Built as a right hand; mirror it (scale.x = -1) for the left.
+ */
+export function buildGripHand(M) {
+  const g = new THREE.Group(), add = (geo, x, y, z) => { const m = mesh(geo, M.ink, x, y, z); g.add(m); return m; };
+  for (let i = 0; i < 4; i++) {
+    const z = -0.03 + i * 0.02, k = i === 3 ? 0.9 : 1;
+    const f = add(new THREE.TorusGeometry(0.027 * k, 0.0105 * k, 8, 18, Math.PI * 1.3), 0, 0, z); f.rotation.z = 0.55;   // finger, knuckle round the front to the palm
+    add(new THREE.SphereGeometry(0.0125 * k, 10, 8), 0.024, 0.022, z);         // knuckle
+  }
+  add(rbox(0.022, 0.064, 0.082, 0.009), 0.031, -0.006, 0.002);                 // back of the hand
+  add(rbox(0.032, 0.03, 0.074, 0.012), 0.006, -0.032, 0.006);                  // heel of the palm
+  const th = add(new THREE.TorusGeometry(0.026, 0.011, 8, 16, Math.PI * 0.7), 0, 0, -0.049); th.rotation.z = Math.PI * 1.05;   // thumb over the front
+  add(new THREE.CylinderGeometry(0.026, 0.03, 0.05, 12), 0.012, -0.058, 0.008); // wrist
+  return g;
+}
+
 // the angular ink guard at the wrist that most of them grow out of
 const guard = M => { const g = mesh(new THREE.OctahedronGeometry(0.05, 0), M.ink, 0, 0, 0.03); g.scale.set(0.9, 1.1, 1.6); return g; };
 
@@ -51,23 +93,26 @@ const BUILD = {
     for (const m of edgeStrip([...edge, V2(0.05, 0.041)])) { m.material = M.pale; G.add(m); }
     G.add(mesh(new THREE.BoxGeometry(0.012, 0.006, L * 0.6), M.accent, 0, 0.008, -L * 0.33));   // the accent fuller
     G.add(guard(M));
-    return { tip: L, base: 0.12 };
+    G.add(mesh(new THREE.CylinderGeometry(0.015, 0.016, 0.13, 10).rotateX(Math.PI / 2), M.ink, 0, 0, 0.1));   // the handle the fist closes on
+    G.add(mesh(new THREE.SphereGeometry(0.02, 10, 8), M.accent, 0, 0, 0.17));   // pommel
+    return { tip: L, base: 0.12, offset: -0.07 };
   },
-  claws(G, M) {
+  claws(G, M, sx) {
     // three long talons fanned slightly, off a knuckle plate in the accent
     const L = 0.46, s = new THREE.Shape();
     s.moveTo(0, -0.012); s.quadraticCurveTo(L * 0.6, -0.016, L, 0.05);   // the back curls up into the point
     s.quadraticCurveTo(L * 0.7, 0.03, 0, 0.014); s.closePath();
     const geo = slab(s, 0.006, 12), edge = new THREE.QuadraticBezierCurve(V2(L, 0.05), V2(L * 0.7, 0.03), V2(0.04, 0.015)).getPoints(10);
-    for (const [x, yaw] of [[-0.038, 0.07], [0, 0], [0.038, -0.07]]) {
-      const t = new THREE.Group(); t.position.set(x, 0, -0.04); t.rotation.y = yaw;
+    const talons = [];
+    for (const [x, yaw] of [[-0.022, 0.05], [0, 0], [0.022, -0.05]]) {
+      const t = new THREE.Group(); t.position.set(x, 0.012, -0.03); t.rotation.y = yaw; talons.push(t);
       t.add(new THREE.Mesh(geo, M.steel));
       for (const m of edgeStrip(edge, 0.008, 0.0065)) { m.material = M.pale; t.add(m); }
       G.add(t);
     }
-    G.add(mesh(new THREE.BoxGeometry(0.12, 0.045, 0.035), M.accent, 0, 0.004, -0.035));
-    G.add(mesh(new THREE.BoxGeometry(0.1, 0.06, 0.07), M.ink, 0, 0, 0.01));
-    return { tip: L + 0.04, base: 0.1 };
+    G.add(mesh(rbox(0.09, 0.012, 0.05, 0.005), M.accent, 0, 0.032, -0.004));   // the plate over the back of the hand
+    G.add(buildFist(M, sx));
+    return { tip: L + 0.04, base: 0.1, talons, fist: true };
   },
   scythe(G, M) {
     // a short haft, then a crescent hooking up and back toward you, edge on the inside of the curve
@@ -86,16 +131,20 @@ const BUILD = {
     return { tip: H + 0.03, base: 0.18, tipY: 0.12 };
   },
   karambit(G, M) {
-    // a short grip and a blade that hooks hard up toward the edge side, an accent ring at the pommel
-    G.add(mesh(new THREE.CylinderGeometry(0.018, 0.02, 0.13, 10).rotateX(Math.PI / 2), M.ink, 0, 0, -0.02));
+    // a small hooked claw: a short curved handle with a finger ring at its end, and a blade that bends like a
+    // talon toward the edge side, honed along the inside of the curve
+    const hs = new THREE.Shape();
+    hs.moveTo(-0.075, -0.016); hs.quadraticCurveTo(-0.02, -0.024, 0.03, -0.012); hs.lineTo(0.03, 0.014);
+    hs.quadraticCurveTo(-0.02, 0.004, -0.075, 0.012); hs.closePath();
+    G.add(new THREE.Mesh(slab(hs, 0.022, 10), M.ink));                                         // the handle
+    const ring = mesh(new THREE.TorusGeometry(0.019, 0.0055, 8, 24), M.accent, 0, -0.002, 0.098); ring.rotation.y = Math.PI / 2; G.add(ring);
     const s = new THREE.Shape();
-    s.moveTo(0.05, -0.02); s.quadraticCurveTo(0.28, -0.03, 0.33, 0.13);   // the spine curls up
-    s.quadraticCurveTo(0.24, 0.04, 0.05, 0.022); s.closePath();             // the inside is the edge
-    G.add(new THREE.Mesh(slab(s, 0.009, 16), M.steel));
-    const edge = new THREE.QuadraticBezierCurve(V2(0.33, 0.13), V2(0.24, 0.04), V2(0.07, 0.022)).getPoints(12);
-    for (const m of edgeStrip(edge, 0.009)) { m.material = M.pale; G.add(m); }
-    const ring = mesh(new THREE.TorusGeometry(0.03, 0.008, 8, 24), M.accent, 0, -0.01, 0.075); ring.rotation.y = Math.PI / 2; G.add(ring);
-    return { tip: 0.33, base: 0.08, tipY: 0.12 };
+    s.moveTo(0.028, -0.013); s.quadraticCurveTo(0.12, -0.022, 0.16, 0.06);   // the spine sweeps round into the point
+    s.quadraticCurveTo(0.1, 0.008, 0.03, 0.013); s.closePath();               // the edge on the inside of the hook
+    G.add(new THREE.Mesh(slab(s, 0.006, 16), M.steel));
+    const edge = new THREE.QuadraticBezierCurve(V2(0.16, 0.06), V2(0.1, 0.008), V2(0.035, 0.012)).getPoints(12);
+    for (const m of edgeStrip(edge, 0.007, 0.0045)) { m.material = M.pale; G.add(m); }
+    return { tip: 0.16, base: 0.05, tipY: 0.06, pivot: [0, -0.002, 0.098] };
   },
   lightblade(G, M) {
     // a ribbed hilt, and a blade that is nothing but light in the accent colour, with a soft haze round it
@@ -105,7 +154,7 @@ const BUILD = {
     G.add(mesh(new THREE.CylinderGeometry(0.026, 0.022, 0.03, 14).rotateX(Math.PI / 2), M.ink, 0, 0, -HILT + 0.05));   // the emitter
     const core = mesh(new THREE.CapsuleGeometry(0.018, L, 6, 12).rotateX(Math.PI / 2), M.glow, 0, 0, -HILT + 0.04 - L / 2); G.add(core);
     const haze = mesh(new THREE.CapsuleGeometry(0.042, L + 0.02, 6, 14).rotateX(Math.PI / 2), M.haze, 0, 0, core.position.z); haze.renderOrder = 2; G.add(haze);
-    return { tip: HILT - 0.04 + L, base: 0.2, glow: true };
+    return { tip: HILT - 0.04 + L, base: 0.2, glow: true, pivot: [0, 0, -0.02] };
   },
   kunai(G, M) {
     // a wrapped grip with a ring at the end and a leaf blade, honed both sides
@@ -117,15 +166,48 @@ const BUILD = {
     G.add(new THREE.Mesh(slab(s, 0.008, 12), M.steel));
     G.add(mesh(new THREE.BoxGeometry(0.004, 0.004, L - 0.1), M.pale, 0.006, 0, -(L + 0.05) / 2));   // the ridge
     G.add(mesh(new THREE.BoxGeometry(0.004, 0.004, L - 0.1), M.pale, -0.006, 0, -(L + 0.05) / 2));
-    return { tip: L, base: 0.08 };
+    return { tip: L, base: 0.08, pivot: [0, 0, -0.1] };
   },
-  fists(G, M) {
-    // a closed ink fist, knuckles forward, wrapped across them in the accent
-    G.add(mesh(new THREE.BoxGeometry(0.085, 0.075, 0.09), M.ink, 0, 0, -0.02));
-    for (let i = 0; i < 4; i++) G.add(mesh(new THREE.SphereGeometry(0.019, 10, 8), M.ink, -0.03 + i * 0.02, 0.012, -0.066));
-    G.add(mesh(new THREE.BoxGeometry(0.092, 0.03, 0.05), M.accent, 0, -0.012, -0.03));
-    const thumb = mesh(new THREE.CapsuleGeometry(0.014, 0.04, 4, 8).rotateZ(Math.PI / 2), M.ink, 0.01, -0.035, -0.05); G.add(thumb);
-    return { tip: 0.09, base: 0.0 };
+  fists(G, M, sx) {
+    // a closed ink fist, knuckles forward, wrapped across them and round the wrist in the accent
+    G.add(buildFist(M, sx));
+    G.add(mesh(rbox(0.088, 0.01, 0.026, 0.004), M.accent, 0, 0.03, -0.006));
+    G.add(mesh(new THREE.TorusGeometry(0.031, 0.006, 6, 20), M.accent, 0, -0.006, 0.05));
+    return { tip: 0.07, base: 0.0, fist: true };
+  },
+  mace(G, M) {
+    const TAU7 = Math.PI * 2 / 7;
+    // a short ink haft with an accent band under a flanged iron head and a spike on top
+    const H = 0.32;
+    G.add(mesh(new THREE.CylinderGeometry(0.017, 0.02, H + 0.1, 12).rotateX(Math.PI / 2), M.ink, 0, 0, -H / 2 + 0.05));
+    G.add(mesh(new THREE.SphereGeometry(0.024, 12, 8), M.ink, 0, 0, 0.1));                                       // pommel
+    for (const z of [0.06, -0.02]) G.add(mesh(new THREE.TorusGeometry(0.02, 0.005, 6, 16), M.accent, 0, 0, z));   // grip wraps
+    G.add(mesh(new THREE.CylinderGeometry(0.026, 0.022, 0.03, 12).rotateX(Math.PI / 2), M.accent, 0, 0, -H + 0.02));   // the band
+    const head = new THREE.Group(); head.position.z = -H - 0.08; G.add(head);
+    head.add(mesh(new THREE.SphereGeometry(0.068, 18, 14), M.steel));
+    for (let i = 0; i < 7; i++) {   // flanges round the head, each with a pale honed rim
+      const a = i * TAU7, f = new THREE.Mesh(rbox(0.016, 0.075, 0.15, 0.006), M.steel);
+      f.position.set(Math.cos(a) * 0.075, Math.sin(a) * 0.075, 0); f.rotation.z = a + Math.PI / 2; head.add(f);
+      const e = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.012, 0.13), M.pale); e.position.set(Math.cos(a) * 0.112, Math.sin(a) * 0.112, 0); e.rotation.z = a + Math.PI / 2; head.add(e);
+    }
+    head.add(mesh(new THREE.ConeGeometry(0.024, 0.09, 12).rotateX(-Math.PI / 2), M.steel, 0, 0, -0.11));   // the spike
+    head.add(mesh(new THREE.TorusGeometry(0.07, 0.008, 6, 24), M.accent, 0, 0, 0.07));                     // an accent collar under it
+    return { tip: H + 0.2, base: H - 0.02, offset: -0.06, pivot: [0, 0, -0.05] };
+  },
+  bat(G, M) {
+    // a heavy wooden bat, ink-dark, tapering from a fat barrel to a thin handle with a knob, accent tape on the grip
+    const L = 0.74, pts = [];
+    for (let i = 0; i <= 24; i++) {   // thin handle, a long smooth swell, a fat barrel and a rounded end
+      const t = i / 24, s = Math.min(1, Math.max(0, (t - 0.22) / 0.55)), sw = s * s * (3 - 2 * s);
+      const end = t > 0.94 ? Math.sqrt(Math.max(0, 1 - ((t - 0.94) / 0.06) ** 2)) : 1;
+      pts.push(V2(Math.max(0.004, (0.016 + sw * 0.036) * end), t * L));
+    }
+    const body = new THREE.LatheGeometry(pts, 18).rotateX(-Math.PI / 2);
+    G.add(mesh(body, M.ink, 0, 0, 0.08));
+    G.add(mesh(new THREE.CylinderGeometry(0.026, 0.022, 0.016, 16).rotateX(Math.PI / 2), M.ink, 0, 0, 0.09));   // the knob
+    for (let i = 0; i < 5; i++) G.add(mesh(new THREE.TorusGeometry(0.0185, 0.0045, 6, 16), M.accent, 0, 0, 0.06 - i * 0.022));   // grip tape
+    G.add(mesh(new THREE.CylinderGeometry(0.0475, 0.047, 0.05, 20, 1, true).rotateX(Math.PI / 2), M.pale, 0, 0, -0.5));     // a pale label stripe
+    return { tip: L, base: 0.42, offset: -0.06, pivot: [0, 0, -0.12] };
   },
 };
 
@@ -133,9 +215,11 @@ const BUILD = {
  * Build weapon `id` into a fresh group. Returns { group, tip, base, glow }: tip and base are Object3Ds inside the
  * group at the two ends of the swing's smear; glow is true for a weapon whose smear is the accent colour.
  */
-export function buildWeapon(id, M) {
-  const group = new THREE.Group(), f = BUILD[id] || BUILD.blade, o = f(group, M);
+export function buildWeapon(id, M, sx = 1) {
+  const group = new THREE.Group(), f = BUILD[id] || BUILD.blade, o = f(group, M, sx);
   const tip = new THREE.Object3D(); tip.position.set(0, o.tipY ?? 0, -o.tip); group.add(tip);
   const base = new THREE.Object3D(); base.position.set(0, 0.02, -o.base); group.add(base);
-  return { group, tip, base, glow: !!o.glow };
+  const offset = new THREE.Vector3(0, 0, o.offset || 0); group.position.copy(offset);
+  // pivot: what an inspect spins it about; talons: the claws' blades, to slide in and out; fist: it is its own hand
+  return { group, tip, base, glow: !!o.glow, offset, pivot: new THREE.Vector3(...(o.pivot || [0, 0, 0])), talons: o.talons || [], fist: !!o.fist };
 }

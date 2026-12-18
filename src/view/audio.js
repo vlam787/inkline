@@ -144,23 +144,61 @@ export function createAudio() {
   function hit(big = 1) {
     let i; do { i = Math.floor(Math.random() * KILLS.length); } while (i === lastHit && KILLS.length > 1);
     lastHit = i;
-    swish(0.22 * big);
-    click(0.5, R(1800, 2600));                         // the instant of contact
+    click(0.5, R(1800, 2600));                         // the instant of contact (the weapon brings its own swoosh)
     KILLS[i]();
     thump(R(85, 100), 32, 0.3, 0.75 * big);            // sub boom that you feel
     thump(R(150, 175), 70, 0.07, 0.4 * big, 0.002);     // tight punch on top of it
     duck(0.55, 0.3);
   }
 
-  /** each weapon's own layer over the shared swing/kill sound. hit: it connected (kill or pierce) */
+  /** air cut by something moving fast: band-passed noise that rises to a peak and falls away, loudest mid-swing */
+  function swoosh(f0, f1, f2, dur, vol, q = 1.2, delay = 0, dirty = false) {
+    const t = ctx.currentTime + delay, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = noise; s.playbackRate.value = R(0.9, 1.1); f.type = 'bandpass'; f.Q.value = q;
+    f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.45); f.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + dur * 0.4); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f).connect(g).connect(dirty ? grit() : sfxBus); s.start(t, Math.random()); s.stop(t + dur + 0.02);
+  }
+  /** a beam of light swung: detuned saws and a sub through a filter that opens as the pitch bends up and back */
+  function beam(f0, f1, f2, dur, vol, delay = 0) {
+    const t = ctx.currentTime + delay, lp = ctx.createBiquadFilter(), g = ctx.createGain();
+    lp.type = 'lowpass'; lp.Q.value = 3;
+    lp.frequency.setValueAtTime(700, t); lp.frequency.exponentialRampToValueAtTime(2600, t + dur * 0.45); lp.frequency.exponentialRampToValueAtTime(800, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + dur * 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    for (const [type, m] of [['sawtooth', 1], ['sawtooth', 1.012], ['square', 0.5], ['sine', 2]]) {
+      const o = ctx.createOscillator(); o.type = type;
+      o.frequency.setValueAtTime(f0 * m, t); o.frequency.exponentialRampToValueAtTime(f1 * m, t + dur * 0.45); o.frequency.exponentialRampToValueAtTime(f2 * m, t + dur);
+      o.connect(lp); o.start(t); o.stop(t + dur + 0.02);
+    }
+    lp.connect(g).connect(sfxBus);
+  }
+  /** energy spitting: a scatter of tiny clicks, a hiss and a mains buzz */
+  function crackle(dur, vol, delay = 0) {
+    for (let i = 0; i < 12; i++) click(vol * R(0.5, 1), R(2500, 9000), delay + R(0, dur));
+    sweep('highpass', 7000, 3500, dur, vol * 3, 1, delay, true, 0.1, 0.6);
+    tone('square', 120, 118, dur, vol * 0.25, delay);
+  }
+
+  /** each weapon's own sound: its swing (and on a hit, what it does as it connects) */
   const WEAPON_SFX = {
-    steel: hit => { ring(R(2300, 2700), hit ? 0.22 : 0.12, hit ? 0.07 : 0.035); sweep('highpass', R(5000, 6500), R(3000, 3800), 0.05, 0.25, 2); },
-    talon: hit => { for (let i = 0; i < 3; i++) crunchBurst(R(3200, 4200), 0.025, hit ? 0.5 : 0.3, i * 0.022, 3); },
-    reaper: hit => { sweep('lowpass', R(250, 320), R(1100, 1400), 0.26, 0.45, 3, 0, false, 0.5, 0.4); if (hit) { ring(R(520, 600), 0.35, 0.1, 0.03); gut(R(50, 58), 0.18, 0.35, 0.02); } },
-    hooked: hit => { sweep('bandpass', R(1200, 1500), R(4800, 5600), 0.07, 0.3, 4); click(0.35, R(3800, 4400), 0.04); if (hit) ring(R(3000, 3400), 0.08, 0.04, 0.03); },
-    hum: hit => { tone('sawtooth', R(95, 110), R(150, 170), 0.22, hit ? 0.12 : 0.08, 0, 30, 8); tone('sine', R(190, 220), R(300, 340), 0.22, 0.1); if (hit) for (let i = 0; i < 4; i++) click(0.25, R(5000, 8000), i * 0.02); },
-    needle: hit => { sweep('bandpass', R(6000, 7000), R(9000, 10500), 0.04, 0.3, 6); if (hit) ring(R(4200, 4800), 0.05, 0.05); },
-    knuckle: hit => { thump(R(140, 170), 60, 0.08, hit ? 0.7 : 0.35); sweep('lowpass', R(1800, 2400), R(500, 700), 0.05, hit ? 0.5 : 0.25, 1, 0, true, 0.03, 0.8); },
+    // blade: a clean airy whoosh with a thin high edge over it; a hit rings the steel
+    steel: hit => { swoosh(R(600, 800), R(2200, 2800), R(800, 1000), 0.2, 0.55, 1.3); swoosh(R(3000, 3600), R(6500, 8000), R(3500, 4200), 0.15, 0.16, 2.2, 0.01); if (hit) ring(R(2400, 2800), 0.16, 0.05, 0.02); },
+    // claws: three quick slashes one after another, and a rake of scratches on a hit
+    talon: hit => { for (let i = 0; i < 3; i++) swoosh(R(1400, 1800), R(4200, 5200), R(2000, 2400), 0.085, 0.32, 2, i * 0.032); if (hit) for (let i = 0; i < 3; i++) crunchBurst(R(3000, 4000), 0.03, 0.45, 0.02 + i * 0.025, 3); },
+    // scythe: a deep, slow reaping whoom
+    reaper: hit => { swoosh(R(220, 280), R(850, 1000), R(260, 320), 0.34, 0.75, 0.9); swoosh(R(1500, 1800), R(3200, 3800), R(1400, 1700), 0.3, 0.16, 1.5, 0.02); if (hit) { ring(R(520, 600), 0.35, 0.08, 0.03); gut(R(50, 58), 0.18, 0.35, 0.02); } },
+    // karambit: a short whip of a cut
+    hooked: hit => { swoosh(R(1500, 1900), R(5500, 6500), R(2600, 3000), 0.1, 0.42, 2.6); click(0.2, R(4000, 4600), 0.05); if (hit) ring(R(3000, 3400), 0.08, 0.04, 0.03); },
+    // light blade: a humming beam that bends up in pitch as it swings, and spits when it connects
+    hum: hit => { beam(R(85, 95), R(140, 160), R(80, 90), 0.3, hit ? 0.16 : 0.12); swoosh(R(300, 400), R(1200, 1500), R(350, 450), 0.26, 0.2, 1.2); if (hit) crackle(0.18, 0.2, 0.02); },
+    // kunai: a thin, fast zip
+    needle: hit => { swoosh(R(3500, 4200), R(9000, 10500), R(5500, 6500), 0.075, 0.34, 3.5); if (hit) ring(R(4200, 4800), 0.05, 0.05); },
+    // fists: a low whump of air, and a meaty punch on a hit
+    // mace: a heavy, low whoom; a hit is a dull iron clang with a thud under it
+    mace: hit => { swoosh(R(160, 210), R(600, 750), R(200, 260), 0.3, 0.8, 0.8); swoosh(R(900, 1100), R(2000, 2400), R(900, 1100), 0.26, 0.14, 1.4, 0.02); if (hit) { thump(R(90, 110), 40, 0.16, 0.9); ring(R(380, 440), 0.25, 0.07, 0.01); crunchBurst(R(700, 900), 0.06, 0.4, 0.01, 1); } },
+    // bat: a round, hollow swish; a hit is the crack of wood
+    bat: hit => { swoosh(R(320, 400), R(1300, 1600), R(380, 460), 0.22, 0.6, 1.0); if (hit) { click(0.6, R(1800, 2200)); ring(R(650, 750), 0.12, 0.12, 0.003); thump(R(170, 200), 90, 0.06, 0.5); } },
+    knuckle: hit => { swoosh(R(350, 450), R(1100, 1400), R(450, 550), 0.11, 0.45, 1.1); if (hit) { thump(R(130, 160), 55, 0.1, 0.8); crunchBurst(R(600, 800), 0.05, 0.6, 0.005, 0.9); } },
   };
 
   const SFX = {
@@ -170,8 +208,28 @@ export function createAudio() {
     land: () => { thump(R(85, 100), 40, 0.12, 0.45); sweep('lowpass', 500, 100, 0.08, 0.15); },
     strike: () => { thump(R(100, 120), 60, 0.08, 0.3); sweep('bandpass', R(600, 900), R(2500, 3500), 0.12, 0.2, 2); },   // the lunge launching
     kill: () => hit(1),
-    whiff: () => swish(0.2),
-    deflectSwing: () => { swish(0.18); sweep('bandpass', R(900, 1200), R(3500, 4500), 0.08, 0.12, 3); },
+    whiff: () => {},   // the weapon's own swoosh is the whole sound of a miss
+    deflectSwing: () => { sweep('bandpass', R(900, 1200), R(3500, 4500), 0.08, 0.12, 3); },
+    // ---- inspect ----
+    inspectWhoosh: () => swoosh(500, 1600, 600, 0.22, 0.25, 1.2),
+    spinWhoosh: () => swoosh(900, 2600, 1100, 0.14, 0.22, 1.6),
+    shing: () => { swoosh(4000, 9000, 6000, 0.25, 0.12, 3); ring(R(2600, 3000), 0.5, 0.05); ring(R(3900, 4300), 0.35, 0.03, 0.04); },
+    clang: () => { click(0.35, 2000); ring(R(1100, 1300), 0.6, 0.09); ring(R(1700, 1900), 0.4, 0.05, 0.005); thump(160, 80, 0.06, 0.3); },
+    snikt: () => { click(0.4, 3500); swoosh(2500, 7500, 5000, 0.09, 0.3, 3); ring(R(3300, 3700), 0.3, 0.06, 0.03); },
+    clawsIn: () => { swoosh(6000, 2500, 1500, 0.1, 0.22, 3); click(0.25, 1800, 0.08); },
+    scrape: () => { sweep('bandpass', R(3000, 3500), R(5000, 6000), 0.22, 0.9, 4, 0, true, 0.3, 0.6); ring(R(3800, 4200), 0.2, 0.03, 0.05); },
+    catch: () => { click(0.3, 1600); thump(180, 90, 0.05, 0.3); },
+    beamSpin: () => beam(80, 170, 85, 0.35, 0.13),
+    beamHum: () => beam(90, 100, 90, 0.6, 0.1),
+    beamClash: () => { crackle(0.3, 0.25); beam(110, 90, 100, 0.4, 0.14); click(0.4, 2500); duck(0.3); },
+    beamCrackle: () => crackle(0.35, 0.18),
+    thud: () => { thump(R(80, 95), 35, 0.25, 0.9); crunchBurst(R(500, 650), 0.05, 0.35, 0.01, 1); },
+    heavyClang: () => { thump(R(100, 120), 45, 0.14, 0.7); ring(R(420, 480), 0.5, 0.1); ring(R(690, 740), 0.35, 0.06, 0.004); click(0.4, 1600); },
+    woodTap: () => { click(0.35, R(1300, 1500)); ring(R(600, 680), 0.08, 0.06); },
+    woodKnock: () => { click(0.55, R(1700, 1900)); ring(R(700, 760), 0.14, 0.1); thump(R(180, 200), 100, 0.05, 0.4); },
+    crack: () => { click(0.35, R(1100, 1400)); click(0.25, R(800, 1000), 0.025); },
+    fistBump: () => { thump(R(150, 170), 70, 0.08, 0.6); sweep('lowpass', 2000, 500, 0.05, 0.3, 1, 0, true, 0.05, 0.8); },
+    fistBumpBig: () => { thump(120, 45, 0.18, 0.9); sweep('lowpass', 2500, 400, 0.08, 0.5, 1, 0, true, 0.05, 0.8); duck(0.3); },
     parry: () => { click(0.45, R(2800, 3400)); ring(R(1700, 2100), 0.25, 0.07); thump(150, 70, 0.06, 0.3); },
     dash: () => {
       sweep('bandpass', R(300, 450), R(4000, 6000), 0.2, 0.18, 2.5);
@@ -202,6 +260,13 @@ export function createAudio() {
     bounceBig: () => { thump(110, 40, 0.3, 0.9); sweep('bandpass', 300, 4200, 0.3, 0.4, 2); ring(R(700, 800), 0.4, 0.1); duck(0.4, 0.25); },
     hookSnap: () => { click(0.5, 3200); sweep('highpass', 4000, 1200, 0.12, 0.3, 4); tone('square', 900, 300, 0.08, 0.05); },
     hookWait: () => { click(0.25, 700); },
+    // Cadence: a crisp tick for a hit, softer for a Good, a dull thud for a miss, a crunch for a wall
+    cadHit: () => { click(0.45, R(3200, 3600)); tone('triangle', 1320, 1320, 0.05, 0.08); },
+    cadGood: () => { click(0.3, R(2200, 2500)); tone('triangle', 880, 880, 0.04, 0.05); },
+    cadMiss: () => { thump(R(90, 110), 60, 0.08, 0.3); },
+    cadBump: () => { crunchBurst(R(700, 900), 0.1, 0.7); thump(80, 40, 0.2, 0.6); },
+    tileCrack: () => { crackle(0.6, 0.22); thump(R(70, 90), 40, 0.3, 0.35); sweep('lowpass', 900, 200, 0.5, 0.12, 2, 0, true); },   // a floor tile giving way
+    surge: () => { sweep('bandpass', 180, 1600, 0.7, 0.3, 3); tone('sawtooth', 110, 55, 0.6, 0.06); ring(R(300, 340), 0.6, 0.05); },     // an event, or "keep moving"
     spawn: () => { sweep('lowpass', 200, 900, 0.25, 0.08, 4, 0, true, 0.6, 0.3); },
     spit: () => { sweep('bandpass', 1800, 600, 0.12, 0.18, 5); tone('triangle', 520, 260, 0.1, 0.05); },
     caught: () => { crunchBurst(R(900, 1200), 0.12, 0.9); gut(60, 0.3, 0.5); },

@@ -39,7 +39,7 @@ export function createBoard(cfg, fetchImpl = globalThis.fetch) {
       if (!n || !IDS.has(level) || !(time > 0 && time < 3600)) return { ok: false, reason: 'invalid' };
       const row = { level, name: n, time: Math.round(time * 1000) / 1000, medal, rank, combo: Math.max(0, Math.min(999, combo | 0)) };
       const g = ghost && parseGhost(ghost);
-      if (g) row.ghost = { v: g.v, time: g.time, f: g.f };   // the replay, so others can race it
+      if (g) row.ghost = { v: g.v, time: g.time, f: g.f, hooks: g.hooks };   // the replay, so others can race it
       try {
         const res = await fetchImpl(`${url}/rest/v1/runs`, { method: 'POST', headers: { ...headers, Prefer: 'return=minimal' }, body: JSON.stringify(row) });
         return res.ok ? { ok: true } : { ok: false, reason: 'rejected' };

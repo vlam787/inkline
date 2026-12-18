@@ -35,7 +35,7 @@ function hashRand(a, b) { let h = (a * 374761393 + b * 668265263) | 0; h = (h ^ 
 export function createMusic(audio) {
   let ctx = null, drums = null, synth = null, pump = null, verbIn = null, muffle = null, out = null, noise = null, drive = null, bassF = null, delayIn = null;
   let mode = 'off', intensity = 0, step = 0, nextT = 0, timer = 0, errors = 0, seed = Math.floor(Math.random() * 1e6);
-  let T = TRACKS[0], K = kitOf(T), CHS = chordsOf(T), STEP = 60 / T.bpm / 4, echo = null;
+  let T = TRACKS[0], K = kitOf(T), CHS = chordsOf(T), STEP = 60 / T.bpm / 4, echo = null, startAt = null;
   let ARP = ARPS.updown;
 
   audio.onReady((c, bus) => {
@@ -435,6 +435,7 @@ export function createMusic(audio) {
     const now = ctx.currentTime;
     if (nextT < now) nextT = now + 0.05;
     while (nextT < now + LOOKAHEAD) {
+      if (step === 0) startAt = nextT;   // when the song's first beat sounds: Cadence keeps time from it
       try { schedule(step, nextT + (step % 2 ? K.swing * STEP : 0)); } catch (e) { errors++; if (errors < 3) console.warn('music:', e); }
       step++; nextT += STEP;
     }
@@ -444,7 +445,7 @@ export function createMusic(audio) {
     setMode(m) {
       if (m === mode) return;
       // starting a level restarts the track from the top; leaving pause carries on
-      if (m === 'play' && mode !== 'pause') { step = 0; seed = Math.floor(Math.random() * 1e6); }
+      if (m === 'play' && mode !== 'pause') { step = 0; startAt = null; seed = Math.floor(Math.random() * 1e6); if (ctx) nextT = ctx.currentTime + 0.05; }
       if (m === 'menu' && mode !== 'menu') step = 0;
       mode = m; applyMode();
     },
@@ -456,9 +457,11 @@ export function createMusic(audio) {
       T = t; K = kitOf(T); ARP = ARPS[K.arp] || ARPS.updown; CHS = chordsOf(T); STEP = 60 / T.bpm / 4;
       if (echo && ctx) echo.delayTime.setValueAtTime(STEP * K.echo, ctx.currentTime);
       if (verbIn && ctx) verbIn.gain.setTargetAtTime(K.space, ctx.currentTime, 0.1);
-      if (restart) { step = 0; seed = Math.floor(Math.random() * 1e6); if (ctx) nextT = ctx.currentTime + 0.05; }
+      if (restart) { step = 0; startAt = null; seed = Math.floor(Math.random() * 1e6); if (ctx) nextT = ctx.currentTime + 0.05; }
     },
     get track() { return T; },
+    /** seconds into the song, by the audio clock (negative just before it starts); null with no sound running */
+    songTime() { if (!ctx || ctx.state !== 'running' || startAt === null) return null; return ctx.currentTime - startAt - (ctx.outputLatency || ctx.baseLatency || 0); },
     stop() { clearInterval(timer); },
     /** for checking in the console: is the track running? `jump(bar)` skips to a bar to audition a section */
     debug: () => {

@@ -1,0 +1,110 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { TRACKS } from '../src/tracks.js';
+import { makeChart, createRun, stepRun, laneX, JUDGE, gradeOf, loadCadenceBest, saveCadenceBest, NOTE_TYPES } from '../src/sim/cadence.js';
+
+const idle = (o = {}) => ({ move: { x: 0, z: 0 }, strikePressed: false, jumpPressed: false, slamPressed: false, grapplePressed: false, grappleHeld: false, ...o });
+const mem = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
+
+/** play a chart with a perfect bot: in the right lane early, each press exactly on time */
+function autoplay(chart, { offset = 0, lanes = true } = {}) {
+  const run = createRun(chart), dt = 1 / 240, evs = [];
+  let hold = null;
+  for (let t = 0; t < chart.length + 1.5 && !run.over; t += dt) {
+    const next = run.notes.find(n => !n.done && n.type !== 'barrier' && n.t >= t - 0.02);
+    const want = next ? laneX(next.lane) : 0;
+    const steer = lanes ? Math.max(-1, Math.min(1, (want - run.x) * 3)) : 0;
+    const due = run.notes.filter(n => !n.done && n.type !== 'barrier' && Math.abs(n.t + offset - t) < dt / 2);
+    const i = idle({ move: { x: steer, z: 0 } });
+    for (const n of due) { if (n.type === 'tap') i.strikePressed = true; if (n.type === 'air') i.jumpPressed = true; if (n.type === 'slam') i.slamPressed = true; if (n.type === 'hold') { i.grapplePressed = true; hold = n; } }
+    if (hold && t < hold.t + hold.dur) i.grappleHeld = true; else hold = null;
+    if (i.grapplePressed) i.grappleHeld = true;
+    // a barrier: hop it
+    if (run.notes.some(n => n.type === 'barrier' && !n.done && Math.abs(n.t - 0.12 - t) < dt / 2)) i.jumpPressed = true;
+    evs.push(...stepRun(run, i, t + dt, dt));
+  }
+  return { run, evs };
+}
+
+test('a chart comes from the song: on its beat grid, inside the song, never two notes closer than an eighth', () => {
+  for (const tr of TRACKS) {
+    const c = makeChart(tr), beat = 60 / tr.bpm;
+    assert.ok(c.notes.length > 100, `${tr.id}: ${c.notes.length} notes`); assert.ok(c.length >= 100);
+    assert.ok(c.length > 60 && c.notes.at(-1).t <= c.length);
+    for (let i = 1; i < c.notes.length; i++) assert.ok(c.notes[i].t - c.notes[i - 1].t >= beat / 2 - 1e-6, `${tr.id} spacing at ${i}`);
+    for (const n of c.notes) { assert.ok(Math.abs(n.t / (beat / 2) - Math.round(n.t / (beat / 2))) < 1e-4, 'on the grid'); assert.ok([-1, 0, 1].includes(n.lane)); assert.ok(NOTE_TYPES.includes(n.type)); }
+    assert.deepEqual(makeChart(tr), c, 'the same every time');
+  }
+});
+
+test('drops are busier than intros and breaks, and every kind of note turns up', () => {
+  const tr = TRACKS[0], c = makeChart(tr), bar = 4 * 60 / tr.bpm * 8;
+  const inSec = name => { let n = 0, secs = 0; tr.song.forEach((s, k) => { if (s.name.startsWith(name)) { secs++; n += c.notes.filter(x => x.t >= k * bar && x.t < (k + 1) * bar).length; } }); return n / Math.max(1, secs); };
+  assert.ok(inSec('drop') > inSec('intro') * 1.8, `${inSec('drop')} vs ${inSec('intro')}`);
+  assert.ok(inSec('drop') > inSec('break'));
+  for (const type of NOTE_TYPES) assert.ok(c.notes.some(n => n.type === type), type);
+  // a hold has nothing else on top of it
+  for (const h of c.notes.filter(n => n.type === 'hold')) assert.ok(!c.notes.some(n => n !== h && n.t > h.t - 1e-6 && n.t < h.t + h.dur + 1e-6));
+});
+
+test('a perfect player gets every note Perfect, an S, and never takes a hit', () => {
+  const c = makeChart(TRACKS[1]), { run, evs } = autoplay(c);
+  assert.equal(run.counts.miss, 0); assert.equal(run.counts.good + run.counts.great, 0);
+  assert.equal(run.hp, 100); assert.ok(!evs.some(e => e.type === 'bump'));
+  assert.equal(gradeOf(run), 'S'); assert.ok(run.finished); assert.equal(run.maxCombo, run.counts.perfect);
+});
+
+test('late presses score lower: great, then good, then nothing', () => {
+  const c = { bpm: 60, length: 10, notes: [1, 2, 3, 4, 5, 6, 7, 8].map(t => ({ t, type: 'tap', lane: 0 })) };
+  const at = off => autoplay(c, { offset: off }).run.counts;
+  assert.ok(at(JUDGE.perfect + 0.01).great > 0);
+  assert.ok(at(JUDGE.great + 0.01).good > 0);
+  const late = at(JUDGE.good + 0.03); assert.equal(late.perfect + late.great + late.good, 0);
+});
+
+test('you have to be in the note\'s lane to hit it', () => {
+  const c = makeChart(TRACKS[0]), { run } = autoplay(c, { lanes: false });
+  const off = c.notes.filter(n => n.type !== 'barrier' && n.lane !== 0).length;
+  assert.ok(run.counts.miss >= Math.min(off, 1)); assert.ok(run.counts.miss > 10);
+});
+
+test('doing nothing misses everything and the run fails; mashing is not an S', () => {
+  const c = makeChart(TRACKS[0]), run = createRun(c), evs = [];
+  for (let t = 0; t < c.length && !run.over; t += 1 / 120) evs.push(...stepRun(run, idle(), t, 1 / 120));
+  assert.ok(run.failed); assert.ok(evs.some(e => e.type === 'fail'));
+  const r2 = createRun(c);
+  for (let t = 0, k = 0; t < c.length + 1 && !r2.over; t += 1 / 120, k++) stepRun(r2, idle({ strikePressed: true, jumpPressed: k % 2 === 0, slamPressed: k % 3 === 0 }), t, 1 / 120);
+  assert.notEqual(gradeOf(r2), 'S');
+});
+
+test('running into a barrier costs health and the combo; jumping over or stepping round it does not', () => {
+  const c = { bpm: 120, length: 4, notes: [{ t: 1, type: 'barrier', lane: 0 }, { t: 2, type: 'barrier', lane: 0 }, { t: 3, type: 'barrier', lane: 0 }] };
+  const run = createRun(c), evs = [];
+  for (let t = 0; t < 3.5; t += 1 / 240) {
+    const i = idle();
+    if (Math.abs(t - 1.85) < 1 / 480) i.jumpPressed = true;            // hop the second
+    if (t > 2.4 && t < 3) i.move.x = 1;                                // side-step the third
+    evs.push(...stepRun(run, i, t, 1 / 240));
+  }
+  assert.equal(evs.filter(e => e.type === 'bump').length, 1);
+  assert.equal(evs.filter(e => e.type === 'dodge').length, 2);
+  assert.ok(run.hp < 100);
+});
+
+test('a hold has to be held to its end', () => {
+  const c = { bpm: 120, length: 4, notes: [{ t: 1, type: 'hold', lane: 0, dur: 1 }] };
+  const play = until => { const run = createRun(c), evs = []; for (let t = 0; t < 3; t += 1 / 240) evs.push(...stepRun(run, idle({ grapplePressed: Math.abs(t - 1) < 1 / 480, grappleHeld: t >= 1 - 1 / 480 && t < until }), t, 1 / 240)); return evs; };
+  assert.ok(play(2.1).some(e => e.type === 'holdDone'));
+  assert.ok(play(1.4).some(e => e.type === 'holdDrop'));
+});
+
+test('grades and bests', () => {
+  const r = (p, g, o, m) => ({ counts: { perfect: p, great: g, good: o, miss: m } });
+  assert.equal(gradeOf(r(100, 0, 0, 0)), 'S'); assert.equal(gradeOf(r(80, 20, 0, 0)), 'A');
+  assert.equal(gradeOf(r(50, 20, 10, 20)), 'C'); assert.equal(gradeOf(r(0, 0, 0, 10)), 'D');
+  const s = mem();
+  assert.equal(loadCadenceBest('wet-ink', s), null);
+  assert.equal(saveCadenceBest('wet-ink', { score: 5000, acc: 0.9, grade: 'A' }, s), true);
+  assert.equal(saveCadenceBest('wet-ink', { score: 4000, acc: 0.95, grade: 'S' }, s), false);
+  assert.equal(loadCadenceBest('wet-ink', s).score, 5000);
+});

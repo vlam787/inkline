@@ -176,6 +176,37 @@ function makeEnemy(type, M) {
     }
     body.add(slit(0.22, 0.05, 0.42));
     const halo = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.012, 6, 48), M.glow); halo.rotation.x = Math.PI / 2; orbit.add(halo);
+  } else if (type === 'charger') {
+    // survival: a horned ink wedge on stubby legs. It stops, shakes and its core flares before it charges
+    const hull = new THREE.Mesh(new THREE.OctahedronGeometry(0.6, 1), M.liquid); hull.scale.set(1, 0.7, 1.5); body.add(hull);
+    const hullO = new THREE.Mesh(new THREE.OctahedronGeometry(0.66, 1), M.outline); hullO.scale.copy(hull.scale); body.add(hullO);
+    for (const s of [-1, 1]) {
+      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.8, 8).rotateX(Math.PI / 2), M.solid); horn.position.set(s * 0.32, 0.18, 0.85); horn.rotation.y = -s * 0.35; body.add(horn);
+      for (const z of [-0.45, 0.35]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.04, 0.55, 6), M.solid); leg.position.set(s * 0.38, -0.5, z); leg.name = 'leg'; body.add(leg); }
+    }
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10), M.glow); core.name = 'core'; core.position.set(0, 0.12, 0.78); body.add(core);
+    body.add(slit(0.36, 0.22, 0.86));
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.014, 6, 48), M.glow); halo.rotation.x = Math.PI / 2; orbit.add(halo);
+  } else if (type === 'splitter') {
+    // survival: a big two-lobed blot with a glowing seam round its middle; cut it and it bursts into two mites
+    for (const s of [-1, 1]) {
+      const lobe = new THREE.Mesh(new THREE.IcosahedronGeometry(0.55, 2), M.liquid); lobe.position.x = s * 0.3; lobe.name = 'lobe'; body.add(lobe);
+      const lo = new THREE.Mesh(new THREE.IcosahedronGeometry(0.6, 2), M.outline); lo.position.x = s * 0.3; body.add(lo);
+      const eye = slit(0.16, 0.12, 0.52); eye.position.x = s * 0.3; body.add(eye);
+    }
+    const seam = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.035, 8, 40), M.glow); seam.name = 'seam'; seam.rotation.y = Math.PI / 2; body.add(seam);
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.012, 6, 48), M.glow); halo.rotation.x = Math.PI / 2; orbit.add(halo);
+  } else if (type === 'hunter') {
+    // survival: a sleek ink dart with swept fins that flare when it dives at you
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.3, 1.5, 10).rotateX(Math.PI / 2), M.liquid); body.add(nose);
+    const noseO = new THREE.Mesh(new THREE.ConeGeometry(0.34, 1.58, 10).rotateX(Math.PI / 2), M.outline); body.add(noseO);
+    for (const s of [-1, 1]) {
+      const pivot = new THREE.Group(); pivot.name = s < 0 ? 'finL' : 'finR'; pivot.position.set(s * 0.15, 0, -0.3); body.add(pivot);
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.03, 0.42), M.solid); fin.position.x = s * 0.38; fin.rotation.y = s * 0.4; pivot.add(fin);
+      const edge = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.035, 0.04), M.glow); edge.position.set(s * 0.38, 0, -0.2); edge.rotation.y = s * 0.4; pivot.add(edge);
+    }
+    const tail = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 8), M.glow); tail.name = 'tail'; tail.position.z = -0.78; body.add(tail);
+    body.add(slit(0.2, 0.06, 0.62));
   } else if (type === 'scribbler' || type === 'spitter') {
     // a sentry: a stepped plinth, a tall ink column, and a head whose red core charges before each shot
     if (type === 'scribbler') { const base = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.7, 0.3, 6), M.solid); base.position.y = -0.75; g.add(base); }   // a spitter hovers: no plinth
@@ -449,6 +480,7 @@ export function createScene(canvas) {
     field.name = 'field'; field.position.y = (gh + 1.6) / 2; gate.add(field);
     const sill = new THREE.Mesh(new THREE.BoxGeometry(gw, 0.06, 0.2), M.glow); sill.name = 'sill'; sill.position.y = 0.03; gate.add(sill);
     dyn.add(gate);
+    gate.visible = !level.survival && !level.inkstorm;   // survival is endless: no exit to reach
     shadow = new THREE.Mesh(new THREE.CircleGeometry(0.45, 20).rotateX(-Math.PI / 2), M.shadow);
     dyn.add(shadow);
   }
@@ -486,6 +518,12 @@ export function createScene(canvas) {
     const sdt = lastSync === null ? 0 : Math.max(0, Math.min(0.05, t - lastSync)); lastSync = t;
     for (const v of blockViews) {
       const vis = !v.b.broken; v.mesh.visible = vis; v.lines.visible = vis;
+      if (v.b.crack > 0 && !v.b.broken) {
+        if (!v.home0) v.home0 = v.mesh.position.clone();
+        const k = 1 - v.b.crack / 2.5, j = 0.03 + k * 0.09;
+        v.mesh.position.set(v.home0.x + Math.sin(t * 61) * j, v.home0.y - k * 0.25 + Math.sin(t * 47) * j * 0.5, v.home0.z + Math.cos(t * 57) * j);
+        v.lines.position.copy(v.mesh.position).sub(v.c0);
+      } else if (v.home0 && !v.b.move) { v.mesh.position.copy(v.home0); v.lines.position.copy(v.mesh.position).sub(v.c0); v.home0 = null; }
       if (v.b.move) {   // a moving platform: follow it
         v.mesh.position.set((v.b.min[0] + v.b.max[0]) / 2, (v.b.min[1] + v.b.max[1]) / 2, (v.b.min[2] + v.b.max[2]) / 2);
         v.lines.position.copy(v.mesh.position).sub(v.c0);
@@ -520,6 +558,28 @@ export function createScene(canvas) {
         halo.scale.setScalar(0.7 + k * 1.1); halo.visible = k < 0.85;
       }
       if (e.type === 'mite') { body.rotation.x = t * 3 + e.pos.x; body.rotation.z = t * 2.2; if (e.stun > 0) body.rotation.x = Math.PI; }
+      g.scale.setScalar(e.small ? 0.65 : 1);
+      if (e.type === 'charger') {
+        const core = body.getObjectByName('core');
+        body.position.set(0, 0, 0); body.rotation.set(e.stun > 0 ? Math.PI : 0, 0, 0); body.scale.set(1, 1, 1);
+        if (e.cs === 'wind') { body.position.x = Math.sin(t * 70) * 0.07; body.position.y = Math.sin(t * 53) * 0.04; core.scale.setScalar(1 + (1 - Math.max(0, e.ct) / 0.8) * 1.8); }
+        else core.scale.setScalar(e.cs === 'charge' ? 2.4 : 1);
+        if (e.cs === 'charge' && e.dir) { g.rotation.y = Math.atan2(e.dir.x, e.dir.z); body.scale.set(0.85, 0.85, 1.35); }
+        if (e.cs === 'tired') { body.rotation.x = 0.35; body.position.y = -0.15; }
+        if (e.cs === 'walk' || !e.cs) for (const c of body.children) if (c.name === 'leg') c.rotation.x = Math.sin(t * 12 + c.position.z * 6 + c.position.x * 3) * 0.6;
+      }
+      if (e.type === 'splitter') {
+        const k = Math.sin(t * 3 + e.pos.x);
+        body.getObjectByName('seam').rotation.x = t * 2; body.scale.set(1 + k * 0.06, 1 - k * 0.05, 1);
+        for (const c of body.children) if (c.name === 'lobe') c.position.y = Math.sin(t * 4 + c.position.x * 5) * 0.06;
+        if (e.stun > 0) body.rotation.x = Math.PI; else body.rotation.x = 0;
+      }
+      if (e.type === 'hunter') {
+        const d = Math.hypot(pp.x - e.pos.x, pp.y - e.pos.y, pp.z - e.pos.z), flare = d < 8 ? 1 : 0;
+        body.lookAt(look.set(pp.x, pp.y, pp.z)); body.rotation.z = Math.sin(t * 5) * 0.3;
+        body.getObjectByName('finL').rotation.z = -0.2 - flare * 0.6; body.getObjectByName('finR').rotation.z = 0.2 + flare * 0.6;
+        body.getObjectByName('tail').scale.setScalar(1 + flare * 0.8 + Math.sin(t * 30) * 0.15);
+      }
       if (e.type === 'scribbler' || e.type === 'mirror' || e.type === 'spitter') {
         const aim = body.getObjectByName('aim');
         look.set(pp.x, pp.y + 0.4, pp.z); aim.lookAt(look);

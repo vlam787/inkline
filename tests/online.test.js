@@ -79,7 +79,7 @@ test('submit() sends the run\'s ghost along with it, trimmed to what the game ne
   const f = fakeFetch(() => ({ status: 201, body: null }));
   await createBoard(CFG, f).submit({ level: 'switchback', name: 'Kai', time: 20, ghost: ghostOf(20) });
   const body = JSON.parse(f.calls[0].opts.body);
-  assert.deepEqual(Object.keys(body.ghost).sort(), ['f', 'time', 'v']);
+  assert.deepEqual(Object.keys(body.ghost).sort(), ['f', 'hooks', 'time', 'v']);
   assert.equal(body.ghost.f.length, 40 * 7);
 });
 
