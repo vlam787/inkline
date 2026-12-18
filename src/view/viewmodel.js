@@ -100,7 +100,8 @@ export function createViewmodel() {
     };
   }
 
-  let nextSide = 'R', lastCut = '', fling = 0;
+  let nextSide = 'R', lastCut = '', fling = 0, runK = 0, airK = 0;
+  const qx = new THREE.Quaternion(), qz = new THREE.Quaternion(), AX = V(1, 0, 0), AZ = V(0, 0, 1);
   const pick = () => { const opts = SINGLE.filter(c => c !== lastCut); lastCut = opts[Math.floor(Math.random() * opts.length)]; return lastCut; };
   const side = (s, pose) => s === 'R' ? pose : mirror(pose);
   const other = s => s === 'R' ? 'L' : 'R';
@@ -139,6 +140,7 @@ export function createViewmodel() {
       if (e.type === 'pierce') { ready(nextSide, 'thrust', true, true); nextSide = other(nextSide); }
       if (e.type === 'slamLand') { ready('R', 'diagonal', true); ready('L', 'diagonal', true); }
       if (e.type === 'jump' || e.type === 'airJump') fling = e.type === 'airJump' ? 1 : 0.5;
+      if (e.type === 'land' || e.type === 'slamLand') for (const A of Object.values(arms)) A.vel.y -= e.type === 'land' ? 1.6 : 3;
     },
     reset() { lastYaw = null; fling = 0; for (const A of Object.values(arms)) { A.cut = null; A.windup = false; A.hist.length = 0; } },
     update(world, mainCam, yaw, pitch, dt, t, look) {
@@ -150,7 +152,11 @@ export function createViewmodel() {
       { const n = Math.max(1, Math.ceil(dt / (1 / 240))), h = dt / n;
         for (let i = 0; i < n; i++) { sway.v.addScaledVector(sway.v, -14 * h).addScaledVector(sway.x, -120 * h); sway.x.addScaledVector(sway.v, h); } }
       fling = Math.max(0, fling - dt * 3);
-      const bob = look.bobAmp, ph = look.bobPhase, k = look.speedK;
+      const ph = look.bobPhase, k = look.speedK;
+      // how much of a running stride to show: by ground speed, independent of the head-bob setting
+      const hs = Math.hypot(p.body.vel.x, p.body.vel.z), grounded = p.body.onGround && !p.dash && !p.slamming;
+      runK += ((grounded ? Math.min(1, hs / 11) : 0) - runK) * Math.min(1, dt * 8);
+      airK += ((!p.body.onGround && !p.dash && !p.slamming && !p.grapple ? 1 : 0) - airK) * Math.min(1, dt * 6);
 
       for (const s of ['L', 'R']) {
         const A = arms[s], sx = s === 'R' ? 1 : -1;
@@ -169,14 +175,24 @@ export function createViewmodel() {
         }
         if (!swung) {
           const target = pose.p.clone();
+          quatOf(pose, qT);
           if (!A.cut) {
-            target.y += Math.sin(ph + (s === 'R' ? 0 : Math.PI)) * 0.04 * bob;
-            target.z += Math.cos(ph + (s === 'R' ? 0 : Math.PI)) * 0.05 * bob;
+            // running stride: arms pump in opposition; the forward arm lifts and comes in, the blade tips up;
+            // the back arm drops and swings out, the blade tips back. Strides lengthen with speed.
+            const sw = Math.sin(ph + (s === 'R' ? 0 : Math.PI)), up = Math.max(0, sw), str = runK * (0.8 + 0.4 * k);
+            target.z -= sw * 0.14 * str;
+            target.y += (up * 0.09 - 0.03 + Math.abs(Math.cos(ph)) * 0.025) * str;
+            target.x -= sx * (up * 0.07 - (1 - up) * 0.03) * str;
+            qx.setFromAxisAngle(AX, sw * 0.5 * str); qz.setFromAxisAngle(AZ, sx * sw * 0.18 * str);
+            qT.premultiply(qx).premultiply(qz);
+            // in the air: arms lift and spread for balance, blades angled out
+            target.y += airK * 0.06; target.x += sx * airK * 0.07; target.z += airK * 0.04;
+            qz.setFromAxisAngle(AZ, -sx * airK * 0.35); qT.premultiply(qz);
             target.y += fling * 0.15; target.x += sx * fling * 0.08;
           }
           target.add(sway.x);
-          springTo(A, target, dt, A.cut ? 700 : 220, A.cut ? 38 : 22);
-          quatOf(pose, qT); A.quat.slerp(qT, Math.min(1, dt * (A.cut ? 30 : 12)));
+          springTo(A, target, dt, A.cut ? 700 : 320, A.cut ? 38 : 24);
+          A.quat.slerp(qT, Math.min(1, dt * (A.cut ? 30 : 16)));
         }
         A.hand.position.copy(A.pos); A.hand.quaternion.copy(A.quat);
         // a short forearm reaching back from the wrist toward the shoulder (never past the eye)
