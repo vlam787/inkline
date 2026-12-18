@@ -21,6 +21,7 @@ import { TRACKS, trackById, resolveTrack, loadJukebox, saveJukebox } from './tra
 import { setAccent, loadAccent, onAccent, applyCss } from './accent.js';
 import { createAccentUI } from './view/accentui.js';
 import { createCustomUI } from './view/customui.js';
+import { createModeTabs } from './view/modeui.js';
 import { repaintMaterials } from './view/accentpaint.js';
 import { loadSettings, saveSettings, aimFor, mutedWhenAway } from './settings.js';
 import { TUNE } from './sim/config.js';
@@ -49,6 +50,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   // ---------- accent colour: a wheel on the main screen; changing it repaints the game live ----------
   onAccent((now, was) => repaintMaterials([view.scene, arms.scene], Object.values(view.M), was, now));
   createAccentUI(storage);
+  createModeTabs(storage);
   // ---------- customisation: what each hand holds, and the colour ----------
   const customUI = createCustomUI({ storage, arms, onClose: () => hud.show('menu', true) });
 

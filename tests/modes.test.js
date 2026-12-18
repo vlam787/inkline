@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { MODES, MODE_DEFAULT, modeById, loadMode, saveMode } from '../src/modes.js';
+
+const mem = (init = {}) => { const m = new Map(Object.entries(init)); return { getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => m.set(k, String(v)) }; };
+
+test('the menu has a tab per game mode, Stages first', () => {
+  assert.deepEqual(MODES.map(m => m.id), ['stages', 'puzzle', 'survival', 'swarm']);
+  assert.equal(MODE_DEFAULT, 'stages');
+  for (const m of MODES) assert.ok(m.name && m.blurb, m.id);
+  assert.equal(modeById('swarm').dev, true, 'the survivor-style mode is marked in development');
+  assert.equal(modeById('nope'), null);
+});
+
+test('the menu opens on the tab you used last', () => {
+  const s = mem();
+  assert.equal(loadMode(s), 'stages');
+  saveMode('survival', s);
+  assert.equal(loadMode(s), 'survival');
+  assert.equal(loadMode(mem({ 'inkline.menuMode': 'bogus' })), 'stages');
+  const throws = { getItem() { throw new Error('x'); }, setItem() { throw new Error('x'); } };
+  assert.equal(loadMode(throws), 'stages');
+  saveMode('puzzle', throws);
+});

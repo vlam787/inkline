@@ -1,0 +1,21 @@
+// The game modes, one tab each along the top of the main menu. A mode that isn't playable yet shows a card
+// saying what is coming; `dev` marks one that is playable but still being built.
+
+export const MODES = [
+  { id: 'stages', name: 'Stages', blurb: 'Kill everything, reach the gate, beat the clock.' },
+  { id: 'puzzle', name: 'Puzzle', blurb: 'Set rules, set resources: no Dash here, no jumping there. Reach the gate.' },
+  { id: 'survival', name: 'Survival', blurb: 'One big arena, endless swarms you cannot kill. Move, bounce off them, and last.' },
+  { id: 'swarm', name: 'Inkstorm', blurb: 'Cut through the horde, level up, find chests, face the bosses.', dev: true },
+];
+export const MODE_DEFAULT = MODES[0].id;
+export const modeById = id => MODES.find(m => m.id === id) || null;
+
+const KEY = 'inkline.menuMode';
+export function loadMode(storage) {
+  let v = null;
+  try { v = storage?.getItem(KEY) ?? null; } catch { v = null; }
+  return modeById(v) ? v : MODE_DEFAULT;
+}
+export function saveMode(id, storage) {
+  try { storage?.setItem(KEY, id); } catch { /* storage blocked */ }
+}
