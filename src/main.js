@@ -120,7 +120,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     else if (!settingsUI.isOpen) showPause();
   });
 
-  const SOUND = new Set(['jump', 'airJump', 'strike', 'kill', 'whiff', 'dash', 'slam', 'slamLand', 'breakFloor', 'grapple', 'blocked', 'death', 'gateOpen', 'finish', 'noInk', 'land']);
+  const SOUND = new Set(['pierce', 'jump', 'airJump', 'strike', 'kill', 'whiff', 'dash', 'slam', 'slamLand', 'breakFloor', 'grapple', 'blocked', 'death', 'gateOpen', 'finish', 'noInk', 'land']);
   function handle(e) {
     if (SOUND.has(e.type)) audio.play(e.type);
     fx.onEvent(e, world);

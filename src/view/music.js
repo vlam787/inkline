@@ -1,53 +1,48 @@
-// An original "epic storybook" score in D minor, synthesized live: taiko drums, driving low strings,
-// brass, a wordless choir, a horn melody and celesta. 132 BPM, a 16-bar loop in four sections.
-// Modes: 'menu' (quiet choir + celesta), 'play' (full), 'pause' (muffled). setIntensity(0..1) adds
-// hats and extra drums as the player picks up speed.
+// An original fast "hybrid battle" track, synthesized live: 172 BPM drum & bass drums, a rolling reese
+// bass with sidechain pump, a trance arp, a synth-lead hook, and orchestral-trailer braams, string
+// stabs, risers and impacts. E minor. 32-bar loop: Build → Drop A → Break → Drop B.
+// Modes: 'menu' (the build, filtered), 'play' (full song), 'pause' (muffled). setIntensity(0..1)
+// opens the filters and adds 16th hats and ghost snares as the player speeds up.
 
-const BPM = 132, STEP = 60 / BPM / 4, LOOKAHEAD = 0.18;
+const BPM = 172, STEP = 60 / BPM / 4, LOOKAHEAD = 0.15;
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 
-// chords: bass root + upper triad (MIDI)
 const CH = {
-  Dm: { root: 38, tri: [62, 65, 69] }, Bb: { root: 34, tri: [58, 62, 65] }, F: { root: 41, tri: [60, 65, 69] },
-  C: { root: 36, tri: [60, 64, 67] }, Gm: { root: 43, tri: [62, 67, 70] }, A: { root: 45, tri: [61, 64, 69] },
+  Em: { root: 28, tri: [64, 67, 71] }, C: { root: 24, tri: [60, 64, 67] }, G: { root: 31, tri: [62, 67, 71] },
+  D: { root: 26, tri: [62, 66, 69] }, Am: { root: 33, tri: [64, 69, 72] }, B: { root: 35, tri: [63, 66, 71] },
 };
 const SECTIONS = [
-  { name: 'A', chords: ['Dm', 'Bb', 'F', 'C'] },
-  { name: 'B', chords: ['Dm', 'Bb', 'F', 'C'] },
-  { name: 'A', chords: ['Dm', 'Bb', 'F', 'C'] },
-  { name: 'C', chords: ['Gm', 'Bb', 'C', 'A'] },
+  { name: 'build', chords: ['Em', 'C', 'G', 'D'] },
+  { name: 'dropA', chords: ['Em', 'C', 'G', 'D'] },
+  { name: 'break', chords: ['Am', 'C', 'D', 'B'] },
+  { name: 'dropB', chords: ['Em', 'C', 'G', 'D'] },
 ];
-// melody per bar: [step, midi, length in 16ths]
-const MEL_AB = [
-  [[0, 69, 4], [4, 74, 4], [8, 76, 2], [10, 77, 2], [12, 76, 4]],
-  [[0, 74, 6], [6, 72, 2], [8, 70, 4], [12, 69, 4]],
-  [[0, 72, 4], [4, 69, 4], [8, 72, 2], [10, 74, 2], [12, 77, 4]],
-  [[0, 76, 8], [8, 72, 4], [12, 67, 4]],
+const BARS_PER_SECTION = 8, SONG_BARS = SECTIONS.length * BARS_PER_SECTION;
+// the hook: [step, midi, length in 16ths], one bar per chord
+const HOOK = [
+  [[0, 76, 3], [3, 79, 3], [6, 83, 2], [8, 81, 2], [10, 79, 2], [12, 78, 2], [14, 79, 2]],
+  [[0, 76, 6], [6, 72, 2], [8, 76, 2], [10, 79, 2], [12, 84, 4]],
+  [[0, 83, 3], [3, 81, 3], [6, 79, 2], [8, 78, 2], [10, 79, 2], [12, 74, 4]],
+  [[0, 78, 4], [4, 81, 4], [8, 86, 6], [14, 83, 2]],
 ];
-const MEL_C = [
-  [[0, 74, 4], [4, 70, 2], [6, 74, 2], [8, 79, 6], [14, 77, 2]],
-  [[0, 77, 4], [4, 74, 4], [8, 72, 2], [10, 74, 2], [12, 77, 4]],
-  [[0, 79, 6], [6, 77, 2], [8, 76, 4], [12, 72, 4]],
-  [[0, 73, 8], [8, 76, 4], [12, 81, 4]],
-];
-const OSTINATO = [0, 12, 0, 7, 0, 12, 0, 7, 0, 12, 0, 7, 12, 10, 7, 12];
-const TAIKO = { 0: 1, 3: 0.6, 8: 0.9, 10: 0.6 };
+const ARP = [0, 2, 4, 2, 1, 3, 5, 3, 0, 2, 4, 5, 4, 2, 1, 3];   // indexes into chord tones over two octaves
+const BASS = [[0, 0, 3], [3, 0, 3], [6, 12, 2], [8, 0, 2], [10, 0, 2], [12, 12, 2], [14, 7, 2]]; // [step, +semitones, len]
 
 export function createMusic(audio) {
-  let ctx = null, input = null, muffle = null, out = null, noise = null;
+  let ctx = null, drums = null, synth = null, pump = null, verbIn = null, muffle = null, out = null, noise = null;
   let mode = 'off', intensity = 0, step = 0, nextT = 0, timer = 0, errors = 0;
 
   audio.onReady((c, bus) => {
     ctx = c;
     out = ctx.createGain(); out.gain.value = 0; out.connect(bus);
-    muffle = ctx.createBiquadFilter(); muffle.type = 'lowpass'; muffle.frequency.value = 18000; muffle.connect(out);
-    input = ctx.createGain(); input.connect(muffle);
-    // a big hall: generated impulse response
-    const len = ctx.sampleRate * 2.8, ir = ctx.createBuffer(2, len, ctx.sampleRate);
-    for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); }
+    muffle = ctx.createBiquadFilter(); muffle.type = 'lowpass'; muffle.frequency.value = 20000; muffle.connect(out);
+    drums = ctx.createGain(); drums.gain.value = 1; drums.connect(muffle);
+    pump = ctx.createGain(); pump.connect(muffle);           // sidechained: ducks on every kick
+    synth = ctx.createGain(); synth.connect(pump);
+    const len = ctx.sampleRate * 1.6, ir = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
     const verb = ctx.createConvolver(); verb.buffer = ir;
-    const wet = ctx.createGain(); wet.gain.value = 0.32;
-    input.connect(verb).connect(wet).connect(muffle);
+    verbIn = ctx.createGain(); verbIn.gain.value = 0.22; verbIn.connect(verb).connect(muffle);
     noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const nd = noise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
     applyMode();
@@ -57,16 +52,16 @@ export function createMusic(audio) {
   function applyMode() {
     if (!ctx) return;
     const t = ctx.currentTime;
-    out.gain.setTargetAtTime(mode === 'off' ? 0 : mode === 'pause' ? 0.5 : mode === 'menu' ? 0.75 : 1, t, 0.3);
-    muffle.frequency.setTargetAtTime(mode === 'pause' ? 700 : 18000, t, 0.15);
+    out.gain.setTargetAtTime(mode === 'off' ? 0 : mode === 'pause' ? 0.45 : mode === 'menu' ? 0.7 : 1, t, 0.25);
+    muffle.frequency.setTargetAtTime(mode === 'pause' ? 600 : mode === 'menu' ? 5000 : 20000, t, 0.15);
   }
 
-  // ---------- instruments ----------
-  function envGain(t, a, peak, hold, rel) {
+  // ---------- building blocks ----------
+  function env(t, a, peak, hold, rel) {
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(peak, t + a);
-    g.gain.setValueAtTime(peak, t + a + hold);
+    if (hold > 0) g.gain.setValueAtTime(peak, t + a + hold);
     g.gain.exponentialRampToValueAtTime(0.0001, t + a + hold + rel);
     return g;
   }
@@ -74,106 +69,132 @@ export function createMusic(audio) {
     const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = detune;
     o.start(t); o.stop(end); return o;
   }
-  function strings(m, t, v) {
-    const g = envGain(t, 0.005, v, 0.04, 0.08), f = ctx.createBiquadFilter();
-    f.type = 'lowpass'; f.frequency.value = 1100; f.Q.value = 2;
-    for (const d of [-7, 7]) osc('sawtooth', mtof(m), t, t + 0.2, d).connect(f);
-    f.connect(g).connect(input);
+  function noiseSrc(t, end, loop = false) { const n = ctx.createBufferSource(); n.buffer = noise; n.loop = loop; n.start(t); n.stop(end); return n; }
+  function filt(type, f, q = 1) { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; }
+
+  // ---------- drums ----------
+  function kick(t, v = 1) {
+    const o = osc('sine', 150, t, t + 0.35); o.frequency.setValueAtTime(160, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
+    o.connect(env(t, 0.002, 0.9 * v, 0.03, 0.22)).connect(drums);
+    noiseSrc(t, t + 0.02).connect(filt('highpass', 3000)).connect(env(t, 0.001, 0.25 * v, 0, 0.015)).connect(drums);
+    // sidechain: duck the synths
+    pump.gain.cancelScheduledValues(t); pump.gain.setValueAtTime(0.3, t); pump.gain.linearRampToValueAtTime(1, t + 0.2);
   }
-  function taiko(t, v) {
-    const g = envGain(t, 0.002, v, 0.02, 0.5), o = osc('sine', 95, t, t + 0.6);
-    o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.35);
-    o.connect(g).connect(input);
-    const n = ctx.createBufferSource(), nf = ctx.createBiquadFilter(), ng = envGain(t, 0.001, v * 0.5, 0, 0.12);
-    n.buffer = noise; nf.type = 'lowpass'; nf.frequency.value = 600; n.connect(nf).connect(ng).connect(input); n.start(t); n.stop(t + 0.2);
+  function snare(t, v = 1) {
+    const g = env(t, 0.001, 0.5 * v, 0.01, 0.16);
+    noiseSrc(t, t + 0.25).connect(filt('bandpass', 1900, 0.7)).connect(g); g.connect(drums); g.connect(verbIn);
+    const b = osc('triangle', 230, t, t + 0.12); b.frequency.exponentialRampToValueAtTime(170, t + 0.08);
+    b.connect(env(t, 0.001, 0.35 * v, 0, 0.08)).connect(drums);
   }
-  function hit(t, v) { // ensemble snare-ish hit
-    const n = ctx.createBufferSource(), nf = ctx.createBiquadFilter(), ng = envGain(t, 0.001, v, 0.01, 0.18);
-    n.buffer = noise; nf.type = 'bandpass'; nf.frequency.value = 1900; nf.Q.value = 0.8; n.connect(nf).connect(ng).connect(input); n.start(t); n.stop(t + 0.25);
-    const g = envGain(t, 0.002, v * 0.6, 0, 0.1); osc('triangle', 190, t, t + 0.15).connect(g).connect(input);
+  function hat(t, v, open = false) {
+    noiseSrc(t, t + (open ? 0.2 : 0.05)).connect(filt('highpass', 8000)).connect(env(t, 0.001, v, 0, open ? 0.16 : 0.03)).connect(drums);
   }
-  function hat(t, v) {
-    const n = ctx.createBufferSource(), nf = ctx.createBiquadFilter(), ng = envGain(t, 0.001, v, 0, 0.04);
-    n.buffer = noise; nf.type = 'highpass'; nf.frequency.value = 7000; n.connect(nf).connect(ng).connect(input); n.start(t); n.stop(t + 0.06);
-  }
-  function swell(t, dur, v) { // cymbal swell into the next section
-    const n = ctx.createBufferSource(), nf = ctx.createBiquadFilter(), g = ctx.createGain();
-    n.buffer = noise; n.loop = true; nf.type = 'highpass'; nf.frequency.setValueAtTime(3000, t); nf.frequency.exponentialRampToValueAtTime(9000, t + dur);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + dur); g.gain.linearRampToValueAtTime(0, t + dur + 0.02);
-    n.connect(nf).connect(g).connect(input); n.start(t); n.stop(t + dur + 0.05);
+  function tom(t, f, v) {
+    const o = osc('sine', f, t, t + 0.4); o.frequency.exponentialRampToValueAtTime(f * 0.55, t + 0.25);
+    const g = env(t, 0.002, v, 0, 0.3); o.connect(g); g.connect(drums); g.connect(verbIn);
   }
   function crash(t, v) {
-    const n = ctx.createBufferSource(), nf = ctx.createBiquadFilter(), g = envGain(t, 0.002, v, 0, 1.6);
-    n.buffer = noise; n.loop = true; nf.type = 'highpass'; nf.frequency.value = 4500; n.connect(nf).connect(g).connect(input); n.start(t); n.stop(t + 1.8);
+    const g = env(t, 0.002, v, 0, 1.4); noiseSrc(t, t + 1.6, true).connect(filt('highpass', 5000)).connect(g); g.connect(drums); g.connect(verbIn);
   }
-  function brass(notes, t, dur, v, bright = 2600) {
-    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 1.5;
-    f.frequency.setValueAtTime(350, t); f.frequency.exponentialRampToValueAtTime(bright, t + 0.08); f.frequency.exponentialRampToValueAtTime(bright * 0.4, t + dur);
-    const g = envGain(t, 0.03, v, Math.max(0, dur - 0.12), 0.2);
-    for (const m of notes) for (const d of [-5, 5]) osc('sawtooth', mtof(m), t, t + dur + 0.3, d).connect(f);
-    f.connect(g).connect(input);
+  function impact(t) { // trailer boom
+    const o = osc('sine', 70, t, t + 1.4); o.frequency.exponentialRampToValueAtTime(28, t + 1.2);
+    o.connect(env(t, 0.005, 0.9, 0.05, 1.1)).connect(drums);
+    noiseSrc(t, t + 0.8).connect(filt('lowpass', 900)).connect(env(t, 0.002, 0.5, 0, 0.6)).connect(drums);
   }
-  function choir(notes, t, dur, v) { // "aah": saws through two vowel formants
-    const g = envGain(t, 0.45, v, Math.max(0, dur - 0.6), 0.6), sum = ctx.createGain();
-    for (const [fq, q, a] of [[720, 6, 1], [1150, 8, 0.6], [2600, 10, 0.25]]) {
-      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = fq; bp.Q.value = q;
-      const bg = ctx.createGain(); bg.gain.value = a; sum.connect(bp).connect(bg).connect(g);
+  function riser(t, dur, v) {
+    const f = filt('bandpass', 400, 2); f.frequency.setValueAtTime(400, t); f.frequency.exponentialRampToValueAtTime(9000, t + dur);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + dur); g.gain.linearRampToValueAtTime(0, t + dur + 0.01);
+    noiseSrc(t, t + dur + 0.02, true).connect(f).connect(g).connect(drums);
+    const s = osc('sawtooth', 200, t, t + dur); s.frequency.exponentialRampToValueAtTime(1600, t + dur);
+    const sg = ctx.createGain(); sg.gain.setValueAtTime(0.0001, t); sg.gain.exponentialRampToValueAtTime(v * 0.25, t + dur); sg.gain.linearRampToValueAtTime(0, t + dur + 0.01);
+    s.connect(filt('lowpass', 3000)).connect(sg).connect(synth);
+  }
+
+  // ---------- synths ----------
+  function reese(m, t, dur, cutoff, wobble) {
+    const f = filt('lowpass', cutoff, 4);
+    if (wobble) { // eighth-note filter wobble
+      const l = osc('sine', BPM / 60 * 2, t, t + dur + 0.1), lg = ctx.createGain(); lg.gain.value = cutoff * 0.6; l.connect(lg).connect(f.frequency);
     }
-    for (const m of notes) for (const d of [-9, 0, 9]) {
-      const o = osc('sawtooth', mtof(m), t, t + dur + 0.7, d);
-      const vib = osc('sine', 5 + Math.random(), t, t + dur + 0.7), vg = ctx.createGain(); vg.gain.value = 3; vib.connect(vg).connect(o.frequency);
-      o.connect(sum);
-    }
-    g.connect(input);
+    const g = env(t, 0.005, 0.22, Math.max(0, dur - 0.04), 0.05);
+    for (const d of [-14, 14]) osc('sawtooth', mtof(m), t, t + dur + 0.1, d).connect(f);
+    f.connect(g).connect(synth);
+    osc('sine', mtof(m - 12), t, t + dur + 0.1).connect(env(t, 0.005, 0.32, Math.max(0, dur - 0.04), 0.05)).connect(pump); // sub
   }
-  function horn(m, t, dur, v) {
-    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1700;
-    const g = envGain(t, 0.04, v, Math.max(0, dur - 0.08), 0.15);
-    const o1 = osc('sawtooth', mtof(m), t, t + dur + 0.25), o2 = osc('triangle', mtof(m - 12), t, t + dur + 0.25);
-    const vib = osc('sine', 5.5, t + 0.15, t + dur + 0.25), vg = ctx.createGain(); vg.gain.value = 4; vib.connect(vg); vg.connect(o1.frequency);
-    o1.connect(f); o2.connect(f); f.connect(g).connect(input);
+  function arp(m, t, cutoff, v) {
+    const f = filt('lowpass', cutoff, 3), g = env(t, 0.003, v, 0.02, 0.07);
+    for (const d of [-10, 0, 10]) osc('sawtooth', mtof(m), t, t + 0.14, d).connect(f);
+    f.connect(g); g.connect(synth); g.connect(verbIn);
   }
-  function celesta(m, t, v) {
-    const g = envGain(t, 0.002, v, 0, 0.6), g2 = envGain(t, 0.001, v * 0.3, 0, 0.12);
-    osc('sine', mtof(m), t, t + 0.7).connect(g).connect(input);
-    osc('sine', mtof(m) * 4, t, t + 0.2).connect(g2).connect(input);
+  function lead(m, t, dur, v) {
+    const f = filt('lowpass', 3200, 1.2), g = env(t, 0.008, v, Math.max(0, dur - 0.05), 0.08);
+    const a = osc('sawtooth', mtof(m), t, t + dur + 0.12), b = osc('square', mtof(m + 12), t, t + dur + 0.12, 6);
+    a.frequency.setValueAtTime(mtof(m) * 0.97, t); a.frequency.exponentialRampToValueAtTime(mtof(m), t + 0.03); // small scoop
+    const vib = osc('sine', 6, t + 0.12, t + dur + 0.12), vg = ctx.createGain(); vg.gain.value = 5; vib.connect(vg); vg.connect(a.frequency);
+    const bg = ctx.createGain(); bg.gain.value = 0.35; b.connect(bg).connect(f); a.connect(f);
+    f.connect(g); g.connect(synth); g.connect(verbIn);
+  }
+  function braam(root, t, v) { // low brass trailer hit
+    const f = filt('lowpass', 200, 2); f.frequency.setValueAtTime(200, t); f.frequency.exponentialRampToValueAtTime(1400, t + 0.35); f.frequency.exponentialRampToValueAtTime(300, t + 1.6);
+    const g = env(t, 0.04, v, 0.9, 0.7);
+    for (const [m, d] of [[root + 12, -12], [root + 12, 12], [root + 19, 0], [root + 24, -6]]) osc('sawtooth', mtof(m), t, t + 1.8, d).connect(f);
+    osc('square', mtof(root), t, t + 1.8).connect(filt('lowpass', 300)).connect(f);
+    f.connect(g); g.connect(drums); g.connect(verbIn);
+  }
+  function stab(notes, t, v) { // string staccato
+    const f = filt('lowpass', 2200, 1), g = env(t, 0.004, v, 0.03, 0.06);
+    for (const m of notes) for (const d of [-8, 8]) osc('sawtooth', mtof(m), t, t + 0.14, d).connect(f);
+    f.connect(g); g.connect(synth); g.connect(verbIn);
+  }
+  function chordStab(notes, t, v) { // supersaw chord on the drop offbeats
+    const f = filt('lowpass', 4000, 1), g = env(t, 0.003, v, 0.05, 0.12);
+    for (const m of notes) for (const d of [-18, -6, 6, 18]) osc('sawtooth', mtof(m), t, t + 0.25, d).connect(f);
+    f.connect(g); g.connect(synth); g.connect(verbIn);
   }
 
   // ---------- sequencer ----------
   function schedule(s, t) {
-    const bar = Math.floor(s / 16) % 16, i = s % 16, sec = SECTIONS[Math.floor(bar / 4)], b4 = bar % 4;
-    const ch = CH[sec.chords[b4]], barLen = STEP * 16;
-    const play = mode === 'play', full = sec.name !== 'A';
-    // choir pad every bar
-    if (i === 0) choir(ch.tri.map(m => m - 12), t, barLen, play ? (sec.name === 'C' ? 0.11 : 0.07) : 0.06);
-    if (!play) { // menu: celesta arpeggio and a heartbeat drum
-      if (i % 2 === 0) celesta(ch.tri[(i / 2) % 3] + 12 * (i % 8 < 4 ? 1 : 0), t, 0.05);
-      if (i === 0) taiko(t, 0.25);
+    const menu = mode !== 'play';
+    const bar = menu ? Math.floor(s / 16) % BARS_PER_SECTION : Math.floor(s / 16) % SONG_BARS;
+    const i = s % 16, secI = Math.floor(bar / BARS_PER_SECTION), sec = SECTIONS[secI], b8 = bar % BARS_PER_SECTION, b4 = b8 % 4;
+    const ch = CH[sec.chords[b4]], tones = [...ch.tri, ...ch.tri.map(m => m + 12)];
+    const k = intensity;
+
+    if (sec.name === 'build') {
+      if (i === 0 || (b8 >= 4 && i === 10)) kick(t, 0.8);
+      if (i === 4 || i === 12) snare(t, 0.6);
+      if (i % 2 === 0) hat(t, 0.05 + 0.04 * k);
+      arp(tones[ARP[i]], t, 500 + 3500 * (b8 / 8) * (menu ? 0.6 : 1) + 1500 * k, 0.04);
+      if (i === 0) reese(ch.root + 12, t, STEP * 15, 260, false);
+      if (!menu && b8 === 6 && i === 0) riser(t, STEP * 32, 0.12);
+      if (!menu && b8 === 7 && i >= 8 && i % 2 === 0) snare(t, 0.3 + (i - 8) * 0.06);
       return;
     }
-    // low strings ostinato
-    strings(ch.root + 12 + OSTINATO[i], t, 0.07);
-    if (full) strings(ch.root + 24 + OSTINATO[i], t, 0.035);
-    // drums
-    if (TAIKO[i]) taiko(t, 0.55 * TAIKO[i]);
-    if (full && (i === 4 || i === 12)) hit(t, 0.18);
-    if (intensity > 0.25 && i % 2 === 1) hat(t, 0.04 + 0.05 * intensity);
-    if (intensity > 0.6 && (i === 6 || i === 14)) taiko(t, 0.35);
-    if (b4 === 3 && i >= 12) taiko(t, 0.3 + (i - 12) * 0.08);          // fill into the next section
-    if (b4 === 3 && i === 8) swell(t, STEP * 8, 0.08);
-    if (b4 === 0 && i === 0 && bar !== 0) crash(t, 0.12);
-    // brass
-    if (sec.name === 'B' && (i === 0 || i === 6 || i === 10)) brass(ch.tri.map(m => m - 12), t, STEP * 3, 0.06);
-    if (sec.name === 'C' && i === 0) brass(ch.tri.map(m => m - 12), t, barLen * 0.95, 0.055, 1800);
-    if (sec.name === 'A' && i % 4 === 2) celesta(ch.tri[(i >> 2) % 3] + 12, t, 0.03);
-    // melody
-    if (full) {
-      const mel = (sec.name === 'C' ? MEL_C : MEL_AB)[b4];
-      for (const [st, m, l] of mel) if (st === i) {
-        horn(m, t, STEP * l, 0.07);
-        if (sec.name === 'C') choir([m], t, STEP * l, 0.05);
-      }
+    if (sec.name === 'break') {
+      if (i === 0) kick(t); if (i === 8) snare(t, 0.9);
+      if (i === 6 || i === 14) tom(t, i === 6 ? 140 : 100, 0.4);
+      if (k > 0.4 && i % 4 === 2) hat(t, 0.05);
+      stab([tones[ARP[i] % 3] - 12, tones[(ARP[i] + 1) % 3] - 12], t, 0.05);
+      if (i === 0 && b8 % 2 === 0) braam(ch.root, t, 0.16);
+      if (b8 === 0 && i === 0) { impact(t); crash(t, 0.12); }
+      if (b8 === 7 && i === 0) riser(t, STEP * 16, 0.12);
+      if (b8 === 7 && i >= 12) snare(t, 0.5);
+      return;
     }
+    // drops
+    const B = sec.name === 'dropB';
+    if (b8 === 0 && i === 0) { impact(t); crash(t, 0.16); braam(ch.root, t, 0.14); }
+    if (b8 === 4 && i === 0) crash(t, 0.1);
+    if (i === 0 || i === 10 || (b4 === 3 && i === 11)) kick(t);
+    if (i === 4 || i === 12) snare(t);
+    if (i === 7 || i === 15) snare(t, 0.18 + 0.15 * k);                        // ghost notes
+    if (i % 2 === 0) hat(t, 0.07); else if (k > 0.35) hat(t, 0.035 + 0.03 * k);
+    if (i === 14) hat(t, 0.06, true);
+    for (const [st, semi, l] of BASS) if (st === i) reese(ch.root + 12 + semi, t, STEP * l, 380 + 500 * k + (B ? 300 : 0), B);
+    arp(tones[ARP[i]] + (B ? 12 : 0), t, 1800 + 2500 * k, 0.028);
+    if (B && (i === 2 || i === 6 || i === 10 || i === 14)) chordStab(ch.tri, t, 0.035);
+    for (const [st, m, l] of HOOK[b4]) if (st === i) lead(m + (B && b8 >= 4 ? 12 : 0), t, STEP * l, 0.06);
+    if (b8 === 7 && i >= 12) snare(t, 0.4 + (i - 12) * 0.12);                  // fill
   }
 
   function tick() {
@@ -189,14 +210,14 @@ export function createMusic(audio) {
   return {
     setMode(m) {
       if (m === mode) return;
-      // starting a level restarts the score from the top, on the next beat
+      // starting a level restarts the track from the top; leaving pause carries on
       if (m === 'play' && mode !== 'pause') step = 0;
       if (m === 'menu' && mode !== 'menu') step = 0;
       mode = m; applyMode();
     },
     setIntensity(k) { intensity = Math.max(0, Math.min(1, k)); },
     stop() { clearInterval(timer); },
-    /** for checking in the console: is the score running? */
+    /** for checking in the console: is the track running? */
     debug: () => ({ state: ctx?.state ?? 'none', mode, step, errors }),
   };
 }

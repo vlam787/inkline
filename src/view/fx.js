@@ -1,124 +1,323 @@
 import * as THREE from 'three';
 import { COL } from './scene.js';
+import { groundTopBelow } from '../sim/physics.js';
 
-const SHAKE = { kill: 0.12, slamLand: 0.28, death: 0.35, blocked: 0.18, breakFloor: 0.1 };
+// Ink everywhere: instanced ink droplets, splats left on the ground, a dry-brush trail behind the
+// player, an ink rope while grappling, brush-stamp bursts on knockouts, and ink across the screen.
+const SHAKE = { kill: 0.12, slamLand: 0.28, death: 0.35, blocked: 0.18, breakFloor: 0.1, pierce: 0.2 };
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const WORDS = ['POW!', 'BONK!', 'WHAM!', 'SPLAT!', 'BOP!'];
+const GLYPHS = ['斩', '破', '击', '灭'];
+const MAX_DROPS = 900, MAX_SPLATS = 70, TRAIL_PTS = 140, TRAIL_LIFE = 1.3;
+const rnd = (a = 1) => (Math.random() - 0.5) * 2 * a;
 
-/** A cartoon impact star with a word in it, drawn once per word. */
-function burstTex(word) {
-  const c = document.createElement('canvas'); c.width = c.height = 256;
-  const g = c.getContext('2d');
-  g.translate(128, 128);
+function canvas(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; }
+function tex(c) { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+
+/** An ink splat: a lumpy blob with droplets flung around it. */
+function drawSplat(g, w, seed, color = 'rgba(21,19,15,1)') {
+  let s = seed * 7919 + 3; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const cx = w / 2, cy = w / 2;
+  g.fillStyle = color;
   g.beginPath();
-  for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, r = i % 2 ? 70 : 118 - (i % 4) * 10; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
-  g.closePath();
-  g.fillStyle = '#ffd25a'; g.fill(); g.lineWidth = 10; g.strokeStyle = '#1a1220'; g.stroke();
-  g.rotate(-0.15);
-  g.font = '52px Rye, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.lineWidth = 8; g.strokeStyle = '#fff4d8'; g.strokeText(word, 0, 4); g.fillStyle = '#b8302c'; g.fillText(word, 0, 4);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  for (let i = 0; i <= 24; i++) { const a = i / 24 * Math.PI * 2, rr = w * (0.16 + r() * 0.1); g.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); }
+  g.fill();
+  for (let i = 0; i < 18; i++) {
+    const a = r() * Math.PI * 2, d = w * (0.2 + r() * 0.26), rr = w * (0.01 + r() * 0.04);
+    g.beginPath(); g.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d, rr, 0, Math.PI * 2); g.fill();
+    g.lineWidth = rr * 0.9; g.strokeStyle = color; g.beginPath();
+    g.moveTo(cx + Math.cos(a) * w * 0.18, cy + Math.sin(a) * w * 0.18); g.lineTo(cx + Math.cos(a) * d, cy + Math.sin(a) * d); g.stroke();
+  }
+}
+
+/** Brush-stamp burst: an ink splash with a red seal character. Redrawn once the brush font has loaded. */
+function burstTex(glyph) {
+  const draw = (g, w) => {
+    g.clearRect(0, 0, w, w);
+    drawSplat(g, w, glyph.charCodeAt(0));
+    g.fillStyle = '#b3261e'; g.save(); g.translate(w / 2, w / 2); g.rotate(-0.12);
+    g.fillRect(-46, -46, 92, 92);
+    g.strokeStyle = '#f3ecdb'; g.lineWidth = 4; g.strokeRect(-40, -40, 80, 80);
+    g.fillStyle = '#f3ecdb'; g.font = '74px "Ma Shan Zheng", "KaiTi", "STKaiti", serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(glyph, 0, 4); g.restore();
+  };
+  const c = canvas(256, 256, draw), t = tex(c);
+  document.fonts?.load('74px "Ma Shan Zheng"', glyph).then(() => { draw(c.getContext('2d'), 256); t.needsUpdate = true; }).catch(() => {});
   return t;
 }
 
-export function createFx(scene) {
-  const parts = [];
-  const geo = { blob: new THREE.IcosahedronGeometry(1, 1), shard: new THREE.PlaneGeometry(1, 0.6), ring: new THREE.TorusGeometry(1, 0.1, 6, 40), puff: new THREE.SphereGeometry(1, 10, 8) };
-  const mat = {
-    ink: new THREE.MeshBasicMaterial({ color: COL.ink }),
-    white: new THREE.MeshBasicMaterial({ color: COL.white, transparent: true }),
-    paper: new THREE.MeshBasicMaterial({ color: COL.top, side: THREE.DoubleSide }),
-  };
-  const paints = [COL.ink, COL.ink, COL.teal, COL.gold, COL.red, 0xb05aa8].map(c => new THREE.MeshBasicMaterial({ color: c }));
-  let bursts = null;
-  let shake = 0, trail = 0;
+/** Dry-brush texture for the trail: streaks along its length, ragged edges. */
+function brushTex() {
+  return tex(canvas(256, 64, (g, w, h) => {
+    for (let y = 0; y < h; y += 2) {
+      const edge = 1 - Math.pow(Math.abs(y - h / 2) / (h / 2), 3);
+      for (let x = 0; x < w; x += 4) {
+        const a = edge * (0.55 + 0.45 * Math.random()) * (Math.random() < 0.12 * (1 - edge) + 0.05 ? 0 : 1);
+        g.fillStyle = `rgba(21,19,15,${a.toFixed(2)})`; g.fillRect(x, y, 5, 2);
+      }
+    }
+  }));
+}
 
-  function spawn(g, m, pos, vel, size, life, grav = 20, spin = 0) {
-    const mesh = new THREE.Mesh(g, m.transparent ? m.clone() : m);
-    mesh.position.copy(pos); mesh.scale.setScalar(size);
-    scene.add(mesh);
-    const part = { mesh, vel, life, max: life, size, grav, spin, kind: 'mesh' };
-    parts.push(part);
-    return part;
+/** Screen overlays as data URLs: ink speed streaks round the edges, and a big splash for heavy hits. */
+function screenArt() {
+  const streaks = canvas(1024, 640, (g, w, h) => {
+    const cx = w / 2, cy = h / 2;
+    for (let i = 0; i < 90; i++) {
+      const a = Math.random() * Math.PI * 2, r0 = 0.42 + Math.random() * 0.12, r1 = r0 + 0.12 + Math.random() * 0.3;
+      g.strokeStyle = `rgba(21,19,15,${(0.25 + Math.random() * 0.45).toFixed(2)})`;
+      g.lineWidth = 1 + Math.random() * 5; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(cx + Math.cos(a) * r0 * w, cy + Math.sin(a) * r0 * h); g.lineTo(cx + Math.cos(a) * r1 * w, cy + Math.sin(a) * r1 * h); g.stroke();
+    }
+  });
+  const splash = canvas(1024, 640, (g, w, h) => {
+    for (const [x, y, s] of [[0, 0, 360], [w, 0, 300], [0, h, 320], [w, h, 380], [w * 0.5, h + 40, 260]]) {
+      g.save(); g.translate(x - s / 2, y - s / 2); drawSplat(g, s, Math.round(x + y + s), 'rgba(21,19,15,.9)'); g.restore();
+    }
+  });
+  return { streaks: streaks.toDataURL(), splash: splash.toDataURL() };
+}
+
+export function createFx(scene) {
+  // ---------- droplets ----------
+  const dropMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.65, 1), new THREE.MeshBasicMaterial({ color: COL.ink }), MAX_DROPS);
+  dropMesh.frustumCulled = false; dropMesh.count = 0; scene.add(dropMesh);
+  const drops = [];
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), vtmp = new THREE.Vector3(), stmp = new THREE.Vector3();
+  function drop(x, y, z, vx, vy, vz, size, life, blocks) {
+    if (drops.length >= MAX_DROPS) drops.shift();
+    // groundTopBelow works from a body centre, so lift the point by the body's half-height
+    const floor = blocks ? groundTopBelow({ x, y: y + 0.91, z }, blocks) : null;
+    drops.push({ p: new THREE.Vector3(x, y, z), v: new THREE.Vector3(vx, vy, vz), size, life, max: life, floor: floor ?? -1e9 });
   }
-  function burst(pos, size = 2.2) {
-    bursts = bursts || WORDS.map(w => new THREE.SpriteMaterial({ map: burstTex(w), depthTest: false, transparent: true }));
-    const s = new THREE.Sprite(bursts[Math.floor(Math.random() * bursts.length)]);
-    s.position.copy(pos); s.renderOrder = 10;
-    s.material.rotation = (Math.random() - 0.5) * 0.5;
-    scene.add(s);
-    parts.push({ mesh: s, vel: new THREE.Vector3(0, 1.5, 0), life: 0.34, max: 0.34, size, grav: 0, kind: 'burst' });
+  function spray(at, n, speed, up0, size, blocks, dir = null, spread = 1) {
+    for (let i = 0; i < n; i++) {
+      let vx = rnd(speed * spread), vz = rnd(speed * spread);
+      if (dir) { vx += dir.x * speed; vz += dir.z * speed; }
+      drop(at.x + rnd(0.2), at.y + rnd(0.2), at.z + rnd(0.2), vx, up0 * (0.4 + Math.random()), vz, size * (0.5 + Math.random()), 0.5 + Math.random() * 0.6, blocks);
+    }
   }
-  const rnd = (a = 1) => (Math.random() - 0.5) * 2 * a;
+
+  // ---------- splats on the ground ----------
+  const splatTex = [1, 2, 3, 4].map(k => tex(canvas(128, 128, (g, w) => drawSplat(g, w, k))));
+  const splats = [];
+  const splatGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  function splat(x, z, y, size, life = 7) {
+    if (y === null || y === undefined) return;
+    let s = splats.length >= MAX_SPLATS ? splats.shift() : null;
+    if (!s) {
+      const mat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+      s = { mesh: new THREE.Mesh(splatGeo, mat) }; scene.add(s.mesh);
+    }
+    s.mesh.material.map = splatTex[Math.floor(Math.random() * splatTex.length)]; s.mesh.material.needsUpdate = true;
+    s.mesh.material.opacity = 0.9;
+    s.mesh.position.set(x, y + 0.015, z); s.mesh.rotation.y = Math.random() * Math.PI * 2;
+    s.mesh.scale.setScalar(0.01); s.size = size; s.life = life; s.max = life; s.mesh.visible = true;
+    splats.push(s);
+  }
+  const splatUnder = (P, blocks, size, maxDrop = 6) => {
+    const y = groundTopBelow({ x: P.x, y: P.y, z: P.z }, blocks);
+    if (y !== null && P.y - y < maxDrop) splat(P.x + rnd(0.3), P.z + rnd(0.3), y, size);
+  };
+
+  // ---------- brush trail ----------
+  const tPos = new Float32Array(TRAIL_PTS * 2 * 3), tCol = new Float32Array(TRAIL_PTS * 2 * 4), tUv = new Float32Array(TRAIL_PTS * 2 * 2);
+  const idx = []; for (let i = 0; i < TRAIL_PTS - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  const tGeo = new THREE.BufferGeometry();
+  tGeo.setAttribute('position', new THREE.BufferAttribute(tPos, 3).setUsage(THREE.DynamicDrawUsage));
+  tGeo.setAttribute('color', new THREE.BufferAttribute(tCol, 4).setUsage(THREE.DynamicDrawUsage));
+  tGeo.setAttribute('uv', new THREE.BufferAttribute(tUv, 2).setUsage(THREE.DynamicDrawUsage));
+  tGeo.setIndex(idx);
+  const trailMesh = new THREE.Mesh(tGeo, new THREE.MeshBasicMaterial({ map: brushTex(), vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+  trailMesh.frustumCulled = false; scene.add(trailMesh);
+  const trail = []; let trailDist = 0, boost = 0;
+
+  // ---------- grapple rope ----------
+  const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 1, 6, 1).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: COL.ink }));
+  rope.visible = false; scene.add(rope);
+
+  // ---------- bursts ----------
+  let burstMats = null; const bursts = [];
+  function burst(pos, size = 1.6) {
+    burstMats = burstMats || GLYPHS.map(gl => new THREE.SpriteMaterial({ map: burstTex(gl), depthTest: false, transparent: true }));
+    const s = new THREE.Sprite(burstMats[Math.floor(Math.random() * burstMats.length)]);
+    s.position.copy(pos); s.renderOrder = 10; scene.add(s);
+    bursts.push({ s, life: 0.36, max: 0.36, size, rot: rnd(0.3) });
+  }
+  // shards for breaking floors
+  const shardMat = new THREE.MeshBasicMaterial({ color: COL.top, side: THREE.DoubleSide }), shardGeo = new THREE.PlaneGeometry(1, 0.6);
+  const shards = [];
+
+  // ---------- screen ink ----------
+  const art = screenArt();
+  const sl = document.getElementById('speedlines'), sp = document.getElementById('inksplash');
+  if (sl) sl.style.backgroundImage = `url(${art.streaks})`;
+  if (sp) sp.style.backgroundImage = `url(${art.splash})`;
+  function screenSplash(k) {
+    if (!sp || reduced) return;
+    sp.style.transition = 'none'; sp.style.opacity = String(k);
+    void sp.offsetWidth; // restart the fade
+    sp.style.transition = ''; sp.style.opacity = '0';
+  }
+
+  let shake = 0, lastPos = null, stepDist = 0;
 
   function onEvent(e, world) {
     if (SHAKE[e.type]) shake = Math.max(shake, SHAKE[e.type]);
-    const pp = world.player.body.pos, P = new THREE.Vector3(pp.x, pp.y, pp.z);
-    if (e.type === 'kill' || e.type === 'slamLand') {
-      const list = e.type === 'kill' ? [e.enemy] : e.kills;
-      for (const en of list) {
-        const at = new THREE.Vector3(en.pos.x, en.pos.y, en.pos.z);
-        // in first person you end the strike at the enemy, so pop the burst a little beyond it
-        const away = at.clone().sub(P).setY(0); if (away.lengthSq() < 1e-6) away.set(0, 0, -1);
-        burst(at.clone().addScaledVector(away.normalize(), 3).add(new THREE.Vector3(0, 1.2, 0)), 1.5);
-        // splats fly away from the player so they never fill the view
+    const B = world.blocks, pb = world.player.body, P = new THREE.Vector3(pb.pos.x, pb.pos.y, pb.pos.z);
+    const feet = P.clone().add(new THREE.Vector3(0, -0.85, 0));
+    const hv = new THREE.Vector3(pb.vel.x, 0, pb.vel.z), hd = hv.lengthSq() > 1e-4 ? hv.clone().normalize() : null;
+    switch (e.type) {
+      case 'kill': case 'pierce': {
+        const en = e.enemy, at = new THREE.Vector3(en.pos.x, en.pos.y, en.pos.z);
         const out = at.clone().sub(P).setY(0); if (out.lengthSq() < 1e-6) out.set(0, 0, -1); out.normalize();
-        const from = at.clone().addScaledVector(out, 1.2);
-        for (let i = 0; i < 14; i++) spawn(geo.blob, paints[i % paints.length], from, new THREE.Vector3(out.x * 9 + rnd(6), Math.random() * 8 + 2, out.z * 9 + rnd(6)), 0.04 + Math.random() * 0.07, 0.45 + Math.random() * 0.3);
+        if (e.type === 'kill') {
+          burst(at.clone().addScaledVector(out, 3).add(new THREE.Vector3(0, 1.2, 0)), e.via === 'dash' ? 1.2 : 1.5);
+          spray(at.clone().addScaledVector(out, 0.8), 42, 7, 9, 0.09, B, out, 1);
+          for (let k = 0; k < 3; k++) splatUnder(at.clone().addScaledVector(out, 1 + k * 1.6).add(new THREE.Vector3(rnd(1), 0, rnd(1))), B, 1.4 + Math.random() * 1.4, 8);
+          screenSplash(e.via === 'dash' ? 0.25 : 0.35);
+        } else {
+          spray(at, 30, 9, 5, 0.08, B, out, 0.6); screenSplash(0.5);
+        }
+        break;
       }
+      case 'slamLand':
+        for (let i = 0; i < 70; i++) { const a = i / 70 * Math.PI * 2; drop(feet.x + Math.cos(a) * 0.6, feet.y + 0.1, feet.z + Math.sin(a) * 0.6, Math.cos(a) * (8 + Math.random() * 6), 3 + Math.random() * 5, Math.sin(a) * (8 + Math.random() * 6), 0.07 + Math.random() * 0.08, 0.6 + Math.random() * 0.4, B); }
+        splatUnder(P, B, 4.5, 3);
+        for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + rnd(0.3); splatUnder(P.clone().add(new THREE.Vector3(Math.cos(a) * 2.6, 0, Math.sin(a) * 2.6)), B, 1.2 + Math.random(), 3); }
+        for (const en of e.kills) { const at = new THREE.Vector3(en.pos.x, en.pos.y, en.pos.z); burst(at.add(new THREE.Vector3(0, 1.4, 0)), 1.4); }
+        screenSplash(0.55);
+        break;
+      case 'slam': spray(P, 14, 2, 6, 0.06, B); break;
+      case 'breakFloor':
+        for (let i = 0; i < 22; i++) {
+          const m = new THREE.Mesh(shardGeo, shardMat); m.position.copy(feet).add(new THREE.Vector3(rnd(2), 0, rnd(2))); m.scale.setScalar(0.3 + Math.random() * 0.4);
+          scene.add(m); shards.push({ m, v: new THREE.Vector3(rnd(5), Math.random() * 3, rnd(5)), life: 0.9 });
+        }
+        spray(feet, 30, 6, 6, 0.08, B);
+        break;
+      case 'jump': spray(feet, 12, 2.5, 3, 0.05, B); splatUnder(P, B, 0.9, 1.2); break;
+      case 'airJump':
+        for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; drop(feet.x, feet.y, feet.z, Math.cos(a) * 6, -4 - Math.random() * 4, Math.sin(a) * 6, 0.06 + Math.random() * 0.05, 0.8, B); }
+        boost = 0.25; break;
+      case 'land': spray(feet, 16, 3, 3, 0.06, B); splatUnder(P, B, 1.3, 1.5); break;
+      case 'dash': spray(P, 26, 3, 2, 0.07, B, e.dir ? new THREE.Vector3(-e.dir.x, 0, -e.dir.z) : null, 0.8); boost = 0.35; screenSplash(0.18); break;
+      case 'strike': boost = 0.2; break;
+      case 'grapple': spray(P, 14, 3, 4, 0.05, B); boost = 0.4; break;
+      case 'whiff': if (hd) spray(P.clone().addScaledVector(hd, 1), 10, 3, 2, 0.05, B, hd, 0.7); break;
+      case 'blocked': if (e.enemy) spray(new THREE.Vector3(e.enemy.pos.x, e.enemy.pos.y + 0.5, e.enemy.pos.z), 20, 5, 5, 0.06, B); break;
+      case 'death': spray(P, 60, 8, 8, 0.1, B); screenSplash(0.9); break;
     }
-    if (e.type === 'slamLand') {
-      const ring = spawn(geo.ring, mat.ink, P.clone().add(new THREE.Vector3(0, -0.85, 0)), new THREE.Vector3(), 0.5, 0.3, 0);
-      ring.kind = 'ring'; ring.mesh.rotation.x = Math.PI / 2;
-      for (let i = 0; i < 10; i++) {
-        const a = i / 10 * Math.PI * 2;
-        spawn(geo.puff, mat.white, P.clone().add(new THREE.Vector3(Math.cos(a), -0.7, Math.sin(a))), new THREE.Vector3(Math.cos(a) * 6, 1, Math.sin(a) * 6), 0.35, 0.45, 0);
-      }
-    }
-    if (e.type === 'breakFloor') {
-      for (let i = 0; i < 22; i++) {
-        const at = P.clone().add(new THREE.Vector3(rnd(2), -0.9, rnd(2)));
-        spawn(geo.shard, mat.paper, at, new THREE.Vector3(rnd(5), Math.random() * 3, rnd(5)), 0.3 + Math.random() * 0.4, 0.9, 14, 8);
-      }
-    }
-    if (e.type === 'jump' || e.type === 'land') {
-      for (let i = 0; i < 4; i++) spawn(geo.puff, mat.white, P.clone().add(new THREE.Vector3(rnd(0.5), -0.85, rnd(0.5))), new THREE.Vector3(rnd(2), 0.5, rnd(2)), 0.18, 0.3, 0);
-    }
-    if (e.type === 'dash' || e.type === 'grapple') trail = 0.25;
-    if (e.type === 'blocked' && e.enemy) burst(new THREE.Vector3(e.enemy.pos.x, e.enemy.pos.y + 1.6, e.enemy.pos.z), 1.2);
   }
 
-  function update(dt, world) {
-    if (trail > 0) {
-      trail -= dt;
-      const pp = world.player.body.pos;
-      spawn(geo.puff, mat.white, new THREE.Vector3(pp.x + rnd(0.4), pp.y - 0.6 + rnd(0.3), pp.z + rnd(0.4)), new THREE.Vector3(), 0.2, 0.3, 0);
+  function updateTrail(world, dt, now) {
+    const p = world.player, b = p.body, speed = Math.hypot(b.vel.x, b.vel.z);
+    boost = Math.max(0, boost - dt);
+    const pos = { x: b.pos.x, y: b.pos.y - 0.86, z: b.pos.z };
+    const last = trail[trail.length - 1];
+    const moved = last ? Math.hypot(pos.x - last.x, pos.y - last.y, pos.z - last.z) : 99;
+    if (world.state !== 'dead' && moved > 0.3 && speed > 3) {
+      if (last && moved > 6) trail.length = 0;  // teleport or restart: start a new stroke
+      trailDist += Math.min(moved, 6);
+      trail.push({ ...pos, t: now, w: Math.min(0.9, 0.22 + speed * 0.018 + (p.dash || p.lunge ? 0.35 : 0) + boost), d: trailDist });
+      if (trail.length > TRAIL_PTS) trail.shift();
     }
-    for (let i = parts.length - 1; i >= 0; i--) {
-      const p = parts[i]; p.life -= dt;
-      if (p.life <= 0) { scene.remove(p.mesh); if (p.kind === 'mesh' && p.mesh.material.transparent) p.mesh.material.dispose(); parts.splice(i, 1); continue; }
-      const k = p.life / p.max;
-      if (p.kind === 'ring') { p.mesh.scale.setScalar(0.5 + (1 - k) * 4); continue; }
-      if (p.kind === 'burst') {
-        // pop in big, settle, then shrink away
-        const age = 1 - k, s = age < 0.2 ? p.size * (age / 0.2) * 1.25 : p.size * (1 - Math.max(0, age - 0.7) / 0.3);
-        p.mesh.scale.set(s, s, 1); p.mesh.position.addScaledVector(p.vel, dt);
-        continue;
+    while (trail.length && now - trail[0].t > TRAIL_LIFE) trail.shift();
+    const n = trail.length;
+    for (let i = 0; i < n; i++) {
+      const a = trail[i], nb = trail[Math.min(n - 1, i + 1)], pa = trail[Math.max(0, i - 1)];
+      let dx = nb.x - pa.x, dz = nb.z - pa.z; const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
+      const age = (now - a.t) / TRAIL_LIFE, fade = 1 - age, taper = Math.min(1, i / 4) * fade;
+      const w = a.w * taper, sx = -dz * w, sz = dx * w;
+      tPos.set([a.x + sx, a.y, a.z + sz, a.x - sx, a.y, a.z - sz], i * 6);
+      const al = Math.max(0, fade * 0.85);
+      tCol.set([1, 1, 1, al, 1, 1, 1, al], i * 8);
+      tUv.set([a.d * 0.12, 0, a.d * 0.12, 1], i * 4);
+    }
+    tGeo.setDrawRange(0, Math.max(0, n - 1) * 6);
+    tGeo.attributes.position.needsUpdate = true; tGeo.attributes.color.needsUpdate = true; tGeo.attributes.uv.needsUpdate = true;
+  }
+
+  function update(dt, world, now = performance.now() / 1000) {
+    const B = world.blocks, p = world.player, b = p.body;
+    // continuous ink while moving fast, dashing or lunging
+    if (world.state === 'running') {
+      const speed = Math.hypot(b.vel.x, b.vel.z);
+      if (p.dash || p.lunge || p.grapple) spray(b.pos, 3, 1.5, 1, 0.05, B);
+      // footsteps: a little flick of ink every couple of metres on the ground
+      if (lastPos && b.onGround && speed > 4) {
+        stepDist += Math.hypot(b.pos.x - lastPos.x, b.pos.z - lastPos.z);
+        if (stepDist > 2.4) {
+          stepDist = 0;
+          spray({ x: b.pos.x, y: b.pos.y - 0.85, z: b.pos.z }, 5, 1.5, 2, 0.04, B);
+          if (Math.random() < 0.4) splatUnder(b.pos, B, 0.5 + Math.random() * 0.4, 1.2);
+        }
       }
-      p.vel.y -= p.grav * dt;
-      p.mesh.position.addScaledVector(p.vel, dt);
-      if (p.spin) { p.mesh.rotation.x += p.spin * dt; p.mesh.rotation.y += p.spin * 0.7 * dt; }
-      p.mesh.scale.setScalar(p.size * (0.3 + 0.7 * k));
-      if (p.mesh.material.transparent) p.mesh.material.opacity = k;
     }
+    lastPos = { x: b.pos.x, z: b.pos.z };
+    updateTrail(world, dt, now);
+
+    // rope
+    if (p.grapple) {
+      const a = p.grapple.anchor.pos, from = vtmp.set(b.pos.x, b.pos.y + 0.3, b.pos.z);
+      const d = stmp.set(a.x, a.y, a.z).sub(from), L = d.length();
+      rope.visible = L > 0.01; rope.position.copy(from); rope.scale.set(1, L, 1);
+      rope.quaternion.setFromUnitVectors(up, d.normalize());
+    } else rope.visible = false;
+
+    // droplets
+    for (let i = drops.length - 1; i >= 0; i--) {
+      const d = drops[i]; d.life -= dt;
+      d.v.y -= 22 * dt; d.p.addScaledVector(d.v, dt);
+      if (d.p.y <= d.floor) { // hit the ground: sometimes leave a tiny splat
+        if (Math.random() < 0.08) splat(d.p.x, d.p.z, d.floor, d.size * 6, 4);
+        d.life = 0;
+      }
+      if (d.life <= 0) drops.splice(i, 1);
+    }
+    let n = 0;
+    for (const d of drops) {
+      const k = d.life / d.max, s = d.size * (0.35 + 0.65 * k), spd = d.v.length();
+      q.setFromUnitVectors(up, spd > 1e-3 ? vtmp.copy(d.v).divideScalar(spd) : up);
+      m4.compose(d.p, q, stmp.set(s, s * (1 + Math.min(3, spd * 0.12)), s));
+      dropMesh.setMatrixAt(n++, m4);
+    }
+    dropMesh.count = n; dropMesh.instanceMatrix.needsUpdate = true;
+
+    // splats grow in, then fade
+    for (const s of splats) {
+      if (!s.mesh.visible) continue;
+      s.life -= dt;
+      const age = s.max - s.life;
+      s.mesh.scale.setScalar(s.size * Math.min(1, 0.4 + age * 8));
+      s.mesh.material.opacity = 0.9 * Math.min(1, s.life / 2);
+      if (s.life <= 0) s.mesh.visible = false;
+    }
+    // bursts
+    for (let i = bursts.length - 1; i >= 0; i--) {
+      const bu = bursts[i]; bu.life -= dt;
+      if (bu.life <= 0) { scene.remove(bu.s); bursts.splice(i, 1); continue; }
+      const age = 1 - bu.life / bu.max, sz = age < 0.2 ? bu.size * (age / 0.2) * 1.25 : bu.size * (1 - Math.max(0, age - 0.7) / 0.3);
+      bu.s.scale.set(sz, sz, 1); bu.s.material.rotation = bu.rot; bu.s.position.y += dt * 1.2;
+    }
+    // shards
+    for (let i = shards.length - 1; i >= 0; i--) {
+      const s = shards[i]; s.life -= dt;
+      if (s.life <= 0) { scene.remove(s.m); shards.splice(i, 1); continue; }
+      s.v.y -= 14 * dt; s.m.position.addScaledVector(s.v, dt); s.m.rotation.x += 8 * dt; s.m.rotation.y += 5 * dt;
+    }
+
     shake *= Math.exp(-9 * dt); if (shake < 0.004) shake = 0;
     if (reduced || shake <= 0) return { x: 0, y: 0 };
     return { x: rnd(shake * 0.5), y: rnd(shake * 0.5) };
   }
 
   function clear() {
-    for (const p of parts) { scene.remove(p.mesh); if (p.kind === 'mesh' && p.mesh.material.transparent) p.mesh.material.dispose(); }
-    parts.length = 0; shake = 0; trail = 0;
+    drops.length = 0; dropMesh.count = 0;
+    for (const s of splats) s.mesh.visible = false;
+    for (const b of bursts) scene.remove(b.s); bursts.length = 0;
+    for (const s of shards) scene.remove(s.m); shards.length = 0;
+    trail.length = 0; tGeo.setDrawRange(0, 0); rope.visible = false;
+    shake = 0; boost = 0; lastPos = null; stepDist = 0;
   }
 
   return { onEvent, update, clear };

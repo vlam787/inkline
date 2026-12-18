@@ -66,6 +66,7 @@ export function createAudio() {
     slamLand: () => { tone('sine', 110, 40, 0.3, 0.5); hiss('lowpass', 1200, 90, 0.35, 0.4); xylo(196, 0.02, 0.12); },
     breakFloor: () => { hiss('bandpass', 2400, 500, 0.25, 0.35, 0.7); hiss('highpass', 5000, 3000, 0.12, 0.15, 1, 0.05); },
     grapple: () => tone('square', 160, 520, 0.28, 0.07, 0, 22, 30),                            // spring twang
+    pierce: () => { hiss('bandpass', 3000, 600, 0.18, 0.4, 1.2); tone('square', 520, 140, 0.16, 0.12); tone('sine', 1200, 300, 0.1, 0.2); },
     blocked: () => { xylo(330); tone('square', 140, 120, 0.12, 0.1); },
     death: () => [392, 370, 349, 294].forEach((f, i) => tone('sawtooth', f, f * (i === 3 ? 0.94 : 1), i === 3 ? 0.6 : 0.2, 0.1, i * 0.2, i === 3 ? 6 : 0, 8)), // wah-wah-wah-waaah
     gateOpen: () => [523, 659, 784, 1047].forEach((f, i) => xylo(f, i * 0.07)),
