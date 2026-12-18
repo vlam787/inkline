@@ -23,6 +23,8 @@ function build(world) {
   world.hitStop = 0;
   world.result = null;
   world.pending = {};
+  world.prevPos = { ...world.player.body.pos };
+  world.alpha = 0;
   resetAccumulator();
 }
 
@@ -33,6 +35,12 @@ export function createWorld(level, storage) {
 }
 
 export const restart = world => build(world);
+
+/** Player position for drawing: between the last two sim steps, so motion is smooth at any refresh rate. */
+export function renderPos(world) {
+  const a = world.state === 'running' ? world.alpha : 1, p = world.prevPos, c = world.player.body.pos;
+  return { x: p.x + (c.x - p.x) * a, y: p.y + (c.y - p.y) * a, z: p.z + (c.z - p.z) * a };
+}
 export const setPaused = (world, p) => { world.paused = p; };
 
 const hasAction = i => PRESS.some(k => i[k]) || Math.hypot(i.move.x, i.move.z) > 0.01;
@@ -57,10 +65,12 @@ export function stepWorld(world, input, frameDt) {
     if (!hasAction(input)) { world.pending = {}; return out; }
     world.state = 'running';
   }
-  const { n, h } = fixedSteps(frameDt);
+  const { n, h, alpha } = fixedSteps(frameDt);
+  world.alpha = alpha;
   for (let s = 0; s < n && world.state === 'running'; s++) {
     world.time += h;
     if (world.hitStop > 0) { world.hitStop = Math.max(0, world.hitStop - h); continue; }
+    world.prevPos = { ...world.player.body.pos };
     const stepIn = { ...input, ...Object.fromEntries(PRESS.map(k => [k, !!world.pending[k]])) };
     world.pending = {};
     const ctx = { blocks: world.blocks, enemies: world.enemies, anchors: world.anchors, canStrike };

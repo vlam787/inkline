@@ -1,33 +1,33 @@
-// Every tuning number in one place. Spec-pinned values are marked (spec).
+// Every tuning number in one place. v2 "faster" tune: run 14 m/s, snappier jumps, harder momentum.
 export const TUNE = {
-  coyote: 0.1,            // (spec) s
-  jumpBuffer: 0.12,       // (spec) s
-  groundSpeed: 10,        // (spec) m/s
-  strikeRange: 12,        // (spec) m
-  strikeConeDeg: 35,      // (spec)
-  lungeTime: 0.12,        // (spec) s, for targets up to lungeTime*lungeMaxSpeed away
-  lungeMaxSpeed: 40,      // m/s; longer lunges take longer so the camera can follow
-  hitStop: 0.06,          // (spec) s
-  strikeMinSpeed: 12,     // (spec) m/s after a kill
-  strikePop: 6,           // (spec) m/s upward after a kill
-  whiffCooldown: 0.35,    // (spec) s
-  maxInk: 3,              // (spec)
-  dashTime: 0.18,         // (spec) s
-  dashSpeed: 25,          // (spec) m/s
-  slamRadius: 3,          // (spec) m
-  slamSpeed: 40,          // m/s downward
-  grappleRange: 25,       // (spec) m
+  coyote: 0.1,            // s
+  jumpBuffer: 0.12,       // s
+  groundSpeed: 14,        // m/s
+  strikeRange: 14,        // m
+  strikeConeDeg: 30,      // aim assist around the crosshair
+  lungeTime: 0.12,        // s, for targets up to lungeTime*lungeMaxSpeed away
+  lungeMaxSpeed: 55,      // m/s; longer lunges take longer so they read as a dash
+  hitStop: 0.05,          // s
+  strikeMinSpeed: 16,     // m/s after a kill
+  strikePop: 7,           // m/s upward after a kill
+  whiffCooldown: 0.3,     // s
+  maxInk: 3,
+  dashTime: 0.18,         // s
+  dashSpeed: 35,          // m/s
+  slamRadius: 3,          // m
+  slamSpeed: 50,          // m/s downward
+  grappleRange: 28,       // m
   grappleConeDeg: 30,
-  grappleSpeed: 28,
-  scribblerPeriod: 2,     // (spec) s
-  scribblerRange: 30,     // (spec) m
-  projectileSpeed: 9,
-  gravity: 32,
-  jumpVel: 11,
-  airJumpVel: 12,
-  groundAccel: 90,
-  airAccel: 40,
-  friction: 12,
+  grappleSpeed: 36,
+  scribblerPeriod: 2,     // s
+  scribblerRange: 30,     // m
+  projectileSpeed: 10,
+  gravity: 36,
+  jumpVel: 12.5,
+  airJumpVel: 13.5,
+  groundAccel: 130,
+  airAccel: 60,
+  friction: 8,            // how fast speed above a run bleeds off on the ground
   bodyHalf: { x: 0.3, y: 0.9, z: 0.3 },
   step: 1 / 120,
   maxFrame: 1 / 20,

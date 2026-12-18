@@ -127,3 +127,16 @@ test('restart keeps the same block objects so views stay bound', () => {
   assert.ok(w.blocks.every((b, i) => b === before[i]));
   assert.ok(!w.blocks[1].broken);
 });
+
+import { renderPos } from '../src/sim/world.js';
+test('renderPos interpolates between the last two sim steps', () => {
+  const w = createWorld(level());
+  stepWorld(w, inp({ move: { x: 1, z: 0 } }), h);
+  for (let i = 0; i < 30; i++) stepWorld(w, inp({ move: { x: 1, z: 0 } }), h);
+  stepWorld(w, inp({ move: { x: 1, z: 0 } }), h * 1.5);   // leaves half a step in the accumulator
+  const r = renderPos(w), prev = w.prevPos.x, cur = w.player.body.pos.x;
+  assert.ok(cur > prev, 'moving');
+  assert.ok(r.x > prev && r.x < cur, `${prev} < ${r.x} < ${cur}`);
+  restart(w);
+  assert.deepEqual(renderPos(w), { x: 0, y: HY, z: 0 });
+});

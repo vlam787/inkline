@@ -79,5 +79,5 @@ export function fixedSteps(frameDt) {
   const h = TUNE.step;
   const n = Math.floor(acc / h + 1e-9);
   acc -= n * h;
-  return { n, h };
+  return { n, h, alpha: acc / h };
 }

@@ -124,7 +124,7 @@ const firstLine = (() => {
   return {
     id: 'first-line', name: 'First Line', startInk: 0, killY: -20, spawn: [0, HY, 0],
     hint: 'Strike (click) the floating blots to cross the gaps. Kill every enemy to open the gate.',
-    ...L, medals: medalsFrom(13.02),
+    ...L, medals: medalsFrom(14.19),
   };
 })();
 
@@ -146,7 +146,7 @@ const inkWell = (() => {
   return {
     id: 'ink-well', name: 'Ink Well', startInk: 1, killY: -20, spawn: [0, HY, 0],
     hint: 'Shift = Dash Line. Space in the air = Up Stroke. Each costs 1 Ink; kills refill it.',
-    ...L, medals: medalsFrom(17.3),
+    ...L, medals: medalsFrom(18.1),
   };
 })();
 
@@ -168,11 +168,25 @@ const fullPage = (() => {
   return {
     id: 'full-page', name: 'Full Page', startInk: 1, killY: -24, spawn: [0, HY, 0],
     hint: 'C or right-click in the air = Scribble Slam: smash scribbled floors. E = Grapple to blue rings.',
-    ...L, medals: medalsFrom(21.49),
+    ...L, medals: medalsFrom(22.55),
   };
 })();
 
-for (const l of [firstLine, inkWell, fullPage]) { delete l.z; delete l.top; delete l.lastLen; }
+/** Levels are laid out at the original speed, then stretched along z to match the faster v2 movement. */
+export const LEVEL_STRETCH = 1.4;
+function stretch(l, k) {
+  const sz = z => z * k;
+  for (const b of l.blocks) { b.min[2] = sz(b.min[2]); b.max[2] = sz(b.max[2]); }
+  for (const e of l.enemies) e.pos[2] = sz(e.pos[2]);
+  for (const a of l.anchors) a.pos[2] = sz(a.pos[2]);
+  l.gate.min[2] = sz(l.gate.min[2]); l.gate.max[2] = sz(l.gate.max[2]);
+  for (const r of l.route) {
+    if (r.to) r.to[2] = sz(r.to[2]);
+    if (r.slam) r.slam[1] = sz(r.slam[1]);
+    if (r.dashAt !== undefined) r.dashAt = sz(r.dashAt);
+  }
+}
+for (const l of [firstLine, inkWell, fullPage]) { delete l.z; delete l.top; delete l.lastLen; stretch(l, LEVEL_STRETCH); }
 
 export const LEVELS = [firstLine, inkWell, fullPage];
 

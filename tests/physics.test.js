@@ -91,3 +91,10 @@ test('ledge assist does not climb real walls', () => {
   stepBody(b, [wall], h);
   assert.ok(b.pos.z >= -9 + TUNE.bodyHalf.z - 1e-6, `z=${b.pos.z}`);
 });
+
+test('fixedSteps reports how far between sim steps the frame lands', () => {
+  resetAccumulator();
+  const a = fixedSteps(1 / 240);
+  assert.equal(a.n, 0);
+  assert.ok(Math.abs(a.alpha - 0.5) < 1e-9, `alpha ${a.alpha}`);
+});
