@@ -7,6 +7,7 @@ import { createAudio } from './view/audio.js';
 import { createMusic } from './view/music.js';
 import { createMotes } from './view/motes.js';
 import { createHud } from './view/hud.js';
+import { createGhostView } from './view/ghost.js';
 import { createSettingsUI } from './view/settingsui.js';
 import { createInput } from './input.js';
 import { loadSettings, saveSettings, aimFor } from './settings.js';
@@ -31,6 +32,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   const audio = createAudio();
   const music = createMusic(audio);
   const hud = createHud();
+  const ghostView = createGhostView(view.scene);
   const input = createInput(canvas, settings);
 
   // 'menu' | 'play' | 'results'
@@ -131,13 +133,14 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     else if (!settingsUI.isOpen && !input.st.free) showPause();
   });
 
-  const SOUND = new Set(['pierce', 'jump', 'airJump', 'strike', 'kill', 'whiff', 'dash', 'slam', 'slamLand', 'breakFloor', 'grapple', 'blocked', 'death', 'gateOpen', 'finish', 'noInk', 'land', 'mantle', 'bonus']);
+  const SOUND = new Set(['pierce', 'jump', 'airJump', 'strike', 'kill', 'whiff', 'dash', 'slam', 'slamLand', 'breakFloor', 'grapple', 'blocked', 'death', 'gateOpen', 'finish', 'noInk', 'land', 'mantle', 'bonus']);   // rankUp is played above, only for the higher ranks
   function handle(e) {
     if (SOUND.has(e.type)) audio.play(e.type);
     fx.onEvent(e, world);
     cam.onEvent(e, world);
     arms.onEvent(e);
     if (e.type === 'noInk') hud.noInk();
+    if (e.type === 'rankUp' && e.rank >= 3) audio.play('rankUp');
     if (e.type === 'gateOpen') hud.flash('EXIT OPEN', 1);
     if (e.type === 'bonus') hud.flash(`BONUS  \u2212${(TUNE.bonusTime * e.count).toFixed(1)}s`, 0.7);
     if (e.type === 'death') { hud.flash(e.cause === 'fall' ? 'FELL' : 'HIT', 0.6); deadT = 0.5; film.iris('out', 0.4); }
@@ -177,7 +180,8 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     view.camera.updateMatrixWorld();
     view.sync(world, t);
     arms.update(world, view.camera, input.st.yaw, input.st.pitch, dt, t, look);
-    hud.update(world, view.camera, mode === 'play' ? look.speedK : 0, dt, settings);
+    const gm = ghostView.update(world, view.camera.position, dt, settings.ghost && mode === 'play');
+    hud.update(world, view.camera, mode === 'play' ? look.speedK : 0, dt, settings, gm);
     film.update(dt);
     view.render(mode === 'play' && world.state !== 'dead' ? arms : null);
     requestAnimationFrame(frame);

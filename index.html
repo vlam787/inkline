@@ -18,7 +18,31 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block}
 .plate{background:rgba(13,12,11,.82);color:var(--paper);border-left:3px solid var(--red);backdrop-filter:blur(4px)}
 #timer{position:absolute;top:14px;left:50%;transform:translateX(-50%);font:700 46px/1 "JetBrains Mono",monospace;letter-spacing:-1px;color:var(--ink);text-shadow:0 0 12px rgba(243,242,239,.9)}
 #medalLine{position:absolute;top:68px;left:50%;transform:translateX(-50%);font:500 13px "JetBrains Mono",monospace;letter-spacing:1px;padding:3px 12px;text-transform:uppercase}
-#speedo{position:absolute;top:96px;left:50%;transform:translateX(-50%);font:700 16px "JetBrains Mono",monospace;text-shadow:0 0 6px var(--paper);display:none}
+#ghostDelta{position:absolute;top:98px;left:50%;transform:translateX(-50%);font:700 18px "JetBrains Mono",monospace;text-shadow:0 0 8px var(--paper);opacity:0;transition:opacity .2s}
+#ghostDelta.ahead{color:var(--ink)}#ghostDelta.behind{color:var(--red)}
+#ghostTag{position:absolute;transform:translate(-50%,-100%);font:700 11px "JetBrains Mono",monospace;letter-spacing:2px;color:var(--red);text-shadow:0 0 6px var(--paper);white-space:nowrap;display:none;pointer-events:none}
+#style{position:absolute;top:18px;right:24px;width:220px;text-align:right;pointer-events:none}
+#rank{display:flex;align-items:baseline;justify-content:flex-end;gap:10px}
+#rankL{font:700 68px/0.9 "Space Grotesk",sans-serif;font-style:italic;letter-spacing:-3px;color:var(--ink);text-shadow:3px 3px 0 var(--paper),0 0 18px rgba(243,242,239,.9);display:inline-block;transform:skewX(-10deg);transform-origin:right bottom}
+#rankL.hot{color:var(--red)}
+#rankL.pop{animation:rpop .35s cubic-bezier(.2,1.6,.4,1)}
+@keyframes rpop{0%{transform:skewX(-10deg) scale(1.6) rotate(-6deg)}100%{transform:skewX(-10deg) scale(1)}}
+#rankW{font:700 12px "JetBrains Mono",monospace;letter-spacing:4px;text-transform:uppercase;color:var(--ink2);text-shadow:0 0 6px var(--paper)}
+#style .bar{height:6px;margin:6px 0 12px auto;background:rgba(13,12,11,.14);transform:skewX(-20deg)}
+#style .bar i{display:block;height:100%;width:0;background:var(--ink);margin-left:auto}
+#style .bar.hot i{background:var(--red)}
+#style .bar.thin{height:3px;margin-top:4px}
+#spd,#combo{display:flex;align-items:baseline;justify-content:flex-end;gap:6px;text-shadow:0 0 8px var(--paper)}
+#spd b{font:700 34px/1 "JetBrains Mono",monospace;letter-spacing:-1px}
+#spd small,#combo small{font:700 11px "JetBrains Mono",monospace;letter-spacing:3px;text-transform:uppercase;color:var(--ink2)}
+#spdSegs{display:flex;justify-content:flex-end;gap:3px;margin:5px 0 12px}
+#spdSegs i{width:12px;height:8px;background:rgba(13,12,11,.14);transform:skewX(-20deg)}
+#spdSegs i.on{background:var(--ink)}#spdSegs i.on.red{background:var(--red)}
+#combo{transition:opacity .2s}#combo.off{opacity:.3}
+#combo b{font:700 30px/1 "Space Grotesk",sans-serif;font-style:italic;color:var(--red);display:inline-block}
+#combo b::before{content:"\00d7";font-size:.7em;margin-right:2px}
+#combo b.pop{animation:cpop .25s ease-out}
+@keyframes cpop{0%{transform:scale(1.5)}100%{transform:scale(1)}}
 #ink{position:absolute;left:22px;bottom:22px;display:flex;gap:8px;align-items:center;padding:8px 14px}
 #ink .lbl{font:700 12px "JetBrains Mono",monospace;letter-spacing:2px;color:var(--paper);margin-right:6px}
 .blob{width:30px;height:28px;overflow:visible}
@@ -101,7 +125,16 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
   <svg id="anchorMark" viewBox="0 0 54 54"><circle cx="27" cy="27" r="22"/><circle cx="27" cy="27" r="22"/></svg>
   <div id="timer">0:00.00</div>
   <div id="medalLine" class="plate"></div>
-  <div id="speedo"></div>
+  <div id="ghostDelta"></div>
+  <div id="ghostTag">BEST</div>
+  <div id="style">
+    <div id="rank"><b id="rankL">D</b><span id="rankW">Drift</span></div>
+    <div class="bar"><i id="rankFill"></i></div>
+    <div id="spd"><b id="spdN">0</b><small>m/s</small></div>
+    <div id="spdSegs"></div>
+    <div id="combo"><b id="comboN">0</b><small>combo</small></div>
+    <div class="bar thin"><i id="comboFill"></i></div>
+  </div>
   <div id="ink" class="plate"><span class="lbl">INK</span></div>
   <div id="enemies" class="plate">targets <b id="enemyCount">0</b></div>
   <div id="hint" class="plate"></div>

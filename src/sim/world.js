@@ -3,6 +3,8 @@ import { fixedSteps, resetAccumulator } from './physics.js';
 import { createPlayer, updatePlayer } from './player.js';
 import { createEnemy, canStrike, updateEnemies, updateProjectiles } from './enemies.js';
 import { medalFor, loadBest, saveBest } from './run.js';
+import { createRecorder, recordGhost, finishGhost, loadGhost, saveGhost } from './ghost.js';
+import { createStyle, updateStyle } from './style.js';
 
 const PRESS = ['jumpPressed', 'strikePressed', 'dashPressed', 'slamPressed', 'grapplePressed'];
 const H = TUNE.bodyHalf;
@@ -18,6 +20,10 @@ function build(world) {
   world.player = createPlayer(l.spawn, l.startInk);
   world.projectiles = [];
   world.time = 0;
+  world.elapsed = 0;   // real run time (the clock loses time on bonus kills; this does not)
+  world.rec = createRecorder();
+  world.style = createStyle();
+  world.ghostIdx = 0;
   world.gateOpen = false;
   world.state = 'ready';
   world.hitStop = 0;
@@ -29,7 +35,7 @@ function build(world) {
 }
 
 export function createWorld(level, storage) {
-  const w = { level, storage, paused: false, best: loadBest(level.id, storage) };
+  const w = { level, storage, paused: false, best: loadBest(level.id, storage), ghost: loadGhost(level.id, storage) };
   build(w);
   return w;
 }
@@ -69,6 +75,7 @@ export function stepWorld(world, input, frameDt) {
   world.alpha = alpha;
   for (let s = 0; s < n && world.state === 'running'; s++) {
     world.time += h;
+    world.elapsed += h;
     if (world.hitStop > 0) { world.hitStop = Math.max(0, world.hitStop - h); continue; }
     world.prevPos = { ...world.player.body.pos };
     const stepIn = { ...input, ...Object.fromEntries(PRESS.map(k => [k, !!world.pending[k]])) };
@@ -80,6 +87,9 @@ export function stepWorld(world, input, frameDt) {
     const bonusKills = evs.filter(e => e.type === 'kill' && e.enemy.bonus).length + evs.filter(e => e.type === 'slamLand').reduce((n, e) => n + e.kills.filter(k => k.bonus).length, 0);
     if (bonusKills) { world.time = Math.max(0, world.time - TUNE.bonusTime * bonusKills); evs.push({ type: 'bonus', count: bonusKills }); }
     const pos = world.player.body.pos;
+    recordGhost(world.rec, world.elapsed, world.time, pos);
+    const bv = world.player.body.vel;
+    evs.push(...updateStyle(world.style, evs, Math.hypot(bv.x, bv.z), h));
     world.projectiles.push(...updateEnemies(world.enemies, pos, world.blocks, h));
     const { hitPlayer } = updateProjectiles(world.projectiles, pos, world.blocks, h);
     if (world.player.dead) die(world, 'hazard', evs);
@@ -91,7 +101,11 @@ export function stepWorld(world, input, frameDt) {
         const medal = medalFor(world.time, world.level.medals);
         const improved = saveBest(world.level.id, world.time, medal, world.storage);
         if (improved || !world.best || world.time < world.best.time) world.best = { time: world.time, medal };
-        world.result = { time: world.time, medal, improved };
+        world.rec.next = 0; recordGhost(world.rec, world.elapsed, world.time, pos);   // always end the ghost at the gate
+        const ghost = finishGhost(world.rec, world.time);
+        if (saveGhost(world.level.id, ghost, world.storage)) world.ghost = loadGhost(world.level.id, world.storage);
+        else if (!world.storage && (!world.ghost || ghost.time < world.ghost.time)) world.ghost = ghost;   // no storage: keep it for this session
+        world.result = { time: world.time, medal, improved, bestCombo: world.style.bestCombo, topRank: world.style.topRank };
         world.state = 'finished';
         evs.push({ type: 'finish', ...world.result });
       }

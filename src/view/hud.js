@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { TUNE } from '../sim/config.js';
+import { RANKS } from '../sim/style.js';
+import { ghostProgress } from '../sim/ghost.js';
 
 export function fmt(t) {
   const m = Math.floor(t / 60), s = t - m * 60;
@@ -30,6 +32,11 @@ export function createHud() {
   }
   const v = new THREE.Vector3();
   let flashT = 0;
+  const SEGS = 12, SEG_MAX = 40;   // speed bar: 12 segments up to 40 m/s
+  const segs = [];
+  for (let i = 0; i < SEGS; i++) { const s = document.createElement('i'); $('spdSegs').append(s); segs.push(s); }
+  let lastRank = -1, lastCombo = 0, shownSpeed = 0;
+  const pop = (node, cls) => { node.classList.remove(cls); void node.offsetWidth; node.classList.add(cls); };
 
   function mark(node, pos, camera) {
     if (!pos) { node.style.display = 'none'; return; }
@@ -41,9 +48,40 @@ export function createHud() {
   }
 
   return {
-    update(world, camera, speedK, dt, opts = { speedLines: true, showSpeed: false }) {
-      const sp = $('speedo'); sp.style.display = opts.showSpeed ? 'block' : 'none';
-      if (opts.showSpeed) { const b = world.player.body.vel; sp.textContent = `${Math.round(Math.hypot(b.x, b.z) * 3.6)} km/h`; }
+    update(world, camera, speedK, dt, opts = { speedLines: true, styleMeter: true, ghost: true }, ghostMark = null) {
+      // --- style / speed / combo meter (top right) ---
+      const meter = $('style'); meter.style.display = opts.styleMeter ? '' : 'none';
+      if (opts.styleMeter) {
+        const st = world.style, b = world.player.body.vel, speed = Math.hypot(b.x, b.z);
+        shownSpeed += (speed - shownSpeed) * Math.min(1, dt * 12);
+        $('spdN').textContent = String(Math.round(shownSpeed));
+        const lit = Math.round(Math.min(1, shownSpeed / SEG_MAX) * SEGS);
+        segs.forEach((s, i) => { s.classList.toggle('on', i < lit); s.classList.toggle('red', i >= SEGS * 0.66); });
+        const R = RANKS[st.rank], hot = st.rank >= 4;
+        const L = $('rankL');
+        if (st.rank !== lastRank) { L.textContent = R.letter; $('rankW').textContent = R.word; if (st.rank > lastRank && lastRank >= 0) pop(L, 'pop'); lastRank = st.rank; }
+        L.classList.toggle('hot', hot);
+        $('rankFill').style.width = `${(st.fill * 100).toFixed(1)}%`;
+        $('rankFill').parentElement.classList.toggle('hot', hot);
+        const cn = $('comboN');
+        if (st.combo !== lastCombo) { cn.textContent = String(st.combo); if (st.combo > lastCombo) pop(cn, 'pop'); lastCombo = st.combo; }
+        $('combo').classList.toggle('off', st.combo === 0);
+        $('comboFill').style.width = `${(st.comboT / 2.5 * 100).toFixed(1)}%`;
+      }
+      // --- ghost: time on its head, and how far ahead or behind you are ---
+      const gd = $('ghostDelta'), gt = $('ghostTag');
+      const g = opts.ghost ? world.ghost : null;
+      if (g && world.state === 'running') {
+        const pr = ghostProgress(g, world.player.body.pos, world.time, world.ghostIdx || 0);
+        world.ghostIdx = pr.idx;
+        if (pr.dist < 10) {
+          const ahead = pr.delta < 0;
+          gd.textContent = `${ahead ? '\u2212' : '+'}${Math.abs(pr.delta).toFixed(2)}`;
+          gd.className = ahead ? 'ahead' : 'behind'; gd.style.opacity = '1';
+        } else gd.style.opacity = '0';
+      } else gd.style.opacity = '0';
+      if (g && ghostMark && (world.state === 'running' || world.state === 'ready')) { gt.textContent = `BEST ${fmt(g.time)}`; mark(gt, ghostMark, camera); }
+      else gt.style.display = 'none';
       if (!opts.speedLines) speedK = 0;
       $('timer').textContent = fmt(world.time);
       $('medalLine').textContent = nextTarget(world.level, world.best);
@@ -84,7 +122,8 @@ export function createHud() {
       const next = result.medal === 'ace' ? 'You found the Ace time.' :
         result.medal === 'gold' ? `Hidden Ace time: ${fmt(level.medals.ace)}` :
         `Gold: ${fmt(level.medals.gold)}`;
-      $('resBest').textContent = `${result.improved ? 'New best! ' : best ? `Best ${fmt(best.time)}. ` : ''}${next}`;
+      $('resBest').textContent = `${result.improved ? 'New best! Your ghost is saved. ' : best ? `Best ${fmt(best.time)}. ` : ''}${next}`;
+      if (result.topRank !== undefined) $('resBest').textContent += `  Top style: ${RANKS[result.topRank].letter} · best combo \u00d7${result.bestCombo}`;
       $('resTitle').textContent = `${level.name}: cleared`;
       $('resNext').style.display = hasNext ? '' : 'none';
       $('results').classList.add('show');

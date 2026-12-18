@@ -174,6 +174,7 @@ export function createAudio() {
     death: () => { thump(200, 30, 0.9, 0.5); sweep('lowpass', 3000, 60, 0.9, 0.5, 2, 0, true); tone('sawtooth', 110, 55, 0.9, 0.08); },
     gateOpen: () => [0, 7, 12].forEach((m, i) => tone('sawtooth', 174.6 * Math.pow(2, m / 12), 174.6 * Math.pow(2, m / 12), 0.5, 0.05, i * 0.05)),
     finish: () => { [0, 3, 7, 12, 15].forEach((m, i) => tone('sawtooth', 349 * Math.pow(2, m / 12), 349 * Math.pow(2, m / 12), 0.35, 0.05, i * 0.06)); thump(120, 40, 0.5, 0.5); },
+    rankUp: () => { thump(R(70, 80), 40, 0.18, 0.4); sweep('bandpass', 900, 5000, 0.16, 0.25, 2, 0, false, 0.5); [0, 12].forEach((m, i) => tone('square', 349 * Math.pow(2, m / 12), 349 * Math.pow(2, m / 12), 0.12, 0.035, i * 0.05)); },
     mantle: () => { thump(R(110, 130), 55, 0.1, 0.4); click(0.15, 1400); },
     bonus: () => { [0, 7, 12].forEach((m, i) => tone('triangle', 698 * Math.pow(2, m / 12), 698 * Math.pow(2, m / 12), 0.18, 0.06, 0.06 + i * 0.045)); },   // rising, never falling
     noInk: () => {   // a soft dry tick, at most a few times a second

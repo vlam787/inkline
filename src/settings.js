@@ -17,7 +17,8 @@ export const SPEC = {
   filmEffects:   { group: 'Display', label: 'Film grain and vignette', type: 'num', min: 0, max: 1, step: 0.05, def: 0.6 },
   speedLines:    { group: 'Display', label: 'Speed lines', type: 'bool', def: true },
   quality:       { group: 'Display', label: 'Render quality', type: 'choice', options: ['low', 'medium', 'high'], def: 'high' },
-  showSpeed:     { group: 'Display', label: 'Show speedometer', type: 'bool', def: false },
+  styleMeter:    { group: 'Display', label: 'Style, speed and combo meter', type: 'bool', def: true },
+  ghost:         { group: 'Display', label: 'Ghost of your best run', type: 'bool', def: true },
 };
 export const DEFAULTS = Object.freeze(Object.fromEntries(Object.entries(SPEC).map(([k, s]) => [k, s.def])));
 

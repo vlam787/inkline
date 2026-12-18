@@ -25,8 +25,8 @@ function support(blocks, x, z, belowY) {
  *  { dashAt: z }          dash when passing z (for long gaps)
  * Returns { finished, time, log, world }.
  */
-export function runRoute(level, route, { maxTime = 120, debug = false } = {}) {
-  const w = createWorld(level);
+export function runRoute(level, route, { maxTime = 120, debug = false, storage } = {}) {
+  const w = createWorld(level, storage);
   const log = [];
   let i = 0, t = 0, grappling = false, stuckT = 0, lastProgress = Infinity;
   while (t < maxTime && w.state !== 'finished' && w.state !== 'dead') {
