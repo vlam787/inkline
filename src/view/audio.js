@@ -1,6 +1,6 @@
 // Cartoon sound effects, all synthesized: slide whistles, boings, bonks, xylophone, a sad trombone.
 export function createAudio() {
-  let ctx = null, master = null, sfxBus = null, musicBus = null, noise = null;
+  let ctx = null, master = null, sfxBus = null, musicBus = null, noise = null, windF = null, windG = null;
   const vol = { master: 0.8, sfx: 0.9, music: 0.7 };
   const listeners = [];
   function applyVolumes() {
@@ -20,9 +20,14 @@ export function createAudio() {
         sfxBus = ctx.createGain(); sfxBus.connect(master);
         musicBus = ctx.createGain(); musicBus.connect(master);
         applyVolumes();
-        for (const fn of listeners) fn(ctx, musicBus);
-        noise = ctx.createBuffer(1, ctx.sampleRate * 0.6, ctx.sampleRate);
+        noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
         const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        // wind: looped noise through a band-pass, louder and brighter the faster you look
+        const ws = ctx.createBufferSource(); ws.buffer = noise; ws.loop = true;
+        windF = ctx.createBiquadFilter(); windF.type = 'bandpass'; windF.Q.value = 0.7; windF.frequency.value = 400;
+        windG = ctx.createGain(); windG.gain.value = 0;
+        ws.connect(windF).connect(windG).connect(sfxBus); ws.start();
+        for (const fn of listeners) fn(ctx, musicBus);
       }
       if (ctx.state === 'suspended') ctx.resume().catch(() => {});
     } catch { ctx = null; }
@@ -78,6 +83,13 @@ export function createAudio() {
     unlock,
     /** fn(ctx, musicBus) runs once the audio context exists */
     onReady(fn) { if (ctx) fn(ctx, musicBus); else listeners.push(fn); },
+    /** k 0..1: how fast it feels */
+    setWind(k) {
+      if (!windG) return;
+      const t = ctx.currentTime;
+      windG.gain.setTargetAtTime(0.22 * k * k, t, 0.12);
+      windF.frequency.setTargetAtTime(350 + 1500 * k, t, 0.12);
+    },
     setVolumes(v) { vol.master = v.masterVolume; vol.sfx = v.sfxVolume; vol.music = v.musicVolume; applyVolumes(); },
     play(name) { if (!ctx || ctx.state !== 'running' || !SFX[name]) return; try { SFX[name](); } catch { /* ignore */ } },
   };

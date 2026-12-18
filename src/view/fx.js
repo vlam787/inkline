@@ -3,10 +3,9 @@ import { COL } from './scene.js';
 import { groundTopBelow } from '../sim/physics.js';
 
 // Ink everywhere: instanced ink droplets, splats left on the ground, a dry-brush trail behind the
-// player, an ink rope while grappling, brush-stamp bursts on knockouts, and ink across the screen.
+// player, an ink rope while grappling, slash marks on kills, and ink across the screen.
 const SHAKE = { kill: 0.12, slamLand: 0.28, death: 0.35, blocked: 0.18, breakFloor: 0.1, pierce: 0.2 };
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const GLYPHS = ['斩', '破', '击', '灭'];
 const MAX_DROPS = 900, MAX_SPLATS = 70, TRAIL_PTS = 140, TRAIL_LIFE = 1.3;
 const rnd = (a = 1) => (Math.random() - 0.5) * 2 * a;
 
@@ -29,20 +28,17 @@ function drawSplat(g, w, seed, color = 'rgba(21,19,15,1)') {
   }
 }
 
-/** Brush-stamp burst: an ink splash with a red seal character. Redrawn once the brush font has loaded. */
-function burstTex(glyph) {
-  const draw = (g, w) => {
-    g.clearRect(0, 0, w, w);
-    drawSplat(g, w, glyph.charCodeAt(0));
-    g.fillStyle = '#b3261e'; g.save(); g.translate(w / 2, w / 2); g.rotate(-0.12);
-    g.fillRect(-46, -46, 92, 92);
-    g.strokeStyle = '#f3ecdb'; g.lineWidth = 4; g.strokeRect(-40, -40, 80, 80);
-    g.fillStyle = '#f3ecdb'; g.font = '74px "Ma Shan Zheng", "KaiTi", "STKaiti", serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(glyph, 0, 4); g.restore();
-  };
-  const c = canvas(256, 256, draw), t = tex(c);
-  document.fonts?.load('74px "Ma Shan Zheng"', glyph).then(() => { draw(c.getContext('2d'), 256); t.needsUpdate = true; }).catch(() => {});
-  return t;
+/** Hit mark: an ink splat cut by a sharp red slash, with a thin white kerf through it. */
+function burstTex(seed) {
+  return tex(canvas(256, 256, (g, w) => {
+    drawSplat(g, w, seed + 1, 'rgba(13,12,11,1)');
+    g.save(); g.translate(w / 2, w / 2); g.rotate(-0.6 + seed * 0.5);
+    g.fillStyle = '#e0301e';
+    g.beginPath(); g.moveTo(-118, 0); g.lineTo(0, -11); g.lineTo(118, 0); g.lineTo(0, 11); g.closePath(); g.fill();
+    g.fillStyle = '#f3f2ef';
+    g.beginPath(); g.moveTo(-90, 0); g.lineTo(0, -2.5); g.lineTo(90, 0); g.lineTo(0, 2.5); g.closePath(); g.fill();
+    g.restore();
+  }));
 }
 
 /** Dry-brush texture for the trail: streaks along its length, ragged edges. */
@@ -138,7 +134,7 @@ export function createFx(scene) {
   // ---------- bursts ----------
   let burstMats = null; const bursts = [];
   function burst(pos, size = 1.6) {
-    burstMats = burstMats || GLYPHS.map(gl => new THREE.SpriteMaterial({ map: burstTex(gl), depthTest: false, transparent: true }));
+    burstMats = burstMats || [0, 1, 2, 3].map(k => new THREE.SpriteMaterial({ map: burstTex(k), depthTest: false, transparent: true }));
     const s = new THREE.Sprite(burstMats[Math.floor(Math.random() * burstMats.length)]);
     s.position.copy(pos); s.renderOrder = 10; scene.add(s);
     bursts.push({ s, life: 0.36, max: 0.36, size, rot: rnd(0.3) });

@@ -123,7 +123,7 @@ const firstLine = (() => {
     .gate(18).done();
   return {
     id: 'first-line', name: 'First Line', startInk: 0, killY: -20, spawn: [0, HY, 0],
-    hint: 'Strike (click) the floating critters to cross the gaps. Knock out every critter to open THE END.',
+    hint: 'Strike (click) the ink things to cross the gaps. Kill them all to unlock the EXIT.',
     ...L, medals: medalsFrom(14.19),
   };
 })();

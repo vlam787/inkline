@@ -6,7 +6,7 @@ export function fmt(t) {
   return `${m}:${s.toFixed(2).padStart(5, '0')}`;
 }
 const MEDAL_NAME = { ace: 'Ace', gold: 'Gold', silver: 'Silver', bronze: 'Bronze' };
-const BLOB = 'M6 18c-1-7 5-13 12-13s15 3 15 11-5 14-13 14S7 26 6 18z';
+const BLOB = 'M10 4h24l-8 26H2z';
 
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
 function medalTag(m) { const s = el('span', `medal m-${m}`, MEDAL_NAME[m]); return s; }
@@ -49,7 +49,7 @@ export function createHud() {
       $('medalLine').textContent = nextTarget(world.level, world.best);
       blobs.forEach((b, i) => b.classList.toggle('on', i < world.player.ink));
       const left = world.enemies.filter(e => e.alive).length;
-      $('enemyCount').textContent = left ? String(left) : 'gate open!';
+      $('enemyCount').textContent = left ? String(left) : 'EXIT';
       $('enemies').classList.toggle('open', !left);
       const p = world.player, live = world.state === 'running' || world.state === 'ready';
       mark($('target'), live && p.target ? p.target.pos : null, camera);

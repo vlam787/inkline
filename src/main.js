@@ -5,6 +5,7 @@ import { createFilm } from './view/film.js';
 import { createFx } from './view/fx.js';
 import { createAudio } from './view/audio.js';
 import { createMusic } from './view/music.js';
+import { createMotes } from './view/motes.js';
 import { createHud } from './view/hud.js';
 import { createSettingsUI } from './view/settingsui.js';
 import { createInput } from './input.js';
@@ -25,6 +26,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   const arms = createViewmodel(view.M);
   const film = createFilm();
   const fx = createFx(view.scene);
+  const motes = createMotes(view.scene);
   const audio = createAudio();
   const music = createMusic(audio);
   const hud = createHud();
@@ -127,8 +129,8 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     cam.onEvent(e, world);
     arms.onEvent(e);
     if (e.type === 'noInk') hud.noInk();
-    if (e.type === 'gateOpen') hud.flash('THE END is open!', 1);
-    if (e.type === 'death') { hud.flash(e.cause === 'fall' ? 'yikes!' : 'kaboom!', 0.6); deadT = 0.5; film.iris('out', 0.4); }
+    if (e.type === 'gateOpen') hud.flash('EXIT OPEN', 1);
+    if (e.type === 'death') { hud.flash(e.cause === 'fall' ? 'FELL' : 'HIT', 0.6); deadT = 0.5; film.iris('out', 0.4); }
   }
 
   const start = (data = {}) => {
@@ -140,7 +142,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   };
   addEventListener('resize', () => arms.resize()); arms.resize();
   // handle for debugging in the console
-  globalThis.inkline = { get world() { return world; }, get mode() { return mode; }, input, begin, settings, music };
+  globalThis.inkline = { arms, view, get world() { return world; }, get mode() { return mode; }, input, begin, settings, music };
 
   let last = performance.now();
   function frame(now) {
@@ -158,7 +160,10 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     }
     const s = fx.update(dt, world), shake = { x: s.x * settings.shake, y: s.y * settings.shake };
     const look = cam.update(world, input.st.yaw, input.st.pitch, dt, shake);
-    music.setIntensity(mode === 'play' ? look.speedK * 1.3 + (world.player.lunge ? 0.3 : 0) : 0);
+    const feel = mode === 'play' && world.state === 'running' ? look.speedK : 0;
+    music.setIntensity(feel * 1.2 + (world.player.lunge ? 0.3 : 0));
+    audio.setWind(feel);
+    motes.update(view.camera.position, world.player.body.vel, settings.speedLines ? feel : feel * 0.4);
     view.camera.updateMatrixWorld();
     view.sync(world, t);
     arms.update(world, view.camera, input.st.yaw, input.st.pitch, dt, t, look);
