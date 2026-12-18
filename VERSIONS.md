@@ -46,3 +46,4 @@ and `git checkout main` to come back to the latest.
 | v3.6 | Puzzle mode: six puzzles with move limits (no jumping, two Dashes, three strikes...), an intro card before each, a moves-left strip; bests saved locally |
 | v3.7 | Survival mode: The Inkwell arena with lifts and sliding platforms; an unkillable swarm (mites chase, spitters shoot); bounce on heads, Slam to launch; Dashes recharge, the hook lets go after 1.5 s and recharges for 3 s; longest run saved locally |
 | v3.8 | Inkstorm (in development): horde mode on The Blotted Field. Melee swing arc, Dash on a cooldown, kills charge piercing ink shots, hearts, XP levels with a pick of three upgrades, Brutes that drop chests |
+| v3.9 | 23 new looping tracks (30 to 60 s) in six moods: calm and happy for puzzles, dark for survival (turning heavy after 90 s), upbeat for Inkstorm, and three boss themes that play while a Brute is alive. The jukebox groups them by mood |

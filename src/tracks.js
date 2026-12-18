@@ -20,6 +20,7 @@ export const kitOf = track => ({ ...KIT, ...(track.kit || {}) });
 /** Section names the engine knows how to play. */
 export const SECTIONS = ['intro', 'build', 'dropA', 'dropA2', 'break', 'dropB', 'groove', 'groove2', 'bridge', 'final', 'final2', 'strip'];
 
+import { LOOPS } from './loops.js';
 const S = (names, prog) => names.split(' ').map((name, k) => ({ name, prog: prog[k] }));
 
 export const TRACKS = [
@@ -190,6 +191,8 @@ export const TRACKS = [
     ],
   },
 ];
+
+TRACKS.push(...LOOPS);   // the loop library: 23 more, for the other modes and the bosses
 
 const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 /** 'Dm' / 'Bb' / 'F#' → { root: bass midi 24..35, tri: a close triad voiced around F4–A4 }. */

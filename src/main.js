@@ -18,6 +18,7 @@ import { createSettingsUI } from './view/settingsui.js';
 import { createInput } from './input.js';
 import { loadBinds, saveBinds, bindLabel } from './keybinds.js';
 import { TRACKS, trackById, resolveTrack, loadJukebox, saveJukebox } from './tracks.js';
+import { modeTrack, SURVIVAL_LATE } from './loops.js';
 import { setAccent, loadAccent, onAccent, applyCss } from './accent.js';
 import { createAccentUI } from './view/accentui.js';
 import { createCustomUI } from './view/customui.js';
@@ -70,16 +71,33 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   // ---------- jukebox: each stage's own track, or one track for every stage ----------
   let jukebox = loadJukebox(storage);
   const jbox = $('jukebox');
-  for (const [value, label] of [['stage', 'Each stage’s own track'], ...TRACKS.map(t => [t.id, `${t.name} · ${t.blurb}`])]) {
-    const o = document.createElement('option'); o.value = value; o.textContent = label; jbox.append(o);
+  { const o = document.createElement('option'); o.value = 'stage'; o.textContent = 'Each stage and mode’s own music'; jbox.append(o); }
+  for (const [group, list] of [['Full songs', TRACKS.filter(t => !t.loop)], ...['calm', 'happy', 'upbeat', 'dark', 'heavy', 'boss'].map(m => [`${m[0].toUpperCase()}${m.slice(1)} loops`, TRACKS.filter(t => t.mood === m)])]) {
+    const g = document.createElement('optgroup'); g.label = group;
+    for (const t of list) { const o = document.createElement('option'); o.value = t.id; o.textContent = `${t.name} · ${t.blurb}`; g.append(o); }
+    jbox.append(g);
   }
   jbox.value = jukebox;
   jbox.addEventListener('change', () => {
     jukebox = jbox.value; saveJukebox(jukebox, storage);
     audio.unlock();
     // preview: the chosen track's intro (or, for 'each stage', the track of the last stage you played)
-    music.setTrack(resolveTrack(jukebox, world ? world.index : 3), true);
+    music.setTrack(trackFor(world ? world.index : 3), true);
   });
+  // each mode's own music, unless the jukebox names one track for everything
+  let stormPick = 0;
+  function trackFor(i) {
+    if (jukebox !== 'stage') return resolveTrack(jukebox, i);
+    if (isStorm(i)) return modeTrack('storm', stormPick);
+    if (isArena(i)) return modeTrack('survival', i - LEVELS.length - PUZZLES.length);
+    if (isPuzzle(i)) return modeTrack('puzzle', i - LEVELS.length);
+    return resolveTrack(jukebox, i);
+  }
+  /** mid-run changes: a boss theme while a Brute lives, heavier music once a survival run gets long */
+  function moodSwitch(id) {
+    if (jukebox !== 'stage' || id === music.track.id) return;
+    music.setTrack(id, true); nowPlaying(id);
+  }
   let nowT = 0;
   function nowPlaying(id) {
     const el = $('nowPlaying'), t = trackById(id);
@@ -204,7 +222,8 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     if (rival && rival.level !== ALL[i].id) rival = null;
     if (rival) { world.ghost = rival.ghost; world.ghostIdx = 0; }
     mode = 'play';
-    const track = resolveTrack(jukebox, i), changed = track !== music.track.id;
+    stormPick = Math.floor(Math.random() * 1e6);
+    const track = trackFor(i), changed = track !== music.track.id;
     music.setTrack(track);
     music.setMode('play');
     if (changed || i !== shownFor) { nowPlaying(track); shownFor = i; }
@@ -334,6 +353,8 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     if (e.type === 'bounce') audio.play(e.big ? 'bounceBig' : 'bounce');
     if (e.type === 'hookSnap' || e.type === 'hookWait' || e.type === 'spit' || e.type === 'caught') audio.play(e.type);
     if (e.type === 'spawn' && Math.random() < 0.5) audio.play('spawn');
+    if (e.type === 'bruteSpawn') moodSwitch(modeTrack('boss', world.storm.kills));
+    if (e.type === 'kill' && e.enemy?.type === 'brute' && !world.enemies.some(x => x.alive && x.type === 'brute')) moodSwitch(modeTrack('storm', stormPick + 1 + world.storm.kills));
     if (['inkShot', 'charge', 'levelUp', 'chest', 'hurt', 'bruteSpawn', 'hitBrute', 'dashWait'].includes(e.type)) audio.play(e.type);
     if (e.type === 'hurt') hud.flash(`${'\u2665'.repeat(Math.max(0, e.hp))}`, 0.5);
     if (e.type === 'pick') {   // a level or a chest: the run waits while you choose
@@ -382,6 +403,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     const gm = ghostView.update(world, view.camera.position, dt, settings.ghost && mode === 'play');
     if (world.storm) updateStormStrip(mode === 'play' ? world : null, xpFor);
     else if (world.surv) updateSurvivalStrip(mode === 'play' ? world : null, SURV); else updateRuleStrip(mode === 'play' ? world : null);
+    if (world.surv && mode === 'play' && !world.surv.lateMusic && world.surv.t > SURVIVAL_LATE) { world.surv.lateMusic = true; moodSwitch(modeTrack('survivalLate', world.index)); }
     hud.update(world, view.camera, mode === 'play' || mode === 'replay' ? look.speedK : 0, dt, settings, gm);
     film.update(dt);
     // speed blur and lines, pulled toward where you are heading

@@ -1,22 +1,60 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { MODE_MUSIC, writeMelodies, modeTrack } from '../src/loops.js';
 import { TRACKS, chordsOf, SECTIONS, stageTrack, resolveTrack, loadJukebox, saveJukebox, kitOf } from '../src/tracks.js';
 
 const mem = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
 
-test('six tracks, each with its own name, tempo and feel', () => {
-  assert.equal(TRACKS.length, 6);
-  assert.equal(new Set(TRACKS.map(t => t.id)).size, 6);
-  assert.equal(new Set(TRACKS.map(t => t.name)).size, 6);
-  assert.ok(new Set(TRACKS.map(t => t.bpm)).size >= 5, 'mostly different tempos');
-  assert.ok(new Set(TRACKS.map(t => t.groove)).size >= 4, 'at least four drum grooves');
-  assert.ok(new Set(TRACKS.map(t => t.lead)).size >= 3, 'at least three lead sounds');
+const SONGS = TRACKS.filter(t => !t.loop);
+test('six full songs and 23 loops, each with its own name, tempo and feel', () => {
+  assert.equal(SONGS.length, 6); assert.equal(TRACKS.length, 29);
+  assert.equal(new Set(TRACKS.map(t => t.id)).size, 29);
+  assert.equal(new Set(TRACKS.map(t => t.name)).size, 29);
+  assert.ok(new Set(SONGS.map(t => t.bpm)).size >= 5, 'mostly different tempos');
+  assert.ok(new Set(SONGS.map(t => t.groove)).size >= 4, 'at least four drum grooves');
+  assert.ok(new Set(SONGS.map(t => t.lead)).size >= 3, 'at least three lead sounds');
+});
+
+test('every loop lasts 30 to 60 seconds before it repeats, and the moods are all covered', () => {
+  const loops = TRACKS.filter(t => t.loop);
+  assert.equal(loops.length, 23);
+  for (const t of loops) {
+    const secs = (t.song.length - t.loopFrom) * 8 * 4 * 60 / t.bpm;
+    assert.ok(secs >= 30 && secs <= 60, `${t.id} loops every ${secs.toFixed(1)} s`);
+  }
+  const moods = new Set(loops.map(t => t.mood));
+  for (const m of ['calm', 'happy', 'upbeat', 'dark', 'heavy', 'boss']) assert.ok(moods.has(m), m);
+  assert.ok(loops.filter(t => t.mood === 'boss').length >= 3, 'three boss themes');
+  for (const ids of Object.values(MODE_MUSIC)) for (const id of ids) assert.ok(loops.some(t => t.id === id), id);
+});
+
+test('each mode has its own music: calm puzzles, dark survival, upbeat Inkstorm, a boss theme for Brutes', () => {
+  const mood = id => TRACKS.find(t => t.id === id).mood;
+  assert.ok(['calm', 'happy'].includes(mood(modeTrack('puzzle', 0))));
+  assert.equal(mood(modeTrack('survival', 0)), 'dark');
+  assert.equal(mood(modeTrack('survivalLate', 0)), 'heavy');
+  assert.ok(['upbeat', 'happy'].includes(mood(modeTrack('storm', 3))));
+  assert.equal(mood(modeTrack('boss', 1)), 'boss');
+  assert.notEqual(modeTrack('puzzle', 0), modeTrack('puzzle', 1), 'neighbouring puzzles sound different');
+  assert.equal(modeTrack('boss', 3), modeTrack('boss', 0), 'wraps around');
+  assert.ok(MODE_MUSIC.storm.includes(modeTrack('storm', 0.7 * 7)));
+});
+
+test('the melody writer puts chord tones on the strong beats and keeps to the key', () => {
+  const t = TRACKS.find(x => x.id === 'still-water');
+  const ch = chordsOf(t);
+  t.motif.forEach((bar, k) => {
+    const tones = ch[t.prog.A[k]].tri.map(m => m % 12);
+    for (const [st, m] of bar) if (st % 8 === 0) assert.ok(tones.includes(m % 12), `bar ${k} step ${st}: ${m}`);
+    for (const [, m] of bar) assert.ok([0, 2, 4, 5, 7, 9, 11].includes(m % 12), `C major: ${m}`);
+  });
+  assert.deepEqual(writeMelodies({ id: 'x', key: 'C', mode: 'major', mood: 'calm', prog: t.prog }), writeMelodies({ id: 'x', key: 'C', mode: 'major', mood: 'calm', prog: t.prog }), 'the same every time');
 });
 
 test('every track is well formed: its songs use known sections, its chords and melodies fit', () => {
   for (const t of TRACKS) {
     assert.ok(t.bpm >= 110 && t.bpm <= 190, t.id);
-    assert.ok(t.song.length >= 8 && t.song.every(s => SECTIONS.includes(s.name)), `${t.id} sections`);
+    assert.ok(t.song.length >= (t.loop ? 4 : 8) && t.song.every(s => SECTIONS.includes(s.name)), `${t.id} sections`);
     assert.ok(t.loopFrom > 0 && t.loopFrom < t.song.length, `${t.id} loopFrom`);
     const ch = chordsOf(t);
     for (const s of t.song) {
