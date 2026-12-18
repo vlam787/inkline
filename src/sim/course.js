@@ -194,7 +194,7 @@ export function course(prefix) {
       const top = c.top;
       rect(0, len, -5, 5, top - 1, top);
       const [x0, z0] = at(len - 3.6, -5), [x1, z1] = at(len - 2.4, 5);
-      L.gate = { min: [Math.min(x0, x1), top, Math.min(z0, z1)], max: [Math.max(x0, x1), top + 7, Math.max(z0, z1)] };
+      L.gate = { min: [Math.min(x0, x1), top, Math.min(z0, z1)], max: [Math.max(x0, x1), top + 7, Math.max(z0, z1)], face: [...fw()] };
       advance(len); return C;
     },
     done() { return L; },

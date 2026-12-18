@@ -9,7 +9,7 @@ const S = (id, name, startInk, clean, hint, build) => ({ id, name, startInk, cle
 
 const DEFS = [
   S('switchback', 'Switchback', 1, 12.91, 'Right, left, back the way you came. Or Dash straight across the gap.', C => C
-    .pad(16, { blots: [[0.5]] })
+    .pad(16)
     .turn('right')
     .pad(18, { blots: [[0.35], [0.8, 2]] }).bonus(-9, -3, 2.5)
     .uturn('left', { width: 10, leg: 18, blots: [[0.5, -1]] })
@@ -35,7 +35,7 @@ const DEFS = [
     .gate()),
 
   S('spiral-bound', 'Spiral Bound', 1, 16.50, 'Once round the tower, climbing all the way. Strike off the top.', C => C
-    .pad(16, { blots: [[0.5]] })
+    .pad(16)
     .turn('left')
     .pad(14, { blots: [[0.5]] })
     .turn('right')
@@ -60,7 +60,7 @@ const DEFS = [
     .gate()),
 
   S('breakthrough', 'Breakthrough', 2, 13.02, 'Walls with cracks in them. Dash through; kills pay for the next one.', C => C
-    .pad(14, { blots: [[0.4], [0.75]] })
+    .pad(14)
     .crack(16)
     .turn('left').bonus(-4, 0, 3)
     .detour('right')
@@ -90,7 +90,7 @@ const DEFS = [
     .gate()),
 
   S('watermark', 'Watermark', 1, 18.17, 'Hook the beams, swing the gaps. Down through the floor and back up.', C => C
-    .pad(16, { blots: [[0.5]] })
+    .pad(16)
     .swing(22).bonus(-6, 3, 2.5)
     .turn('right')
     .pad(6)
@@ -114,13 +114,13 @@ const DEFS = [
     .pad(10)
     .gate()),
 
-  S('folio', 'Folio', 1, 15.96, 'Sentries on the stairs. Wind up the tower the other way, then over the rings.', C => C
-    .pad(16, { blots: [[0.5]] })
-    .spiral(1, { side: 14, rise: 2.5, turn: 'left', blots: [[[0.5]], [[0.6, 2]], [], [[0.5]]] }).scribbler(0.5, 3).bonus(-4, 0, 3)
+  S('folio', 'Folio', 1, 15.96, 'Wind up the tower the other way, then over the rings, past the sentries.', C => C
+    .pad(16)
+    .spiral(1, { side: 14, rise: 2.5, turn: 'left', blots: [[[0.5]], [[0.6, 2]], [], [[0.5]]] }).bonus(-4, 0, 3)
     .pad(8)
     .rings(2, 16, 7)
     .turn('right')
-    .pad(14, { blots: [[0.3], [0.7, -2]] }).bonus(-7, 3, 2.5)
+    .pad(14, { blots: [[0.3]] }).scribbler(0.7).bonus(-7, 3, 2.5)
     .turn('left')
     .pad(10, { blots: [[0.5]] })
     .turn('left')
@@ -139,7 +139,7 @@ const DEFS = [
     .gate()),
 
   S('kerning', 'Kerning', 2, 16.26, 'Tight corners, shields and a mirror: send its shot back.', C => C
-    .pad(14, { blots: [[0.5]] })
+    .pad(14)
     .turn('left')
     .shield(12, 'slam')
     .turn('right').bonus(-4, 0, 3)
@@ -163,7 +163,7 @@ const DEFS = [
     .gate()),
 
   S('bleedthrough', 'Bleedthrough', 2, 21.84, 'Twice round the tower. The second lap runs over the first.', C => C
-    .pad(16, { blots: [[0.5]] })
+    .pad(16)
     .spiral(2, { side: 14, rise: 2, blots: [[[0.5]], [], [[0.5, -2]], [], [], [[0.5]], [], [[0.6, 2]]] }).bonus(-4, 0, 3)
     .chain(3, 10, 0.5)
     .turn('left')
@@ -184,7 +184,7 @@ const DEFS = [
     .gate()),
 
   S('colophon', 'Colophon', 2, 16.57, 'Up the ledges, down through the floors, round and back.', C => C
-    .pad(14, { blots: [[0.5]] })
+    .pad(14)
     .ledge(3, 12)
     .turn('right')
     .stairs(14, 4.5, { step: 1.5, blots: [[0.85]] }).bonus(-7, 3, 3)
@@ -209,7 +209,7 @@ const DEFS = [
     .gate()),
 
   S('gatefold', 'Gatefold', 2, 16.39, 'Out along the street and back again, with two ways through every block.', C => C
-    .pad(14, { blots: [[0.5]] })
+    .pad(14)
     .turn('right')
     .detour('left')
     .pad(10, { blots: [[0.3], [0.7, 2]] })
@@ -233,7 +233,7 @@ const DEFS = [
     .gate()),
 
   S('signature', 'Signature', 2, 18.12, 'Two towers. Up one, across, and down the other.', C => C
-    .pad(14, { blots: [[0.5]] })
+    .pad(14)
     .spiral(1, { side: 14, rise: 2.5, blots: [[[0.5]], [], [[0.5, 2]], []] }).bonus(-4, 0, 3)
     .rings(2, 16, 7)
     .pad(6)
@@ -253,9 +253,9 @@ const DEFS = [
     .gate()),
 
   S('errata', 'Errata', 2, 17.05, 'Sentries and mirrors watch every corner. Keep moving.', C => C
-    .pad(16, { blots: [[0.3], [0.7]] }).scribbler(0.5, -3)
+    .pad(16)
     .turn('left')
-    .pad(28, { blots: [[0.15]] }).mirror(8, 0, 3).bonus(-14, -3, 2.5)
+    .pad(28, { blots: [[0.15]] }).scribbler(0.6).mirror(8, 0, 3).bonus(-14, -3, 2.5)
     .pad(4)
     .turn('right')
     .stairs(12, 3, { blots: [[0.6]] })
@@ -277,7 +277,7 @@ const DEFS = [
     .gate()),
 
   S('last-proof', 'Last Proof', 2, 36.42, 'Every trick, twice round the tallest tower. Good luck.', C => C
-    .pad(14, { blots: [[0.5]] })
+    .pad(14)
     .turn('right')
     .crack(16)
     .uturn('left', { width: 12, leg: 16, blots: [[0.5]] })

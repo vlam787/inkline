@@ -19,7 +19,8 @@ export function createFilm() {
   const vignette = $('vignette');
   const scratchLife = scratches.map(() => 0);
 
-  function setIris(r) { iris.style.setProperty('--r', `${r}vmax`); }
+  let cur = 150;   // the iris's current radius: 150 is wide open, 0 is black
+  function setIris(r) { cur = r; iris.style.setProperty('--r', `${r}vmax`); }
   setIris(150);
 
   return {
@@ -28,12 +29,20 @@ export function createFilm() {
       irisAnim = { dir, t: 0, dur, then };
       if (reduced) { irisAnim.t = dur; }
     },
+    /** make sure the picture is showing: open the iris from wherever it is (cancelling a close); else do nothing */
+    open(dur = 0.35) {
+      if (cur >= 150 && !(irisAnim && irisAnim.dir === 'out')) return;
+      const from = cur;
+      irisAnim = { dir: 'in', t: 0, dur, from };
+      if (reduced) irisAnim.t = dur;
+    },
     setStrength(k) { strength = k; grain.style.opacity = String(0.22 * k); vignette.style.opacity = String(0.35 + 0.65 * k); if (!k) flicker.style.opacity = '0'; },
     update(dt) {
       if (irisAnim) {
         irisAnim.t += dt;
         const k = Math.min(1, irisAnim.t / irisAnim.dur), e = k * k * (3 - 2 * k);
-        setIris(irisAnim.dir === 'in' ? 150 * e : 150 * (1 - e));
+        const from = irisAnim.from ?? 0;
+        setIris(irisAnim.dir === 'in' ? from + (150 - from) * e : 150 * (1 - e));
         if (k >= 1) { const cb = irisAnim.then; irisAnim = null; cb && cb(); }
       }
       acc += dt;

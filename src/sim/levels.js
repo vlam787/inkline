@@ -105,7 +105,7 @@ function builder(seedPrefix) {
     gate(len = 16) {
       const z0 = L.z; B.plat(len, L.top, 5);
       const gz = z0 - len + 3;
-      L.gate = { min: [-5, L.top, gz - 0.6], max: [5, L.top + 7, gz + 0.6] };   // tall, so a big launch can't sail over it
+      L.gate = { min: [-5, L.top, gz - 0.6], max: [5, L.top + 7, gz + 0.6], face: [0, -1] };   // tall, so a big launch can't sail over it
       return B;
     },
     done: () => L,

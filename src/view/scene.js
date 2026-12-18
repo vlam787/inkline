@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { createCity } from './city.js';
 import { createPost } from './post.js';
 import { crackTexture, createRubble } from './rubble.js';
+import { gateFrame } from './gateframe.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
@@ -109,6 +110,25 @@ function inkEdges(min, max) {
   const g = new LineSegmentsGeometry(); g.setPositions(pos); return g;
 }
 
+/** the outline of a shield plate (an open cone slice, top radius rt, bottom rb, height h), as fat-line segments */
+function plateRim(rt, rb, h, t0, tl) {
+  const pt = (r, y, t) => [r * Math.sin(t), y, r * Math.cos(t)], pos = [], n = 16;
+  const seg = (a, b) => pos.push(...a, ...b);
+  for (let i = 0; i < n; i++) {
+    const a = t0 + tl * i / n, b = t0 + tl * (i + 1) / n;
+    seg(pt(rt, h, a), pt(rt, h, b)); seg(pt(rb, -h, a), pt(rb, -h, b));
+  }
+  seg(pt(rt, h, t0), pt(rb, -h, t0)); seg(pt(rt, h, t0 + tl), pt(rb, -h, t0 + tl));
+  const g = new LineSegmentsGeometry(); g.setPositions(pos); return g;
+}
+/** the edges of an octahedron of radius r, stretched sy tall and sz deep */
+function octaEdges(r, sy, sz) {
+  const V = [[r, 0, 0], [-r, 0, 0], [0, r * sy, 0], [0, -r * sy, 0], [0, 0, r * sz], [0, 0, -r * sz]], pos = [];
+  for (const a of [0, 1]) for (const b of [2, 3, 4, 5]) pos.push(...V[a], ...V[b]);
+  for (const a of [2, 3]) for (const b of [4, 5]) pos.push(...V[a], ...V[b]);
+  const g = new LineSegmentsGeometry(); g.setPositions(pos); return g;
+}
+
 // ---------- enemies: ink given shape, one red eye ----------
 function makeEnemy(type, M) {
   const g = new THREE.Group();
@@ -149,6 +169,28 @@ function makeEnemy(type, M) {
     plate.position.z = -0.15; plate.position.y = 0; body.add(plate);
     const edge = new THREE.Mesh(new THREE.CylinderGeometry(0.93, 0.73, 1.44, 32, 1, true, -0.63, 1.26), M.hull); edge.position.copy(plate.position); body.add(edge);
     const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.2, 0.02), M.glow); stripe.position.set(0, 0, 0.72); stripe.rotation.x = -0.14; body.add(stripe);
+    // a bold outline round the plate (ink outside, red inside) so it reads against pale floors and sky
+    for (const [grow, mat] of [[1.06, M.rimInk], [1.0, M.rimRed]]) {
+      const rim = new LineSegments2(plateRim(0.9 * grow, 0.7 * grow, 0.7 * grow, -0.6, 1.2), mat);
+      rim.position.copy(plate.position); body.add(rim);
+    }
+  } else if (type === 'mirror') {
+    // a mirror turret: a pale faceted lens in a black frame, on a plinth, ringed by orbiting shards, with a red
+    // eye that charges before each shot. Only its own shot sent back breaks it, so it looks hard and glassy
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.75, 0.35, 8), M.solid); base.position.y = -0.8; g.add(base);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 0.7, 8), M.solid); stem.position.y = -0.35; g.add(stem);
+    const aim = new THREE.Group(); aim.name = 'aim'; aim.position.y = 0.35; body.add(aim);
+    const lens = new THREE.Mesh(new THREE.OctahedronGeometry(0.62, 0), M.plate); lens.scale.set(1, 1.25, 0.45); aim.add(lens);
+    const frame = new THREE.Mesh(new THREE.OctahedronGeometry(0.7, 0), M.hull); frame.scale.set(1, 1.25, 0.5); aim.add(frame);
+    const facets = new LineSegments2(octaEdges(0.63, 1.25, 0.46), M.rimInk); aim.add(facets);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.035, 8, 32), M.glow); ring.position.z = 0.3; aim.add(ring);
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), M.glow); core.name = 'core'; core.position.z = 0.29; aim.add(core);
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.02, 6, 64), M.solid); halo.rotation.x = Math.PI / 2; orbit.add(halo);
+    for (let i = 0; i < 4; i++) {
+      const sh = new THREE.Mesh(new THREE.OctahedronGeometry(0.12, 0), M.plate); const a = i / 4 * Math.PI * 2;
+      sh.scale.set(0.6, 1.4, 0.3); sh.position.set(Math.cos(a) * 1.05, 0, Math.sin(a) * 1.05); halo.add(sh);
+      const so = new THREE.Mesh(new THREE.OctahedronGeometry(0.15, 0), M.hull); so.scale.copy(sh.scale); so.position.copy(sh.position); halo.add(so);
+    }
   }
   return g;
 }
@@ -239,6 +281,7 @@ export function createScene(canvas) {
     bonus: new THREE.MeshBasicMaterial({ color: 0xf2d28a, fog: false }),
     plate: new THREE.MeshBasicMaterial({ color: COL.white, side: THREE.DoubleSide }),
     shadow: new THREE.MeshBasicMaterial({ color: COL.ink, transparent: true, opacity: 0.28, depthWrite: false }),
+    rimInk: new LineMaterial({ color: COL.ink, linewidth: 5 }), rimRed: new LineMaterial({ color: COL.red, linewidth: 2.5 }),
   };
   M.crackWall = inkBlockMaterial(M.scribble.uniforms.map.value, 1);
 
@@ -346,8 +389,9 @@ export function createScene(canvas) {
       const inner = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.03, 8, 48), M.glow); inner.name = 'inner'; g.add(inner);
       dyn.add(g); anchorViews.set(a.id, g);
     });
-    const G = level.gate, gw = G.max[0] - G.min[0], gh = G.max[1] - G.min[1];
-    gate = new THREE.Group(); gate.position.set((G.min[0] + G.max[0]) / 2, G.min[1], (G.min[2] + G.max[2]) / 2);
+    // every gate the same: as wide as its box is across your way in, and turned so EXIT faces you
+    const GF = gateFrame(level.gate), gw = GF.width, gh = GF.height;
+    gate = new THREE.Group(); gate.position.set(...GF.centre); gate.rotation.y = GF.angle;
     for (const sx of [-1, 1]) {
       const slab = new THREE.Mesh(new THREE.BoxGeometry(0.6, gh + 1.6, 1.0), M.solid);
       slab.position.set(sx * (gw / 2 + 0.3), (gh + 1.6) / 2, 0); gate.add(slab);
@@ -376,10 +420,14 @@ export function createScene(canvas) {
 
   function projMesh(i) {
     while (projPool.length <= i) {
-      // an ink orb with a red core
+      // a thrown glob of ink, not a bolt: a wobbling blob with a red rim, and drops trailing off behind it
       const g = new THREE.Group();
-      g.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.24, 3), M.liquid));
-      const core = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 8), M.glow); core.position.z = 0.16; g.add(core);
+      const glob = new THREE.Group(); glob.name = 'glob'; g.add(glob);
+      glob.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.3, 3), M.liquid));
+      glob.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.36, 2), M.outline));
+      for (const [z, r, x, y] of [[-0.45, 0.13, 0.05, 0.04], [-0.75, 0.09, -0.06, -0.03], [-1.0, 0.06, 0.03, 0.06]]) {
+        const d = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), M.liquid); d.position.set(x, y, z); g.add(d);
+      }
       dyn.add(g); projPool.push(g);
     }
     return projPool[i];
@@ -416,7 +464,7 @@ export function createScene(canvas) {
       if (e.type === 'blot') body.position.y = br * 0.06;
       orbit.rotation.y = t * 1.6 + e.pos.z;
       if (e.bonus) body.children.forEach(c => { if (c.name === 'bonusRing') c.rotation.z = t * (c.geometry.parameters.radius > 1.3 ? -1.1 : 0.8); });
-      if (e.type === 'scribbler') {
+      if (e.type === 'scribbler' || e.type === 'mirror') {
         const aim = body.getObjectByName('aim');
         look.set(pp.x, pp.y + 0.4, pp.z); aim.lookAt(look);
         const charge = Math.min(1, e.fireT / TUNE.scribblerPeriod);
@@ -431,9 +479,11 @@ export function createScene(canvas) {
     }
     world.projectiles.forEach((p, i) => {
       const m = projMesh(i); m.visible = true; m.position.set(p.pos.x, p.pos.y, p.pos.z);
-      // a returned shot flies at its shooter, stretched and glowing
-      if (p.reflected && p.target) { m.lookAt(p.target.pos.x, p.target.pos.y, p.target.pos.z); m.scale.set(0.8, 0.8, 2.2); }
-      else { m.lookAt(pp.x, pp.y, pp.z); m.scale.setScalar(1); }
+      // the drops trail behind along its flight; a returned shot is a bigger glob heading back at its shooter
+      m.lookAt(m.position.x + p.vel.x, m.position.y + p.vel.y, m.position.z + p.vel.z);
+      m.scale.setScalar(p.reflected ? 1.35 : 1);
+      const glob = m.getObjectByName('glob'), wob = Math.sin(t * 22 + i);
+      glob.rotation.set(t * 5 + i, t * 3, 0); glob.scale.set(1 + wob * 0.12, 1 - wob * 0.1, 1 + wob * 0.06);
     });
     for (let i = world.projectiles.length; i < projPool.length; i++) projPool[i].visible = false;
     if (gate) {
@@ -469,7 +519,7 @@ export function createScene(canvas) {
     const w = innerWidth, h = innerHeight;
     renderer.setSize(w, h, false);
     camera.aspect = w / h; camera.updateProjectionMatrix();
-    M.line.resolution.set(w, h);
+    M.line.resolution.set(w, h); M.rimInk.resolution.set(w, h); M.rimRed.resolution.set(w, h);
     city.resize(h);
   }
   resize();

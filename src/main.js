@@ -109,7 +109,8 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     resetView();
     hot?.snapshot?.(() => ({ level: world.index }));
   }
-  function doRestart() { restart(world); world.aim = aimFor(settings.aimAssist); resetView(); }
+  // any restart brings the picture back: restarting while the death iris is closing used to leave it shut (black)
+  function doRestart() { restart(world); world.aim = aimFor(settings.aimAssist); resetView(); film.open(0.35); }
 
   let shownFor = -1;
   function begin(i) {
@@ -232,7 +233,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     if (mode === 'play') {
       if (inp.restart) doRestart();
       for (const e of stepWorld(world, inp, dt)) handle(e);
-      if (world.state === 'dead' && deadT > 0) { deadT -= dt; if (deadT <= 0) { doRestart(); film.iris('in', 0.35); } }
+      if (world.state === 'dead' && deadT > 0) { deadT -= dt; if (deadT <= 0) doRestart(); }
       if (world.state === 'finished') finish();
     } else if (mode === 'results') {
       if (inp.restart || inp.enter) begin(world.index);

@@ -52,3 +52,13 @@ test('the stages turn, climb and have walls to break: none is a straight line', 
   assert.ok(LEVELS.slice(3).filter(l => l.blocks.some(b => b.kind === 'crack')).length >= 8, 'most stages have cracked walls');
   assert.ok(LEVELS.slice(3).filter(l => l.shortcuts.length).length >= 10, 'most stages have a shortcut');
 });
+
+test('no enemy waits right at the start of a run, and no sentry can reach you there', () => {
+  for (const l of LEVELS) {
+    const s = l.spawn, d = e => Math.hypot(e.pos[0] - s[0], e.pos[1] - s[1], e.pos[2] - s[2]);
+    for (const e of l.enemies) {
+      assert.ok(d(e) >= 12, `${l.id}: a ${e.type} ${d(e).toFixed(1)} m from the start`);
+      if (e.type === 'scribbler' || e.type === 'mirror') assert.ok(d(e) >= 20, `${l.id}: a ${e.type} ${d(e).toFixed(1)} m from the start`);
+    }
+  }
+});
