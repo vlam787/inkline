@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { shatterPieces } from '../src/view/shatter.js';
+import { shatterPieces, wallPieces } from '../src/view/shatter.js';
 
 const slab = { min: [-6, 4.5, -40], max: [6, 5, -16] };
 const seeded = (s = 3) => () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -32,4 +32,16 @@ test('chunks by the impact pop up harder and fly away from it', () => {
 test('a very short floor still breaks into several pieces', () => {
   const ps = shatterPieces({ min: [-6, 0, -3], max: [6, 0.5, 0] }, { x: 0, z: -1 }, seeded());
   assert.ok(ps.length >= 4);
+});
+
+test('a cracked wall bursts into pieces that fill it and fly the way you dashed', () => {
+  const wall = { min: [-4, 0, -6.5], max: [4, 5, -6] };
+  const ps = wallPieces(wall, { x: 0, y: 1, z: -6 }, { x: 0, z: -1 }, (() => { let s = 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; })());
+  assert.ok(ps.length >= 6);
+  const vol = ps.reduce((a, p) => a + p.w * p.h * p.d, 0);
+  assert.ok(Math.abs(vol - 8 * 5 * 0.5) < 1e-6, `pieces fill the wall: ${vol}`);
+  for (const p of ps) {
+    assert.ok(p.vz < -2, `flies forward: ${p.vz}`);
+    assert.ok(p.x >= -4 && p.x <= 4 && p.y >= 0 && p.y <= 5);
+  }
 });

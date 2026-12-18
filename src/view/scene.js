@@ -318,7 +318,7 @@ export function createScene(canvas) {
       const sz = [0, 1, 2].map(k => b.max[k] - b.min[k]);
       const geo = new THREE.BoxGeometry(...sz);
       geo.setAttribute('aTop', new THREE.Float32BufferAttribute(new Array(geo.attributes.position.count).fill(b.max[1]), 1));
-      const mesh = new THREE.Mesh(geo, b.kind === 'scribble' ? M.scribble : M.block);
+      const mesh = new THREE.Mesh(geo, b.kind === 'scribble' || b.kind === 'crack' ? M.scribble : M.block);
       mesh.position.set((b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2);
       const lines = new LineSegments2(inkEdges(b.min, b.max), M.line);
       dyn.add(mesh, lines);
@@ -386,7 +386,13 @@ export function createScene(canvas) {
     const sdt = lastSync === null ? 0 : Math.max(0, Math.min(0.05, t - lastSync)); lastSync = t;
     for (const v of blockViews) {
       const vis = !v.b.broken; v.mesh.visible = vis; v.lines.visible = vis;
-      if (v.b.broken && !v.wasBroken) rubble.shatter(v.b, { x: pp.x, z: pp.z }, (x, y, z) => groundBelow({ x, y: y + 0.85, z }, world.blocks));   // break apart, don't just vanish
+      if (v.b.broken && !v.wasBroken) {   // break apart, don't just vanish
+        const floorAt = (x, y, z) => groundBelow({ x, y: y + 0.85, z }, world.blocks);
+        if (v.b.kind === 'crack') {
+          const pv = world.player.body.vel, hl = Math.hypot(pv.x, pv.z) || 1;
+          rubble.smash(v.b, { x: pp.x, y: pp.y, z: pp.z }, { x: pv.x / hl, z: pv.z / hl }, floorAt);
+        } else rubble.shatter(v.b, { x: pp.x, z: pp.z }, floorAt);
+      }
       if (!v.b.broken && v.wasBroken) rubble.clear();                             // restart: floors are whole again
       v.wasBroken = !!v.b.broken;
     }

@@ -5,7 +5,7 @@ import { groundTopBelow } from '../sim/physics.js';
 // Ink everywhere: instanced ink droplets, splats left on the ground, a dry-brush trail behind the
 // player, an ink rope while grappling, slash marks on kills, and ink across the screen.
 // impact trauma per event (0..1); the shake is trauma squared, so small hits stay subtle and big ones jolt
-const SHAKE = { kill: 0.42, slamLand: 0.7, death: 0.75, blocked: 0.4, breakFloor: 0.35, pierce: 0.55, dash: 0.18, land: 0.12, strike: 0.1 };
+const SHAKE = { breakWall: 0.45, kill: 0.42, slamLand: 0.7, death: 0.75, blocked: 0.4, breakFloor: 0.35, pierce: 0.55, dash: 0.18, land: 0.12, strike: 0.1 };
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const MAX_DROPS = 600, MAX_SPLATS = 30, TRAIL_PTS = 140, TRAIL_LIFE = 1.3;
 const rnd = (a = 1) => (Math.random() - 0.5) * 2 * a;
@@ -246,6 +246,7 @@ export function createFx(scene, camera = null) {
         break;
       case 'slam': spray(P, 14, 2, 6, 0.06, B); break;
       case 'parry': if (e.pos) spray(new THREE.Vector3(e.pos.x, e.pos.y, e.pos.z), 22, 6, 4, 0.05, B); break;
+      case 'breakWall': spray(P, 26, 7, 4, 0.07, B); screenSplash(0.25); break;
       case 'breakFloor':
         for (let i = 0; i < 22; i++) {
           const m = new THREE.Mesh(shardGeo, shardMat); m.position.copy(feet).add(new THREE.Vector3(rnd(2), 0, rnd(2))); m.scale.setScalar(0.3 + Math.random() * 0.4);

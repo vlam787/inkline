@@ -208,6 +208,13 @@ export function updatePlayer(p, input, ctx, h) {
   const preV = { x: b.vel.x, z: b.vel.z };
   const r = stepBody(b, ctx.blocks, h);
 
+  // --- a Dash (or a dash-strike) smashes a cracked wall it runs into, and carries straight on ---
+  if (r.hitWall && r.wallBlock && r.wallBlock.kind === 'crack' && (p.dash || p.lunge)) {
+    r.wallBlock.broken = true; r.hitWall = false;
+    b.vel.x = preV.x; b.vel.z = preV.z;
+    evs.push({ type: 'breakWall', block: r.wallBlock });
+  }
+
   // --- mantle: pushing into a ledge just above your reach in the air pulls you up onto it ---
   const pushing = Math.hypot(input.move.x, input.move.z) > 0.1;
   if (r.hitWall && r.wallBlock && !b.onGround && pushing && !p.lunge && !p.dash && !p.slamming && !p.grapple && b.vel.y > -12) {

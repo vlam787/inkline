@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { shatterPieces } from './shatter.js';
+import { shatterPieces, wallPieces } from './shatter.js';
 
 // Scribble floors: a cracked-concrete texture (jagged ink fissures, chips, grit, a faint red glow down the
 // deepest cracks so you can tell it will give way), and the break itself: the slab splits into chunks that
@@ -101,6 +101,21 @@ export function createRubble(scene, crackMap, colors) {
     ring.position.set(impact.x, top + 0.06, impact.z); scene.add(ring); rings.push({ ring, age: 0 });
   }
 
+  /** a cracked wall smashed by a dash: bricks thrown the way you were going, and a burst of dust */
+  function smash(block, impact, dir, floorAt = () => null) {
+    for (const p of wallPieces(block, impact, dir)) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(p.w, p.h, p.d), mats); m.position.set(p.x, p.y, p.z);
+      p.floor = floorAt(p.x, p.y, p.z) ?? -1e9;
+      scene.add(m); pieces.push({ m, p, life: 3.0 });
+    }
+    for (let i = 0; i < 16; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: dustTex(), transparent: true, depthWrite: false, opacity: 0 }));
+      sp.position.set(impact.x + (Math.random() - 0.5) * 3, impact.y + (Math.random() - 0.3) * 2.5, impact.z + (Math.random() - 0.5) * 3);
+      const s = 3 + Math.random() * 6;
+      scene.add(sp); dust.push({ sp, v: new THREE.Vector3(dir.x * s + (Math.random() - 0.5) * 3, 0.4 + Math.random() * 1.5, dir.z * s + (Math.random() - 0.5) * 3), age: 0, max: 0.9 + Math.random() * 0.6, k: 2 + Math.random() * 2 });
+    }
+  }
+
   function update(dt) {
     for (let i = pieces.length - 1; i >= 0; i--) {
       const P = pieces[i], p = P.p, m = P.m;
@@ -142,5 +157,5 @@ export function createRubble(scene, crackMap, colors) {
     for (const R of rings) { scene.remove(R.ring); R.ring.material.dispose(); }
     pieces.length = dust.length = rings.length = 0;
   }
-  return { shatter, update, clear };
+  return { shatter, smash, update, clear };
 }

@@ -32,3 +32,41 @@ export function shatterPieces(slab, impact, rnd = Math.random) {
   }
   return pieces;
 }
+
+/**
+ * A cracked wall smashed by a dash: cut across its two long sides into bricks that fill it exactly, all
+ * thrown the way you were dashing (harder near where you hit), tumbling, with the break racing outward.
+ * wall: { min, max }; impact: { x, y, z }; dir: horizontal dash direction { x, z }
+ */
+export function wallPieces(wall, impact, dir, rnd = Math.random) {
+  const [x0, y0, z0] = wall.min, [x1, y1, z1] = wall.max;
+  const alongX = (x1 - x0) >= (z1 - z0);          // which horizontal side is the long one
+  const [a0, a1] = alongX ? [x0, x1] : [z0, z1];
+  const cuts = (a, b, n) => {
+    const out = [a];
+    for (let i = 1; i < n; i++) out.push(a + (b - a) * (i + (rnd() - 0.5) * 0.5) / n);
+    out.push(b); return out;
+  };
+  const dl = Math.hypot(dir.x, dir.z) || 1, fx = dir.x / dl, fz = dir.z / dl;
+  const out = [];
+  const as = cuts(a0, a1, Math.max(2, Math.round((a1 - a0) / 1.6)));
+  for (let c = 0; c < as.length - 1; c++) {
+    const ys = cuts(y0, y1, Math.max(2, Math.round((y1 - y0) / 1.3)));   // each column cut on its own
+    for (let r = 0; r < ys.length - 1; r++) {
+      const a = (as[c] + as[c + 1]) / 2, y = (ys[r] + ys[r + 1]) / 2, span = as[c + 1] - as[c], hgt = ys[r + 1] - ys[r];
+      const x = alongX ? a : (x0 + x1) / 2, z = alongX ? (z0 + z1) / 2 : a;
+      const dist = Math.hypot(x - impact.x, y - impact.y, z - impact.z);
+      const push = 6 + 10 * rnd() / (1 + dist * 0.35);
+      out.push({
+        x, y, z, dist,
+        w: alongX ? span : x1 - x0, h: hgt, d: alongX ? z1 - z0 : span,
+        vx: fx * push + (alongX ? (x - impact.x) : 0) * 0.8 + (rnd() - 0.5) * 2,
+        vz: fz * push + (alongX ? 0 : (z - impact.z)) * 0.8 + (rnd() - 0.5) * 2,
+        vy: 2 + rnd() * 4 - dist * 0.2,
+        spin: [(rnd() - 0.5) * 8, (rnd() - 0.5) * 4, (rnd() - 0.5) * 8],
+        delay: dist * 0.012,
+      });
+    }
+  }
+  return out;
+}

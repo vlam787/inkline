@@ -488,3 +488,27 @@ test('rings ignore the hook cooldown, so ring chains still flow', () => {
   run(p, ctx, h, { grapplePressed: true, forward: aimAt(p.body.pos, a1.pos) }, { grappleHeld: true, forward: aimAt(p.body.pos, a1.pos) });
   assert.ok(p.grapple && p.grapple.anchor === a1);
 });
+
+// ---------- cracked walls: a Dash (or a dash-strike) smashes through, anything else stops at them ----------
+const crackWall = () => ({ min: [-4, 0, -6.5], max: [4, 5, -6], kind: 'crack', id: 'crack' });
+
+test('a Dash Line smashes through a cracked wall and keeps going', () => {
+  const p = grounded(1), w = crackWall(), ctx = ctxOf({ blocks: [floor, w] });
+  const evs = run(p, ctx, 0.5, { dashPressed: true }, { move: { x: 0, z: -1 } });
+  assert.ok(w.broken, 'broken');
+  assert.ok(has(evs, 'breakWall'));
+  assert.ok(p.body.pos.z < -8, `went through: ${p.body.pos.z}`);
+});
+
+test('running into a cracked wall does not break it', () => {
+  const p = grounded(1), w = crackWall(), ctx = ctxOf({ blocks: [floor, w] });
+  run(p, ctx, 1.2, {}, { move: { x: 0, z: -1 } });
+  assert.ok(!w.broken);
+  assert.ok(p.body.pos.z > -6, `stopped: ${p.body.pos.z}`);
+});
+
+test('a dash-strike at an enemy behind a cracked wall... the wall blocks sight, so no target; a Dash still opens it', () => {
+  const p = grounded(1), w = crackWall(), e = enemy(0, HY, -10), ctx = ctxOf({ blocks: [floor, w], enemies: [e] });
+  run(p, ctx, h);
+  assert.equal(p.target, null, 'no strike through a wall');
+});

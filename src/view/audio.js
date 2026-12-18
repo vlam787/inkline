@@ -172,6 +172,7 @@ export function createAudio() {
       thump(120, 28, 0.55, 0.9); click(0.4, 900); duck(0.6, 0.4); sweep('lowpass', 2500, 80, 0.45, 0.6, 1, 0, true);
       sweep('highpass', 4000, 1500, 0.15, 0.2, 1, 0.02);
     },
+    breakWall: () => { SFX.breakFloor(); thump(110, 40, 0.25, 0.6); },
     breakFloor: () => { thump(140, 32, 0.5, 0.9); crunchBurst(R(380, 520), 0.35, 1.0, 0, 0.9); crunchBurst(R(900, 1300), 0.22, 0.7, 0.05, 0.7); sweep('bandpass', 3000, 400, 0.28, 0.45, 0.8, 0, true); sweep('highpass', 6000, 3000, 0.15, 0.15, 1, 0.04); duck(0.5); },
     grapple: () => { sweep('bandpass', 1200, 5000, 0.12, 0.18, 4); ring(R(2200, 2800), 0.18, 0.04); tone('square', 180, 120, 0.05, 0.05); },
     pierce: () => { click(0.4, 2600); thump(160, 38, 0.3, 0.75); crunchBurst(R(1100, 1400), 0.1, 1.0, 0, 0.8); duck(0.55); },
