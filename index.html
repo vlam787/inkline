@@ -115,6 +115,9 @@ button:hover,button:focus-visible{background:var(--ink);color:var(--paper);outli
 .board li .ex{grid-column:2/-1;font-size:11px;letter-spacing:2px;color:var(--ink2)}
 .board li.me{background:var(--ink);color:var(--paper)}.board li.me .pos,.board li.me .ex{color:var(--paper)}
 .board li.empty{display:block;color:var(--ink2);border:none}
+.board li{grid-template-columns:2.2em 1fr auto auto}
+.board li .ex{grid-column:2/4}
+.board li .race{grid-column:4;grid-row:1/3;align-self:center;font:700 11px "JetBrains Mono",monospace;letter-spacing:2px;text-transform:uppercase;padding:6px 10px;cursor:pointer}
 .bh{font:700 12px "JetBrains Mono",monospace;letter-spacing:4px;text-transform:uppercase;color:var(--red);margin-top:18px}
 .nameRow{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}
 .nameRow input{font:600 16px "Space Grotesk",sans-serif;padding:10px 12px;border:1.5px solid var(--ink);background:var(--paper);color:var(--ink);min-height:44px;flex:1 1 180px;border-radius:0}
@@ -180,7 +183,7 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
 <div id="iris"></div>
 <div id="menu" class="overlay">
   <div class="card">
-    <div class="seal" aria-hidden="true">v2.3</div>
+    <div class="seal" aria-hidden="true">v2.4</div>
     <p class="presents">// SPEED · INK · KILL</p>
     <h1>INK<span>LINE</span></h1>
     <p class="sub">Kill to move. Move to kill. Every second counts.</p>

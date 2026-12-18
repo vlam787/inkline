@@ -55,17 +55,22 @@ export function ghostProgress(g, pos, clock, from = 0) {
 /** Every sample's position, for drawing the ghost's whole path. */
 export function ghostPath(g) { const out = []; for (let i = 0; i < g.n; i++) out.push([S(g, i, 2), S(g, i, 3), S(g, i, 4)]); return out; }
 
+/** Longest ghost kept: 10 minutes of samples. */
+export const GHOST_MAX_SAMPLES = GHOST_HZ * 600;
+/** Check a stored or downloaded ghost ({v, time, f}) and make it ready to play; null if malformed. */
+export function parseGhost(g) {
+  if (!g || typeof g !== 'object' || !Array.isArray(g.f) || typeof g.time !== 'number' || !Number.isFinite(g.time)) return null;
+  const stride = g.v === 2 ? 7 : g.v === 1 ? 5 : 0;
+  if (!stride || g.f.length < stride * 2 || g.f.length > stride * GHOST_MAX_SAMPLES) return null;
+  if (!g.f.every(x => typeof x === 'number' && Number.isFinite(x))) return null;
+  return { v: g.v, time: g.time, stride, n: Math.floor(g.f.length / stride), f: g.f };
+}
+
 const key = id => `inkline.ghost.${id}`;
 export function loadGhost(id, storage) {
   try {
     const raw = storage && storage.getItem(key(id));
-    if (!raw) return null;
-    const g = JSON.parse(raw);
-    if (!g || !Array.isArray(g.f) || typeof g.time !== 'number') return null;
-    g.stride = g.v === 2 ? 7 : g.v === 1 ? 5 : 0;
-    if (!g.stride || g.f.length < g.stride * 2) return null;
-    g.n = Math.floor(g.f.length / g.stride);
-    return g;
+    return raw ? parseGhost(JSON.parse(raw)) : null;
   } catch { return null; }
 }
 /** Store the ghost if it beats the saved one. Returns true when stored. */

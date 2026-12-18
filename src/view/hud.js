@@ -85,7 +85,7 @@ export function createHud() {
       if (g && ghostMark && (world.state === 'running' || world.state === 'ready')) {
         // the ghost's bonus kills: its label pops gold with the time it just saved, floating up
         const pop = ghostMark.bonusT < 1.1;
-        gt.textContent = pop ? `\u2212${TUNE.bonusTime.toFixed(1)}s` : `BEST ${fmt(g.time)}`;
+        gt.textContent = pop ? `\u2212${TUNE.bonusTime.toFixed(1)}s` : `${g.label ? g.label.toUpperCase() : 'BEST'} ${fmt(g.time)}`;
         gt.classList.toggle('gold', pop);
         mark(gt, pop ? { ...ghostMark, y: ghostMark.y + ghostMark.bonusT * 0.9 } : ghostMark, camera);
       }

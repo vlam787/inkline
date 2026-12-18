@@ -5,14 +5,24 @@ import { fmt } from './hud.js';
 
 const NAME_KEY = 'inkline.name';
 
-export function createBoardUI({ board, levels, storage, onClose }) {
+export function createBoardUI({ board, levels, storage, onClose, onRace }) {
   const $ = id => document.getElementById(id);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
   let name = '';
   try { name = cleanName(storage?.getItem(NAME_KEY)); } catch { name = ''; }
   const saveName = n => { name = cleanName(n); try { storage?.setItem(NAME_KEY, name); } catch { /* blocked */ } return name; };
 
-  function renderList(list, res, highlight) {
+  /** download a run's ghost and start its stage against it */
+  async function race(levelId, row, btn) {
+    btn.disabled = true; btn.textContent = 'Loading\u2026';
+    const r = await board.ghost(row.id);
+    if (!r.ok) { btn.textContent = 'Unavailable'; return; }
+    r.ghost.label = row.name;
+    $('boards').classList.remove('show');
+    onRace && onRace(levelId, r.ghost);
+  }
+
+  function renderList(list, res, highlight, levelId) {
     list.replaceChildren();
     if (!res.ok) { list.append(el('li', 'empty', res.reason === 'off' ? 'Online leaderboard not set up yet.' : 'Leaderboard offline right now.')); return; }
     if (!res.rows.length) { list.append(el('li', 'empty', 'No times yet. Be the first.')); return; }
@@ -21,6 +31,12 @@ export function createBoardUI({ board, levels, storage, onClose }) {
       li.append(el('span', 'pos', String(i + 1)), el('span', 'who', r.name), el('span', 'tm', fmt(r.time)));
       const extra = [r.medal ? r.medal.toUpperCase() : '', r.rank || '', r.combo ? `\u00d7${r.combo}` : ''].filter(Boolean).join(' \u00b7 ');
       li.append(el('span', 'ex', extra));
+      if (r.hasGhost && levelId && onRace) {
+        const b = el('button', 'race', 'Race');
+        b.title = `Race ${r.name}'s ghost`;
+        b.addEventListener('click', () => race(levelId, r, b));
+        li.append(b);
+      }
       list.append(li);
     });
   }
@@ -44,11 +60,11 @@ export function createBoardUI({ board, levels, storage, onClose }) {
       setTimeout(() => input.focus(), 50);
     } else if (result && result.improved) {
       note.textContent = 'Posting your new best\u2026';
-      const r = await board.submit({ level: level.id, name, time: result.time, medal: result.medal, rank: result.rank, combo: result.bestCombo });
+      const r = await board.submit({ level: level.id, name, time: result.time, medal: result.medal, rank: result.rank, combo: result.bestCombo, ghost: result.ghost });
       note.textContent = r.ok ? `Posted as ${name}.` : r.reason === 'rejected' ? 'The leaderboard did not accept that run.' : 'Could not post: leaderboard offline.';
     } else note.textContent = name ? `Only new personal bests are posted (as ${name}).` : '';
     list.replaceChildren(el('li', 'empty', 'Loading\u2026'));
-    renderList(list, await board.top(level.id, 10), name);
+    renderList(list, await board.top(level.id, 10), name, level.id);
   }
 
   // ---------- leaderboards overlay ----------
@@ -58,7 +74,7 @@ export function createBoardUI({ board, levels, storage, onClose }) {
     for (const b of $('boardTabs').children) b.classList.toggle('on', b.dataset.id === id);
     const list = $('boardList'); list.replaceChildren(el('li', 'empty', 'Loading\u2026'));
     const res = await board.top(id, 10);
-    if (tab === id) renderList(list, res, name);
+    if (tab === id) renderList(list, res, name, id);
   }
   function open() {
     const tabs = $('boardTabs'); tabs.replaceChildren();

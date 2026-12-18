@@ -110,3 +110,12 @@ test('a real level run records ground, kill and action flags', () => {
   for (let i = 0; i < g.n; i++) seen |= ghostFlags(g, i);
   for (const k of ['ground', 'kill', 'lunge', 'dash']) assert.ok(seen & GF[k], `never saw ${k}`);
 });
+
+import { parseGhost } from '../src/sim/ghost.js';
+test('parseGhost accepts a stored or downloaded ghost and rejects anything malformed', () => {
+  const f = []; for (let i = 0; i < 10; i++) f.push(i / 30, i / 30, 0, 1, -i, 0, 1);
+  const g = parseGhost({ v: 2, time: 3, f });
+  assert.equal(g.n, 10); assert.equal(g.stride, 7);
+  for (const bad of [null, {}, { v: 2, time: 3, f: f.slice(0, 7) }, { v: 2, time: 'x', f }, { v: 9, time: 3, f }, { v: 2, time: 3, f: [...f.slice(0, 13), NaN] }])
+    assert.equal(parseGhost(bad), null, JSON.stringify(bad)?.slice(0, 40));
+});

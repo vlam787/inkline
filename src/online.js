@@ -1,6 +1,7 @@
 // The online leaderboard: a thin client for a Supabase table `runs` (see supabase.sql). No SDK, just fetch.
 // Every call resolves to { ok, ... } and never throws, so the game plays the same when it is offline.
 import { LEVELS } from './sim/levels.js';
+import { parseGhost } from './sim/ghost.js';
 
 const IDS = new Set(LEVELS.map(l => l.id));
 /** Player names: letters, digits, space, _ and -, at most 16, collapsed spaces. '' = not usable. */
@@ -18,28 +19,42 @@ export function createBoard(cfg, fetchImpl = globalThis.fetch) {
     /** fastest runs on a level, one row per name */
     async top(level, limit = 10) {
       if (!enabled) return { ok: false, rows: [], reason: 'off' };
-      const q = new URLSearchParams({ select: 'name,time,medal,rank,combo', level: `eq.${level}`, order: 'time.asc', limit: String(limit * 5) });
+      const q = new URLSearchParams({ select: 'id,name,time,medal,rank,combo,gv:ghost->v', level: `eq.${level}`, order: 'time.asc', limit: String(limit * 5) });
       try {
         const res = await fetchImpl(`${url}/rest/v1/runs?${q}`, { headers });
         if (!res.ok) return { ok: false, rows: [], reason: 'offline' };
         const seen = new Set(), rows = [];
         for (const r of (await res.json()) || []) {
           if (typeof r.time !== 'number' || seen.has(r.name)) continue;
-          seen.add(r.name); rows.push(r);
+          seen.add(r.name); const { gv, ...row } = r; rows.push({ ...row, hasGhost: gv != null });
           if (rows.length >= limit) break;
         }
         return { ok: true, rows };
       } catch { return { ok: false, rows: [], reason: 'offline' }; }
     },
     /** post a finished run */
-    async submit({ level, name, time, medal = null, rank = null, combo = 0 }) {
+    async submit({ level, name, time, medal = null, rank = null, combo = 0, ghost = null }) {
       if (!enabled) return { ok: false, reason: 'off' };
       const n = cleanName(name);
       if (!n || !IDS.has(level) || !(time > 0 && time < 3600)) return { ok: false, reason: 'invalid' };
       const row = { level, name: n, time: Math.round(time * 1000) / 1000, medal, rank, combo: Math.max(0, Math.min(999, combo | 0)) };
+      const g = ghost && parseGhost(ghost);
+      if (g) row.ghost = { v: g.v, time: g.time, f: g.f };   // the replay, so others can race it
       try {
         const res = await fetchImpl(`${url}/rest/v1/runs`, { method: 'POST', headers: { ...headers, Prefer: 'return=minimal' }, body: JSON.stringify(row) });
         return res.ok ? { ok: true } : { ok: false, reason: 'rejected' };
+      } catch { return { ok: false, reason: 'offline' }; }
+    },
+    /** one posted run's ghost, checked and ready to race */
+    async ghost(id) {
+      if (!enabled) return { ok: false, reason: 'off' };
+      if (!/^\d{1,15}$/.test(String(id))) return { ok: false, reason: 'invalid' };
+      const q = new URLSearchParams({ select: 'ghost', id: `eq.${id}`, limit: '1' });
+      try {
+        const res = await fetchImpl(`${url}/rest/v1/runs?${q}`, { headers });
+        if (!res.ok) return { ok: false, reason: 'offline' };
+        const g = parseGhost(((await res.json()) || [])[0]?.ghost);
+        return g ? { ok: true, ghost: g } : { ok: false, reason: 'invalid' };
       } catch { return { ok: false, reason: 'offline' }; }
     },
   };

@@ -32,3 +32,4 @@ and `git checkout main` to come back to the latest.
 | v2.1 | Pauses when the cursor leaves a window that cannot capture the mouse |
 | v2.2 | Cracked-concrete scribble floors that shatter into tumbling chunks, dust and a shockwave when you slam through |
 | v2.3 | Chained dashes no longer stack their length; the extra speed tapers off during the dash and fades after it |
+| v2.4 | Leaderboard runs carry their ghost: a Race button on each board row plays that stage against the player's ghost |

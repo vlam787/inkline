@@ -49,10 +49,12 @@ The anon key is designed to be public, and anyone who opens the game can see it.
 - The first time you set a new best on a stage, the results screen asks for your name. You can also set it under **Leaderboards** in the main menu.
 - From then on, every new personal best is posted automatically, along with its medal, top combo rank and best combo.
 - Each stage's board shows the 10 fastest players, with only each player's best time.
+- Each posted best also carries its ghost. Click **Race** next to a player to play that stage against their ghost, with their name over its head. Retries keep the same rival; picking the stage from the main menu goes back to your own ghost.
 
 ## Things to know
 
 - **Cheating:** the database checks that every time is believable, but a determined person could still post a fake run. If that happens, delete the row in Supabase: **Table Editor → runs**.
 - **Moderation:** bad names can be deleted the same way.
 - **Free plan pausing:** Supabase pauses free projects after a week with no activity. If the board says "offline", open the Supabase dashboard and click **Restore**.
+- **Updating from an older version:** if you ran `supabase.sql` before ghosts were added (v2.4), run the new `supabase.sql` again so the table can store ghosts. Runs posted before then have no Race button.
 - **After adding or renaming stages:** run `node tools/make-sql.mjs`, then run the new `supabase.sql` in Supabase again. It's safe to re-run.

@@ -112,7 +112,7 @@ export function stepWorld(world, input, frameDt) {
         const ghost = finishGhost(world.rec, world.time);
         if (saveGhost(world.level.id, ghost, world.storage)) world.ghost = loadGhost(world.level.id, world.storage);
         else if (!world.storage && (!world.ghost || ghost.time < world.ghost.time)) world.ghost = ghost;   // no storage: keep it for this session
-        world.result = { time: world.time, medal, improved, bestCombo: world.style.bestCombo, topRank: world.style.topRank };
+        world.result = { time: world.time, medal, improved, bestCombo: world.style.bestCombo, topRank: world.style.topRank, ghost };
         world.state = 'finished';
         evs.push({ type: 'finish', ...world.result });
       }

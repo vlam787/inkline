@@ -42,7 +42,10 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   const ghostView = createGhostView(view.scene);
   const speedLines = createSpeedLines(document.getElementById('speedlines'));
   let burst = 0; const heading = new THREE.Vector3();
-  const boardUI = createBoardUI({ board: createBoard(ONLINE), levels: LEVELS, storage, onClose: () => openMenu() });
+  // rival: another player's ghost picked from a leaderboard; it stays for retries of that stage
+  let rival = null;
+  const boardUI = createBoardUI({ board: createBoard(ONLINE), levels: LEVELS, storage, onClose: () => openMenu(),
+    onRace: (levelId, ghost) => { const i = LEVELS.findIndex(l => l.id === levelId); if (i < 0) return; rival = { level: levelId, ghost }; begin(i); } });
   const input = createInput(canvas, settings);
 
   // 'menu' | 'play' | 'results'
@@ -79,6 +82,8 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   function begin(i) {
     audio.unlock();
     if (i !== world.index) load(i); else doRestart();
+    if (rival && rival.level !== LEVELS[i].id) rival = null;
+    if (rival) { world.ghost = rival.ghost; world.ghostIdx = 0; }
     mode = 'play';
     music.setMode('play');
     film.iris('in', 0.5);
@@ -114,7 +119,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     music.setMode('menu');
     hud.show('results', false); hud.show('pause', false);
     try { document.exitPointerLock(); } catch { /* not locked */ }
-    hud.showLevelSelect(LEVELS, LEVELS.map(l => loadBest(l.id, storage)), begin);
+    hud.showLevelSelect(LEVELS, LEVELS.map(l => loadBest(l.id, storage)), i => { rival = null; if (world && i === world.index) load(i); begin(i); });
   }
   function finish() {
     mode = 'results';

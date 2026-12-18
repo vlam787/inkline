@@ -71,3 +71,44 @@ test('supabase.sql is in step with the level list (re-run tools/make-sql.mjs if 
   assert.match(sql, /enable row level security/);
   assert.doesNotMatch(sql, /for (update|delete)/, 'public key may not edit or delete');
 });
+
+// ---------- ghosts on the leaderboard ----------
+const ghostOf = (time, n = 40) => { const f = []; for (let i = 0; i < n; i++) f.push(i / 30, i / 30, 0, 1, -i, 0, 1); return { v: 2, time, stride: 7, n, f }; };
+
+test('submit() sends the run\'s ghost along with it, trimmed to what the game needs', async () => {
+  const f = fakeFetch(() => ({ status: 201, body: null }));
+  await createBoard(CFG, f).submit({ level: 'margin', name: 'Kai', time: 20, ghost: ghostOf(20) });
+  const body = JSON.parse(f.calls[0].opts.body);
+  assert.deepEqual(Object.keys(body.ghost).sort(), ['f', 'time', 'v']);
+  assert.equal(body.ghost.f.length, 40 * 7);
+});
+
+test('a broken or oversized ghost is left off, but the time still posts', async () => {
+  const f = fakeFetch(() => ({ status: 201, body: null }));
+  const b = createBoard(CFG, f);
+  const bad = ghostOf(20); bad.f[3] = 'x';
+  for (const g of [bad, { v: 2, time: 20, f: [1, 2, 3] }, ghostOf(20, 30 * 60 * 11)]) {
+    assert.equal((await b.submit({ level: 'margin', name: 'Kai', time: 20, ghost: g })).ok, true);
+    assert.equal('ghost' in JSON.parse(f.calls.at(-1).opts.body), false);
+  }
+});
+
+test('top() says which runs have a ghost, without downloading the ghosts', async () => {
+  const f = fakeFetch(() => ({ status: 200, body: [{ id: 7, name: 'Kai', time: 20, gv: 2 }, { id: 8, name: 'Mo', time: 21, gv: null }] }));
+  const r = await createBoard(CFG, f).top('margin');
+  assert.deepEqual(r.rows.map(x => [x.id, x.hasGhost]), [[7, true], [8, false]]);
+  const sel = new URL(f.calls[0].url).searchParams.get('select');
+  assert.match(sel, /\bid\b/); assert.match(sel, /gv:ghost->v/); assert.doesNotMatch(sel, /(^|,)ghost(,|$)/);
+});
+
+test('ghost(id) downloads one run\'s ghost ready to race, and refuses junk', async () => {
+  const g = ghostOf(20);
+  const f = fakeFetch(u => ({ status: 200, body: new URL(u).searchParams.get('id') === 'eq.7' ? [{ ghost: { v: 2, time: 20, f: g.f } }] : [{ ghost: { v: 2, time: 20, f: ['no'] } }] }));
+  const b = createBoard(CFG, f);
+  const r = await b.ghost(7);
+  assert.equal(r.ok, true);
+  assert.equal(r.ghost.n, 40); assert.equal(r.ghost.stride, 7); assert.equal(r.ghost.time, 20);
+  assert.equal((await b.ghost(8)).ok, false);
+  assert.equal((await b.ghost('7;drop')).ok, false, 'ids are numbers only');
+  assert.equal((await createBoard(CFG, async () => { throw new Error('down'); }).ghost(7)).reason, 'offline');
+});

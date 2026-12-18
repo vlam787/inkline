@@ -28,6 +28,11 @@ ${cases}
       else null end
 );
 
+-- each run's replay (ghost), so other players can race it; capped in size
+alter table public.runs add column if not exists ghost jsonb;
+alter table public.runs drop constraint if exists runs_ghost_size;
+alter table public.runs add constraint runs_ghost_size check (ghost is null or octet_length(ghost::text) < 600000);
+
 create index if not exists runs_level_time on public.runs (level, time);
 
 -- anyone with the game can read the board and post a run; nobody can edit or delete through the public key
