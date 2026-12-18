@@ -59,9 +59,9 @@ export function createHud() {
         segs.forEach((s, i) => { s.classList.toggle('on', i < lit); s.classList.toggle('red', i >= SEGS * 0.66); });
         const R = RANKS[st.rank], hot = st.rank >= 4;
         const L = $('rankL');
-        if (st.rank !== lastRank) { L.textContent = R.letter; $('rankW').textContent = R.word; if (st.rank > lastRank && lastRank >= 0) pop(L, 'pop'); lastRank = st.rank; }
+        if (st.rank !== lastRank) { L.textContent = R.letter; $('rankW').textContent = R.word; meter.className = `r${st.rank}`; if (st.rank > lastRank && lastRank >= 0 && st.rank < RANKS.length - 1) pop(L, 'pop'); lastRank = st.rank; }
         L.classList.toggle('hot', hot);
-        $('rankFill').style.width = `${(st.fill * 100).toFixed(1)}%`;
+        $('rankFill').style.width = `${(st.rank === RANKS.length - 1 ? 100 : st.fill * 100).toFixed(1)}%`;   // SSS: full bar
         $('rankFill').parentElement.classList.toggle('hot', hot);
         const cn = $('comboN');
         if (st.combo !== lastCombo) { cn.textContent = String(st.combo); if (st.combo > lastCombo) pop(cn, 'pop'); lastCombo = st.combo; }

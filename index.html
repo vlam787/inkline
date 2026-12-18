@@ -43,6 +43,20 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block}
 #combo b::before{content:"\00d7";font-size:.7em;margin-right:2px}
 #combo b.pop{animation:cpop .25s ease-out}
 @keyframes cpop{0%{transform:scale(1.5)}100%{transform:scale(1)}}
+/* rank colours climb through the palette: wash grey, ink grey, ink, gold, red, red with a gold edge, then pulsing red */
+#style{--rc:var(--wash)}#style.r1{--rc:var(--ink2)}#style.r2{--rc:var(--ink)}#style.r3{--rc:var(--gold)}#style.r4,#style.r5,#style.r6{--rc:var(--red)}
+#rankL,#rankL.hot{color:var(--rc);transition:color .2s}
+#rankW{color:var(--rc);transition:color .2s}
+#style .bar:not(.thin) i,#style .bar.hot:not(.thin) i{background:var(--rc);transition:background .2s}
+#style.r5 #rankL{text-shadow:3px 3px 0 var(--gold),0 0 18px rgba(243,242,239,.9)}
+#style.r5 .bar:not(.thin) i{box-shadow:0 0 0 1px var(--gold)}
+#style.r6 #rankL{animation:sss .45s ease-in-out infinite alternate}
+#style.r6 #rankW{animation:sssC .45s ease-in-out infinite alternate}
+#style.r6 .bar:not(.thin) i{animation:sssBar .3s steps(2) infinite}
+#style.r6 #combo b{animation:sssC .45s ease-in-out infinite alternate}
+@keyframes sss{0%{transform:skewX(-10deg) scale(1);color:var(--red);text-shadow:3px 3px 0 var(--ink),0 0 8px rgba(224,48,30,.35)}100%{transform:skewX(-10deg) scale(1.12);color:#ff4a33;text-shadow:3px 3px 0 var(--ink),0 0 30px rgba(224,48,30,.95),0 0 4px var(--paper)}}
+@keyframes sssC{0%{color:var(--red)}100%{color:var(--ink)}}
+@keyframes sssBar{0%{background:var(--red)}100%{background:var(--ink)}}
 #ink{position:absolute;left:22px;bottom:22px;display:flex;gap:8px;align-items:center;padding:8px 14px}
 #ink .lbl{font:700 12px "JetBrains Mono",monospace;letter-spacing:2px;color:var(--paper);margin-right:6px}
 .blob{width:30px;height:28px;overflow:visible}
@@ -127,7 +141,7 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
   <div id="medalLine" class="plate"></div>
   <div id="ghostDelta"></div>
   <div id="ghostTag">BEST</div>
-  <div id="style">
+  <div id="style" class="r0">
     <div id="rank"><b id="rankL">D</b><span id="rankW">Drift</span></div>
     <div class="bar"><i id="rankFill"></i></div>
     <div id="spd"><b id="spdN">0</b><small>m/s</small></div>
