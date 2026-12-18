@@ -58,3 +58,11 @@ test('fixedSteps clamps and splits', () => {
   const n = fixedSteps(1 / 240).n + fixedSteps(1 / 240).n;
   assert.equal(n, 1);
 });
+
+test('body with gravity off stays grounded and knows its ground block', () => {
+  const b = createBody({ x: 0, y: TUNE.bodyHalf.y, z: 0 });
+  b.gravityScale = 0;
+  stepBody(b, [floor], h);
+  assert.equal(b.onGround, true);
+  assert.equal(b.groundBlock, floor);
+});

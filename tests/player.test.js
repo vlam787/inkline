@@ -1,0 +1,193 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { TUNE } from '../src/sim/config.js';
+import { createPlayer, updatePlayer } from '../src/sim/player.js';
+
+const h = 1 / 120;
+const HY = TUNE.bodyHalf.y;
+const floor = { min: [-100, -1, -100], max: [100, 0, 100], kind: 'solid', id: 'floor' };
+const inp = (o = {}) => ({ move: { x: 0, z: 0 }, jumpPressed: false, jumpHeld: false, strikePressed: false,
+  dashPressed: false, slamPressed: false, grapplePressed: false, forward: { x: 0, y: 0, z: -1 }, ...o });
+const ctxOf = (o = {}) => ({ blocks: [floor], enemies: [], anchors: [], ...o });
+const enemy = (x, y, z) => ({ id: `e${x},${y},${z}`, type: 'blot', pos: { x, y, z }, alive: true });
+/** Step for secs; `first` input on the first step only, `hold` on every step. Returns events with time. */
+function run(p, ctx, secs, first = {}, hold = {}) {
+  const out = [];
+  const n = Math.round(secs / h);
+  for (let i = 0; i < n; i++) {
+    const evs = updatePlayer(p, inp({ ...hold, ...(i === 0 ? first : {}) }), ctx, h);
+    for (const e of evs) out.push({ ...e, t: (i + 1) * h });
+  }
+  return out;
+}
+const has = (evs, type) => evs.some(e => e.type === type);
+const hs = p => Math.hypot(p.body.vel.x, p.body.vel.z);
+const grounded = (ink = 0) => { const p = createPlayer([0, HY, 0], ink); run(p, ctxOf(), 0.1); return p; };
+
+test('jump within coyote window', () => {
+  const ledge = { min: [-5, -1, -5], max: [5, 0, 5], kind: 'solid', id: 'l' };
+  for (const [delay, expect] of [[0.08, true], [0.12, false]]) {
+    const p = createPlayer([4.6, HY, 0], 0);
+    const ctx = ctxOf({ blocks: [ledge] });
+    run(p, ctx, 0.05);
+    p.body.vel.x = 10;
+    // walk off: run until we leave ground
+    let t = 0; while (p.body.onGround || p.body.sinceGround === 0) { run(p, ctx, h, {}, { move: { x: 1, z: 0 } }); t++; if (t > 200) break; }
+    run(p, ctx, delay - h, {}, { move: { x: 1, z: 0 } });
+    const evs = run(p, ctx, 0.05, { jumpPressed: true }, { jumpHeld: true });
+    assert.equal(has(evs, 'jump'), expect, `delay ${delay}`);
+    assert.equal(p.ink, 0);
+  }
+});
+
+test('jump buffer', () => {
+  for (const [early, expect] of [[0.1, true], [0.15, false]]) {
+    const p = createPlayer([0, 5, 0], 0);
+    const ctx = ctxOf();
+    // free fall from y=5 → find landing time first
+    const probe = createPlayer([0, 5, 0], 0); let land = 0;
+    while (!probe.body.onGround) { updatePlayer(probe, inp(), ctx, h); land += h; }
+    run(p, ctx, land - early);
+    const evs = run(p, ctx, early + 0.05, { jumpPressed: true }, { jumpHeld: true });
+    assert.equal(has(evs, 'jump'), expect, `early ${early}`);
+  }
+});
+
+test('strike kills target and grants ink and pop', () => {
+  const p = grounded();
+  const e = enemy(0, HY, -6);
+  const ctx = ctxOf({ enemies: [e] });
+  const evs = [];
+  let after = null;
+  for (let i = 0; i < Math.round((TUNE.lungeTime + 2 * h) / h); i++) {
+    const r = updatePlayer(p, inp({ strikePressed: i === 0 }), ctx, h);
+    evs.push(...r);
+    if (!after && r.some(x => x.type === 'kill')) after = { vy: p.body.vel.y, hs: hs(p) };
+  }
+  assert.ok(has(evs, 'strike'));
+  assert.ok(after, 'kill happened in time');
+  assert.equal(e.alive, false);
+  assert.equal(p.ink, 1);
+  assert.ok(after.vy >= TUNE.strikePop - 1e-6, `vy ${after.vy}`);
+  assert.ok(after.hs >= TUNE.strikeMinSpeed - 1e-6, `hs ${after.hs}`);
+});
+
+test('whiff with no target has cooldown', () => {
+  const p = grounded();
+  const ctx = ctxOf();
+  assert.ok(has(run(p, ctx, 0.2, { strikePressed: true }), 'whiff'));
+  assert.equal(has(run(p, ctx, 0.2, { strikePressed: true }), 'whiff'), false);
+  run(p, ctx, 0.05);
+  // 0.45 s since first whiff now
+  assert.ok(has(run(p, ctx, h, { strikePressed: true }), 'whiff'));
+});
+
+test('ink caps at 3', () => {
+  const p = grounded();
+  for (let k = 0; k < 4; k++) {
+    const { x, y, z } = p.body.pos;
+    const e = enemy(x, y, z - 4);
+    run(p, ctxOf({ enemies: [e] }), 0.25, { strikePressed: true });
+    assert.equal(e.alive, false, `kill ${k}`);
+  }
+  assert.equal(p.ink, 3);
+});
+
+test('dash costs ink and moves 25 m/s', () => {
+  const p = grounded(1);
+  const ctx = ctxOf();
+  const evs = run(p, ctx, h, { dashPressed: true, move: { x: 0, z: -1 } });
+  assert.ok(has(evs, 'dash'));
+  assert.equal(p.ink, 0);
+  run(p, ctx, 0.08);
+  assert.ok(p.dash && p.dash.t > 0);
+  assert.ok(Math.abs(hs(p) - TUNE.dashSpeed) < 1e-6, `hs ${hs(p)}`);
+  assert.ok(Math.abs(p.body.vel.y) < 1e-6, `vy ${p.body.vel.y}`);
+  const p2 = grounded(0);
+  const e2 = run(p2, ctx, h, { dashPressed: true });
+  assert.ok(has(e2, 'noInk'));
+  assert.equal(has(e2, 'dash'), false);
+});
+
+test('dash with no move input goes camera-forward', () => {
+  const p = grounded(1);
+  run(p, ctxOf(), 0.05, { dashPressed: true, forward: { x: 1, y: 0, z: 0 } }, { forward: { x: 1, y: 0, z: 0 } });
+  assert.ok(p.body.vel.x > 24 && Math.abs(p.body.vel.z) < 1e-6, `vel ${JSON.stringify(p.body.vel)}`);
+});
+
+test('air jump costs ink once per airtime and strike resets it', () => {
+  const p = grounded(2);
+  const ctx = ctxOf();
+  run(p, ctx, 0.15, { jumpPressed: true }, { jumpHeld: true });
+  assert.ok(has(run(p, ctx, h, { jumpPressed: true }, { jumpHeld: true }), 'airJump'));
+  assert.equal(p.ink, 1);
+  assert.equal(has(run(p, ctx, 0.05, { jumpPressed: true }, { jumpHeld: true }), 'airJump'), false);
+  const { x, y, z } = p.body.pos;
+  const e = enemy(x, y, z - 4);
+  run(p, ctxOf({ enemies: [e] }), 0.15, { strikePressed: true }, { jumpHeld: true });
+  assert.equal(e.alive, false);
+  assert.ok(has(run(p, ctx, h, { jumpPressed: true }, { jumpHeld: true }), 'airJump'));
+});
+
+test('slam breaks scribble floor and kills in 3 m', () => {
+  const scrib = { min: [-3, -0.5, -3], max: [3, 0, 3], kind: 'scribble', id: 's' };
+  const low = { min: [-20, -6, -20], max: [20, -5, 20], kind: 'solid', id: 'low' };
+  const near = enemy(2.5, -5 + HY, 0), far = enemy(3.5, -5 + HY, 0);
+  const ctx = { blocks: [scrib, low], enemies: [near, far], anchors: [] };
+  const p = createPlayer([0, 3, 0], 1);
+  run(p, ctx, 0.05);
+  const evs = run(p, ctx, 2, { slamPressed: true });
+  assert.ok(has(evs, 'breakFloor'));
+  assert.equal(scrib.broken, true);
+  const land = evs.find(e => e.type === 'slamLand');
+  assert.ok(land, 'landed');
+  assert.equal(land.kills.length, 1);
+  assert.equal(near.alive, false);
+  assert.equal(far.alive, true);
+});
+
+test('slam bounce when holding jump', () => {
+  for (const held of [true, false]) {
+    const p = createPlayer([0, 4, 0], 1);
+    const ctx = ctxOf();
+    run(p, ctx, 0.05);
+    let vy = null;
+    for (let i = 0; i < 240 && vy === null; i++) {
+      const r = updatePlayer(p, inp({ slamPressed: i === 0, jumpHeld: held }), ctx, h);
+      if (r.some(e => e.type === 'slamLand')) vy = p.body.vel.y;
+    }
+    if (held) assert.ok(vy >= TUNE.jumpVel, `vy ${vy}`); else assert.ok(vy <= 0, `vy ${vy}`);
+  }
+});
+
+test('grapple pulls toward anchor', () => {
+  const p = grounded(1);
+  const a = { id: 'a', pos: { x: 0, y: HY + 6, z: -14 } };
+  const d0v = { x: 0, y: 6, z: -14 }; const L = Math.hypot(6, 14);
+  const fwd = { x: 0, y: d0v.y / L, z: d0v.z / L };
+  const ctx = ctxOf({ anchors: [a] });
+  const dist = () => Math.hypot(a.pos.x - p.body.pos.x, a.pos.y - p.body.pos.y, a.pos.z - p.body.pos.z);
+  const d0 = dist();
+  assert.ok(has(run(p, ctx, h, { grapplePressed: true, forward: fwd }, { forward: fwd }), 'grapple'));
+  run(p, ctx, 0.3, {}, { forward: fwd });
+  assert.ok(dist() < d0 - 5, `d0 ${d0} now ${dist()}`);
+});
+
+test('shielded enemy blocks strike', () => {
+  const p = grounded();
+  const e = enemy(0, HY, -6);
+  const ctx = ctxOf({ enemies: [e], canStrike: () => false });
+  const evs = run(p, ctx, 0.3, { strikePressed: true });
+  assert.ok(has(evs, 'strike'));
+  assert.equal(has(evs, 'kill'), false);
+  assert.equal(e.alive, true);
+  assert.equal(p.lunge, null);
+});
+
+test('falling into kill block causes death', () => {
+  const kill = { min: [-5, -10, -5], max: [5, -2, 5], kind: 'kill', id: 'k' };
+  const p = createPlayer([0, 0, 0], 0);
+  const evs = run(p, ctxOf({ blocks: [kill] }), 1);
+  assert.ok(has(evs, 'death'));
+  assert.equal(p.dead, true);
+});

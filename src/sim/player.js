@@ -1,0 +1,185 @@
+import { TUNE } from './config.js';
+import { createBody, stepBody } from './physics.js';
+import { pickTarget, pickAnchor } from './targeting.js';
+import { v, sub, len, norm, scale, hlen } from './vec.js';
+
+export function createPlayer(spawn, startInk) {
+  return {
+    body: createBody(v(spawn[0], spawn[1], spawn[2])),
+    ink: startInk, airStrokeUsed: false, jumped: false, jumpCut: false,
+    jumpBuffer: 0, strikeCooldown: 0,
+    lunge: null, dash: null, slamming: false, grapple: null,
+    facing: Math.PI, dead: false, target: null, anchor: null,
+  };
+}
+
+const anyStrike = () => true;
+
+function spendInk(p, evs) {
+  if (p.ink < 1) { evs.push({ type: 'noInk' }); return false; }
+  p.ink -= 1; return true;
+}
+
+function killEnemy(p, e, evs) {
+  e.alive = false;
+  p.ink = Math.min(TUNE.maxInk, p.ink + 1);
+  p.airStrokeUsed = false;
+  evs.push({ type: 'kill', enemy: e });
+}
+
+function hdir(vec, fallbackYaw) {
+  const l = Math.hypot(vec.x, vec.z);
+  return l > 1e-6 ? v(vec.x / l, 0, vec.z / l) : v(Math.sin(fallbackYaw), 0, Math.cos(fallbackYaw));
+}
+
+function moveNormally(p, input, h) {
+  const b = p.body, vel = b.vel;
+  const m = input.move, ml = Math.min(1, Math.hypot(m.x, m.z));
+  const wd = ml > 1e-6 ? v(m.x / Math.hypot(m.x, m.z), 0, m.z / Math.hypot(m.x, m.z)) : v();
+  const speed = hlen(vel);
+  if (b.onGround) {
+    const along = vel.x * wd.x + vel.z * wd.z;
+    if (speed > TUNE.groundSpeed && along > 0) {
+      // keep momentum, bleed the excess slowly and steer toward input
+      const ns = Math.max(TUNE.groundSpeed, speed - TUNE.friction * h);
+      const turn = Math.min(1, 6 * h);
+      const dx = vel.x / speed * (1 - turn) + wd.x * turn, dz = vel.z / speed * (1 - turn) + wd.z * turn;
+      const dl = Math.hypot(dx, dz) || 1;
+      vel.x = dx / dl * ns; vel.z = dz / dl * ns;
+    } else {
+      const tx = wd.x * ml * TUNE.groundSpeed - vel.x, tz = wd.z * ml * TUNE.groundSpeed - vel.z;
+      const tl = Math.hypot(tx, tz), mx = TUNE.groundAccel * h;
+      if (tl <= mx) { vel.x += tx; vel.z += tz; } else { vel.x += tx / tl * mx; vel.z += tz / tl * mx; }
+    }
+  } else if (ml > 1e-6) {
+    const along = vel.x * wd.x + vel.z * wd.z;
+    const add = Math.min(TUNE.airAccel * h, Math.max(0, TUNE.groundSpeed * ml - along));
+    vel.x += wd.x * add; vel.z += wd.z * add;
+  }
+}
+
+/** Advance the player one fixed step. Returns events. */
+export function updatePlayer(p, input, ctx, h) {
+  const evs = [];
+  if (p.dead) return evs;
+  const b = p.body, canStrike = ctx.canStrike || anyStrike;
+
+  p.jumpBuffer = input.jumpPressed ? TUNE.jumpBuffer : Math.max(0, p.jumpBuffer - h);
+  p.strikeCooldown = Math.max(0, p.strikeCooldown - h);
+  p.target = pickTarget(b.pos, input.forward, ctx.enemies, ctx.blocks);
+  p.anchor = pickAnchor(b.pos, input.forward, ctx.anchors, ctx.blocks);
+
+  // --- actions that start this step ---
+  if (input.strikePressed && !p.lunge) {
+    if (p.target) {
+      const d = len(sub(p.target.pos, b.pos));
+      p.lunge = { t: 0, target: p.target, speed: Math.max(d / TUNE.lungeTime, TUNE.strikeMinSpeed) };
+      p.dash = null; p.grapple = null; p.slamming = false;
+      evs.push({ type: 'strike', enemy: p.target });
+    } else if (p.strikeCooldown <= 0) {
+      p.strikeCooldown = TUNE.whiffCooldown;
+      evs.push({ type: 'whiff' });
+    }
+  }
+  if (input.dashPressed && !p.lunge && spendInk(p, evs)) {
+    const m = input.move;
+    const dir = Math.hypot(m.x, m.z) > 0.1 ? hdir(v(m.x, 0, m.z), p.facing) : hdir(input.forward, p.facing);
+    p.dash = { t: TUNE.dashTime, dir }; p.grapple = null; p.slamming = false;
+    evs.push({ type: 'dash', dir });
+  }
+  if (input.slamPressed && !b.onGround && !p.slamming && !p.lunge && spendInk(p, evs)) {
+    p.slamming = true; p.dash = null; p.grapple = null;
+    evs.push({ type: 'slam' });
+  }
+  if (input.grapplePressed && !p.lunge) {
+    if (p.anchor) {
+      if (spendInk(p, evs)) {
+        p.grapple = { t: 0, anchor: p.anchor }; p.dash = null; p.slamming = false;
+        evs.push({ type: 'grapple', anchor: p.anchor });
+      }
+    }
+  }
+
+  // --- jumping ---
+  const canGroundJump = !p.jumped && (b.onGround || b.sinceGround <= TUNE.coyote);
+  if (p.jumpBuffer > 0 && canGroundJump && !p.lunge) {
+    b.vel.y = TUNE.jumpVel; p.jumpBuffer = 0; p.jumped = true; p.jumpCut = false;
+    evs.push({ type: 'jump' });
+  } else if (input.jumpPressed && !canGroundJump && !b.onGround && !p.airStrokeUsed && !p.lunge && !p.slamming) {
+    if (spendInk(p, evs)) {
+      b.vel.y = TUNE.airJumpVel; p.airStrokeUsed = true; p.jumped = true; p.jumpCut = false; p.jumpBuffer = 0;
+      p.dash = null; p.grapple = null;
+      evs.push({ type: 'airJump' });
+    }
+  }
+  if (!input.jumpHeld && p.jumped && !p.jumpCut && b.vel.y > 0 && !p.grapple) { b.vel.y *= 0.5; p.jumpCut = true; }
+
+  // --- velocity for this step ---
+  b.gravityScale = 1;
+  if (p.lunge) {
+    const dir = norm(sub(p.lunge.target.pos, b.pos));
+    const nv = scale(dir, p.lunge.speed);
+    b.vel.x = nv.x; b.vel.y = nv.y; b.vel.z = nv.z; b.gravityScale = 0;
+  } else if (p.dash) {
+    b.vel.x = p.dash.dir.x * TUNE.dashSpeed; b.vel.z = p.dash.dir.z * TUNE.dashSpeed; b.vel.y = 0; b.gravityScale = 0;
+  } else if (p.grapple) {
+    const nv = scale(norm(sub(p.grapple.anchor.pos, b.pos)), TUNE.grappleSpeed);
+    b.vel.x = nv.x; b.vel.y = nv.y; b.vel.z = nv.z; b.gravityScale = 0;
+  } else if (p.slamming) {
+    b.vel.x *= 0.9; b.vel.z *= 0.9; b.vel.y = -TUNE.slamSpeed;
+  } else {
+    moveNormally(p, input, h);
+  }
+
+  const r = stepBody(b, ctx.blocks, h);
+
+  // --- resolve after moving ---
+  if (p.lunge) {
+    const L = p.lunge, to = sub(L.target.pos, b.pos), d = len(to);
+    L.t += h;
+    if (d <= 1.2 || d < L.speed * h) {
+      p.lunge = null;
+      if (canStrike(L.target, b.pos)) {
+        const hd = hdir(to, p.facing);
+        const s = Math.max(TUNE.strikeMinSpeed, Math.hypot(b.vel.x, b.vel.z));
+        b.vel.x = hd.x * s; b.vel.z = hd.z * s; b.vel.y = TUNE.strikePop;
+        p.jumped = false;
+        killEnemy(p, L.target, evs);
+      } else {
+        const back = norm(to);
+        b.vel.x = -back.x * 6; b.vel.z = -back.z * 6; b.vel.y = 5;
+        evs.push({ type: 'blocked', enemy: L.target });
+      }
+    } else if (L.t > TUNE.lungeTime * 1.6 || !L.target.alive) {
+      p.lunge = null;
+    }
+  }
+  if (p.dash) { p.dash.t -= h; if (p.dash.t <= 0) p.dash = null; }
+  if (p.grapple) {
+    const G = p.grapple; G.t += h;
+    if (len(sub(G.anchor.pos, b.pos)) < 1.5 || G.t > 1.2) { p.grapple = null; b.vel.y += 4; p.airStrokeUsed = false; }
+  }
+  if (p.slamming && b.onGround) {
+    const g = b.groundBlock;
+    if (g && g.kind === 'scribble') {
+      g.broken = true; b.onGround = false;
+      evs.push({ type: 'breakFloor', block: g });
+    } else {
+      p.slamming = false;
+      const kills = [];
+      for (const e of ctx.enemies) {
+        if (!e.alive) continue;
+        const dx = e.pos.x - b.pos.x, dz = e.pos.z - b.pos.z, dy = e.pos.y - b.pos.y;
+        if (Math.hypot(dx, dz) <= TUNE.slamRadius && Math.abs(dy) <= 2.5) { killEnemy(p, e, evs); kills.push(e); }
+      }
+      b.vel.y = input.jumpHeld ? TUNE.jumpVel * 1.2 : 0;
+      if (input.jumpHeld) { b.onGround = false; p.jumped = false; }
+      evs.push({ type: 'slamLand', kills });
+    }
+  }
+  if (b.onGround && b.vel.y <= 0) { p.jumped = false; p.airStrokeUsed = false; }
+  if (r.landed) evs.push({ type: 'land' });
+  if (hlen(b.vel) > 0.5) p.facing = Math.atan2(b.vel.x, b.vel.z);
+  if (r.touchedKill) { p.dead = true; evs.push({ type: 'death', cause: 'hazard' }); }
+  return evs;
+}

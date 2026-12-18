@@ -4,7 +4,7 @@ const H = TUNE.bodyHalf;
 const AX = ['x', 'y', 'z'];
 
 export function createBody(pos) {
-  return { pos: { ...pos }, vel: { x: 0, y: 0, z: 0 }, onGround: false, sinceGround: 0, gravityScale: 1 };
+  return { pos: { ...pos }, vel: { x: 0, y: 0, z: 0 }, onGround: false, sinceGround: 0, gravityScale: 1, groundBlock: null };
 }
 
 function overlaps(p, b) {
@@ -19,16 +19,25 @@ export function stepBody(body, blocks, h) {
   const wasGround = body.onGround;
   body.vel.y -= TUNE.gravity * body.gravityScale * h;
   body.onGround = false;
+  body.groundBlock = null;
   for (let i = 0; i < 3; i++) {
     const a = AX[i], d = body.vel[a] * h;
-    if (d === 0) continue;
+    if (d === 0) {
+      // standing still vertically (e.g. gravity off during a dash): probe for support
+      if (a === 'y') {
+        body.pos.y -= 1e-3;
+        for (const b of blocks) if (!b.broken && b.kind !== 'kill' && overlaps(body.pos, b)) { body.onGround = true; body.groundBlock = b; }
+        body.pos.y += 1e-3;
+      }
+      continue;
+    }
     body.pos[a] += d;
     const half = H[a];
     for (const b of blocks) {
       if (b.broken || b.kind === 'kill' || !overlaps(body.pos, b)) continue;
       if (d > 0) body.pos[a] = b.min[i] - half; else body.pos[a] = b.max[i] + half;
       body.vel[a] = 0;
-      if (a === 'y') { if (d < 0) body.onGround = true; else res.hitCeiling = true; }
+      if (a === 'y') { if (d < 0) { body.onGround = true; body.groundBlock = b; } else res.hitCeiling = true; }
       else res.hitWall = true;
     }
   }
