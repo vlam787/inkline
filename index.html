@@ -94,6 +94,7 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block}
 .customBody .hand{display:grid;gap:6px;margin-bottom:12px}.customBody .hand>span{font:700 12px "JetBrains Mono",monospace;letter-spacing:2px;text-transform:uppercase}
 .wpns{display:flex;flex-wrap:wrap;gap:6px}
 button.wpn{font-size:13px;padding:6px 10px;min-height:34px;box-shadow:none}
+.looks{margin-top:12px}.looks .wpn{display:grid;gap:2px;text-align:left;padding:8px 12px}.looks .wpn small{font:500 11px/1.3 "JetBrains Mono",monospace;opacity:.75;max-width:340px}
 button.wpn.on{background:var(--ink);color:var(--paper);box-shadow:3px 3px 0 var(--red)}
 button.small{font:600 12px "JetBrains Mono",monospace;padding:4px 10px;min-height:0;box-shadow:none}
 .customBody .colour{display:grid;gap:10px;justify-items:center}
@@ -238,7 +239,7 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
 <div id="iris"></div>
 <div id="menu" class="overlay">
   <div class="card">
-    <div class="seal" aria-hidden="true">v3.9</div>
+    <div class="seal" aria-hidden="true">v4.0</div>
     <p class="presents">// SPEED · INK · KILL</p>
     <h1>INK<span>LINE</span></h1>
     <p class="sub">Kill to move. Move to kill. Every second counts.</p>
@@ -293,6 +294,10 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
         <button type="button" id="accentReset" class="small">Back to red</button>
       </fieldset>
     </div>
+    <fieldset class="looks"><legend>Look</legend>
+      <p class="tip">How the world is drawn. Looks only.</p>
+      <div id="themePick" class="wpns"></div>
+    </fieldset>
     <div class="row"><button id="customBack">Done</button></div>
   </div>
 </div>

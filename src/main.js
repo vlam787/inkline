@@ -66,7 +66,9 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   createAccentUI(storage);
   createModeTabs(storage);
   // ---------- customisation: what each hand holds, and the colour ----------
-  const customUI = createCustomUI({ storage, arms, onClose: () => hud.show('menu', true) });
+  let themeId = 'classic';
+  const applyTheme = () => view.post.setTheme(themeId, { glow: settings.quality !== 'low' });
+  const customUI = createCustomUI({ storage, arms, onClose: () => hud.show('menu', true), onTheme: id => { themeId = id; applyTheme(); } });
 
   // ---------- jukebox: each stage's own track, or one track for every stage ----------
   let jukebox = loadJukebox(storage);
@@ -189,7 +191,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     audio.setVolumes(settings);
     updateAway();
     film.setStrength(settings.filmEffects);
-    view.setQuality(settings.quality);
+    view.setQuality(settings.quality); applyTheme();
     if (world) world.aim = aimFor(settings.aimAssist);
     if (save) { clearTimeout(saveTimer); saveTimer = setTimeout(() => saveSettings(settings, storage), 250); }
   }

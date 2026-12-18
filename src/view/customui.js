@@ -6,8 +6,9 @@ import { buildWeapon, weaponMaterials } from './weapons3d.js';
 import { onAccent } from '../accent.js';
 import { repaintMaterials } from './accentpaint.js';
 import { tickInk } from './inkmat.js';
+import { THEMES, loadTheme, saveTheme } from '../theme.js';
 
-export function createCustomUI({ storage, arms, onClose }) {
+export function createCustomUI({ storage, arms, onClose, onTheme }) {
   const $ = id => document.getElementById(id);
   const box = $('custom'), loadout = loadLoadout(storage);
   for (const s of ['L', 'R']) arms.setWeapon(s, loadout[s]);
@@ -67,11 +68,24 @@ export function createCustomUI({ storage, arms, onClose }) {
   mark();
 
   $('customBack').addEventListener('click', () => close());
+  // ---- the look: Theme 1 (the original) or Theme 2 ----
+  let theme = loadTheme(storage);
+  const pickBox = $('themePick');
+  const themeBtns = THEMES.map(t => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'wpn'; b.id = `theme-${t.id}`;
+    const name = document.createElement('span'); name.textContent = t.name;
+    const blurb = document.createElement('small'); blurb.textContent = t.blurb;
+    b.append(name, blurb);
+    b.addEventListener('click', () => { theme = t.id; saveTheme(t.id, storage); markTheme(); onTheme?.(t.id); });
+    pickBox.append(b); return [t.id, b];
+  });
+  function markTheme() { for (const [id, b] of themeBtns) { b.classList.toggle('on', id === theme); b.setAttribute('aria-pressed', String(id === theme)); } }
+  markTheme(); onTheme?.(theme);
   function open() {
     box.classList.add('show');
     if (setupPreview()) { showInPreview('L'); showInPreview('R'); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); }
     else canvas.hidden = true;
   }
   function close() { box.classList.remove('show'); cancelAnimationFrame(raf); onClose?.(); }
-  return { open, close, get isOpen() { return box.classList.contains('show'); } };
+  return { open, close, get isOpen() { return box.classList.contains('show'); }, get theme() { return theme; } };
 }
