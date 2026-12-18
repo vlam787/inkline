@@ -36,6 +36,8 @@ alter table public.runs add constraint runs_ghost_size check (ghost is null or o
 create index if not exists runs_level_time on public.runs (level, time);
 
 -- anyone with the game can read the board and post a run; nobody can edit or delete through the public key
+-- newer Supabase projects do not give the public key access to new tables, so grant read and post (never edit or delete)
+grant select, insert on table public.runs to anon, authenticated;
 alter table public.runs enable row level security;
 drop policy if exists "read runs" on public.runs;
 drop policy if exists "post runs" on public.runs;

@@ -34,3 +34,4 @@ and `git checkout main` to come back to the latest.
 | v2.3 | Chained dashes no longer stack their length; the extra speed tapers off during the dash and fades after it |
 | v2.4 | Leaderboard runs carry their ghost: a Race button on each board row plays that stage against the player's ghost |
 | v2.5 | Ink charges shown as a three-part ring around the crosshair; the INK panel is gone |
+| v2.6 | Online leaderboard switched on (Supabase); setup script grants the public key read and post access |
