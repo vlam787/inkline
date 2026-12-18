@@ -37,3 +37,4 @@ and `git checkout main` to come back to the latest.
 | v2.6 | Online leaderboard switched on (Supabase); setup script grants the public key read and post access |
 | v2.7 | Fix: the rank letter and combo number jumped to mid-screen in Chrome with some extensions (their CSS restyles any ".pop" class); the HUD now uses its own class name |
 | v2.8 | Deflect on right-click (face the shooter to send its shot back); faster enemy shots; mirror turret that only deflect can kill; Slam is on C |
+| v3.0 | Swinging grappling hook (free, walls and rings), rebindable keys, six tracks and a jukebox, and twelve rebuilt stages that turn, climb, circle towers and have shortcuts through cracked walls you Dash through |
