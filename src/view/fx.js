@@ -253,7 +253,7 @@ export function createFx(scene, camera = null) {
       case 'stomp': {   // the shell cracks open under your feet: a ring of ink out from the crown, flicked upward
         const at = new THREE.Vector3(e.enemy.pos.x, e.enemy.pos.y + 0.5, e.enemy.pos.z);
         for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; drop(at.x, at.y, at.z, Math.cos(a) * (5 + Math.random() * 4), 2 + Math.random() * 5, Math.sin(a) * (5 + Math.random() * 4), 0.06 + Math.random() * 0.07, 0.5 + Math.random() * 0.4, B); }
-        burst(at.clone().add(new THREE.Vector3(0, 0.6, 0)), 1.2); screenShake(0.3);
+        burst(at.clone().add(new THREE.Vector3(0, 0.6, 0)), 1.2);   // the shake comes from SHAKE.stomp
         break;
       }
       case 'parry': if (e.pos) spray(new THREE.Vector3(e.pos.x, e.pos.y, e.pos.z), 22, 6, 4, 0.05, B); break;
