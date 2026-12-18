@@ -20,7 +20,7 @@ export function createMotes(scene) {
       const sp = Math.hypot(vel.x, vel.y, vel.z);
       if (k < 0.02 || sp < 1) { mesh.visible = false; return; }
       mesh.visible = true;
-      mesh.material.opacity = 0.2 + 0.5 * k;
+      mesh.material.opacity = 0.1 + 0.25 * k;
       dir.set(-vel.x, -vel.y, -vel.z).divideScalar(sp);
       q.setFromUnitVectors(up, dir);
       const len = 0.05 + sp * 0.045 * (0.4 + k);

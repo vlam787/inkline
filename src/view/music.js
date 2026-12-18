@@ -1,53 +1,89 @@
-// An original dark, punchy track synthesized live: 150 BPM darksynth / dark techno. A hard distorted
-// four-on-the-floor kick, a layered clap, a galloping distorted bass ducked by the kick, a menacing
-// minor lead motif, low brass hits and a halftime break. F minor. 32-bar loop: Intro → Drop A → Break → Drop B.
+// An original dark, punchy track synthesized live: 150 BPM darksynth / dark techno in F minor.
+// A full arrangement of 14 eight-bar sections (~3 minutes): intro, two drops, a halftime break, builds,
+// a broken-beat groove with a second melody, a bridge in a new progression, a final drop with everything,
+// and a strip-down. After the first pass it loops back to the first drop (not the intro), and every pass
+// re-rolls the fills, hat patterns, bass patterns and melody ornaments so it never repeats exactly.
 // Modes: 'menu' (the intro, filtered), 'play' (full song), 'pause' (muffled). setIntensity(0..1) opens
-// the bass filter, adds 16th hats and pushes the drive harder as the player speeds up.
+// the bass filter, adds 16th hats and pushes the lead brighter as the player speeds up.
 
 const BPM = 150, STEP = 60 / BPM / 4, LOOKAHEAD = 0.15;
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 
 const CH = {
-  Fm: { root: 29, tri: [65, 68, 72] }, Db: { root: 25, tri: [65, 68, 73] },
-  C: { root: 24, tri: [64, 67, 72] }, Gb: { root: 30, tri: [66, 70, 73] }, Bbm: { root: 34, tri: [65, 70, 73] },
+  Fm: { root: 29, tri: [65, 68, 72] }, Db: { root: 25, tri: [65, 68, 73] }, C: { root: 24, tri: [64, 67, 72] },
+  Gb: { root: 30, tri: [66, 70, 73] }, Bbm: { root: 34, tri: [65, 70, 73] }, Eb: { root: 27, tri: [67, 70, 75] },
+  Ab: { root: 32, tri: [68, 72, 75] },
 };
-const SECTIONS = [
-  { name: 'intro', chords: ['Fm', 'Fm', 'Db', 'C'] },
-  { name: 'dropA', chords: ['Fm', 'Fm', 'Db', 'C'] },
-  { name: 'break', chords: ['Fm', 'Gb', 'Bbm', 'C'] },
-  { name: 'dropB', chords: ['Fm', 'Fm', 'Db', 'C'] },
+const PROG = {
+  A: ['Fm', 'Fm', 'Db', 'C'], B: ['Fm', 'Gb', 'Bbm', 'C'], C: ['Db', 'Eb', 'Fm', 'C'], D: ['Fm', 'Db', 'Bbm', 'C'], E: ['Ab', 'Eb', 'Db', 'C'],
+};
+// the song: each section is 8 bars. `loopFrom` is where the song returns to after the end.
+const SONG = [
+  { name: 'intro', prog: 'A' },
+  { name: 'build', prog: 'A' },
+  { name: 'dropA', prog: 'A' },
+  { name: 'dropA2', prog: 'D' },
+  { name: 'break', prog: 'B' },
+  { name: 'build', prog: 'B' },
+  { name: 'dropB', prog: 'A' },
+  { name: 'groove', prog: 'D' },
+  { name: 'groove2', prog: 'E' },
+  { name: 'bridge', prog: 'C' },
+  { name: 'build', prog: 'C' },
+  { name: 'final', prog: 'A' },
+  { name: 'final2', prog: 'D' },
+  { name: 'strip', prog: 'A' },
 ];
-const BARS_PER_SECTION = 8, SONG_BARS = SECTIONS.length * BARS_PER_SECTION;
-// the motif: [step, midi, length in 16ths], one bar per chord
+const LOOP_FROM = 2, BARS = 8;
+
+// melodies: [step, midi, length in 16ths], one bar per chord slot
 const MOTIF = [
   [[0, 65, 3], [3, 68, 3], [6, 67, 2], [8, 65, 4], [12, 63, 2], [14, 60, 2]],
   [[0, 65, 3], [3, 68, 3], [6, 70, 2], [8, 68, 4], [12, 67, 4]],
   [[0, 65, 3], [3, 61, 3], [6, 65, 2], [8, 68, 6], [14, 65, 2]],
   [[0, 67, 4], [4, 64, 4], [8, 60, 4], [12, 67, 2], [14, 66, 2]],
 ];
-// galloping bass: every 16th the kick doesn't land on; +12 on a few for movement
-const GALLOP = [[1, 0], [2, 0], [3, 12], [5, 0], [6, 0], [7, 0], [9, 0], [10, 0], [11, 12], [13, 0], [14, 0], [15, 7]];
+const MOTIF2 = [   // the answer: higher, choppier
+  [[0, 72, 1], [2, 72, 1], [4, 75, 2], [6, 73, 2], [8, 72, 1], [10, 70, 1], [12, 68, 4]],
+  [[0, 72, 1], [2, 72, 1], [4, 75, 2], [6, 77, 2], [8, 75, 4], [12, 73, 4]],
+  [[0, 73, 2], [2, 72, 2], [4, 70, 2], [6, 68, 2], [8, 70, 4], [12, 65, 4]],
+  [[0, 67, 2], [2, 68, 2], [4, 70, 2], [6, 72, 2], [8, 71, 8]],
+];
+const BRIDGE_MEL = [
+  [[0, 77, 6], [6, 75, 2], [8, 73, 8]],
+  [[0, 75, 6], [6, 74, 2], [8, 70, 8]],
+  [[0, 72, 6], [6, 73, 2], [8, 75, 6], [14, 77, 2]],
+  [[0, 76, 8], [8, 79, 8]],
+];
+// bass patterns: [step, +semitones]
+const BASS = {
+  gallop: [[1, 0], [2, 0], [3, 12], [5, 0], [6, 0], [7, 0], [9, 0], [10, 0], [11, 12], [13, 0], [14, 0], [15, 7]],
+  offbeat: [[2, 0], [6, 0], [10, 0], [14, 12]],
+  rolling: [[1, 0], [3, 0], [5, 12], [7, 0], [9, 0], [11, 7], [13, 12], [15, 0]],
+  stab: [[0, 0], [3, 0], [6, 12], [10, 0], [11, 0], [14, 7]],
+};
+const ARP = [0, 1, 2, 3, 2, 1, 0, 1, 2, 3, 4, 3, 2, 1, 2, 3];
 
 function curve(k) {
   const n = 1024, c = new Float32Array(n);
   for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; c[i] = Math.tanh(x * k) / Math.tanh(k); }
   return c;
 }
+// a small seeded random so each pass is different but each bar is stable within a pass
+function hashRand(a, b) { let h = (a * 374761393 + b * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
 
 export function createMusic(audio) {
-  let ctx = null, drums = null, synth = null, pump = null, verbIn = null, muffle = null, out = null, noise = null, drive = null, bassF = null;
-  let mode = 'off', intensity = 0, step = 0, nextT = 0, timer = 0, errors = 0;
+  let ctx = null, drums = null, synth = null, pump = null, verbIn = null, muffle = null, out = null, noise = null, drive = null, bassF = null, delayIn = null;
+  let mode = 'off', intensity = 0, step = 0, nextT = 0, timer = 0, errors = 0, seed = Math.floor(Math.random() * 1e6);
 
   audio.onReady((c, bus) => {
     ctx = c;
     out = ctx.createGain(); out.gain.value = 0; out.connect(bus);
     muffle = ctx.createBiquadFilter(); muffle.type = 'lowpass'; muffle.frequency.value = 20000; muffle.connect(out);
-    // drums through a gentle saturator for punch
     const dsat = ctx.createWaveShaper(); dsat.curve = curve(1.8); dsat.oversample = '2x';
     drums = ctx.createGain(); drums.gain.value = 0.9; drums.connect(dsat).connect(muffle);
     pump = ctx.createGain(); pump.connect(muffle);           // sidechained: ducks on every kick
     synth = ctx.createGain(); synth.connect(pump);
-    // the bass bus: hard drive then a resonant low-pass that intensity opens up
     drive = ctx.createWaveShaper(); drive.curve = curve(5); drive.oversample = '2x';
     bassF = ctx.createBiquadFilter(); bassF.type = 'lowpass'; bassF.frequency.value = 500; bassF.Q.value = 6;
     const bassG = ctx.createGain(); bassG.gain.value = 0.32;
@@ -56,6 +92,11 @@ export function createMusic(audio) {
     for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 4); }
     const verb = ctx.createConvolver(); verb.buffer = ir;
     verbIn = ctx.createGain(); verbIn.gain.value = 0.14; verbIn.connect(verb).connect(muffle);
+    // a dotted-eighth echo for the leads
+    const dl = ctx.createDelay(1); dl.delayTime.value = STEP * 3;
+    const fb = ctx.createGain(); fb.gain.value = 0.32; const dlF = filt('lowpass', 2500);
+    delayIn = ctx.createGain(); delayIn.gain.value = 0.22;
+    delayIn.connect(dl); dl.connect(dlF).connect(fb).connect(dl); dlF.connect(pump);
     noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const nd = noise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
     applyMode();
@@ -87,14 +128,12 @@ export function createMusic(audio) {
 
   // ---------- drums ----------
   function kick(t, v = 1) {
-    // fast pitch drop for the punch, long low tail for the weight
     const o = osc('sine', 230, t, t + 0.45); o.frequency.setValueAtTime(230, t); o.frequency.exponentialRampToValueAtTime(48, t + 0.055); o.frequency.exponentialRampToValueAtTime(38, t + 0.35);
     o.connect(env(t, 0.001, 1.0 * v, 0.06, 0.3)).connect(drums);
     noiseSrc(t, t + 0.015).connect(filt('bandpass', 4500, 0.8)).connect(env(t, 0.0005, 0.5 * v, 0, 0.01)).connect(drums);
     pump.gain.cancelScheduledValues(t); pump.gain.setValueAtTime(0.15, t); pump.gain.linearRampToValueAtTime(1, t + STEP * 3);
   }
   function clap(t, v = 1) {
-    // three quick bursts then a tail: a layered clap with a snare body underneath
     for (const [dt, a] of [[0, 0.55], [0.011, 0.45], [0.022, 0.6]]) {
       const g = env(t + dt, 0.0005, a * v, 0, dt === 0.022 ? 0.17 : 0.01);
       noiseSrc(t + dt, t + dt + 0.25).connect(filt('bandpass', 1300, 0.9)).connect(g); g.connect(drums); if (dt) g.connect(verbIn);
@@ -102,9 +141,20 @@ export function createMusic(audio) {
     const b = osc('triangle', 210, t, t + 0.1); b.frequency.exponentialRampToValueAtTime(150, t + 0.07);
     b.connect(env(t, 0.001, 0.4 * v, 0, 0.07)).connect(drums);
   }
+  function snare(t, v = 1) {   // a tighter snare for rolls and the broken beat
+    noiseSrc(t, t + 0.15).connect(filt('bandpass', 2400, 0.8)).connect(env(t, 0.0005, 0.45 * v, 0, 0.1)).connect(drums);
+    const b = osc('triangle', 240, t, t + 0.08); b.frequency.exponentialRampToValueAtTime(170, t + 0.05);
+    b.connect(env(t, 0.001, 0.35 * v, 0, 0.05)).connect(drums);
+  }
   function hat(t, v, open = false) {
     noiseSrc(t, t + (open ? 0.22 : 0.04)).connect(filt('highpass', 9000)).connect(env(t, 0.0005, v, 0, open ? 0.18 : 0.025)).connect(drums);
   }
+  function ride(t, v) {
+    const g = env(t, 0.001, v, 0, 0.3);
+    for (const f of [3150, 4770, 6210]) osc('square', f, t, t + 0.32).connect(filt('highpass', 7000)).connect(g);
+    g.connect(drums);
+  }
+  function rim(t, v) { const o = osc('triangle', 1700, t, t + 0.03); o.connect(filt('bandpass', 1800, 4)).connect(env(t, 0.0005, v, 0, 0.02)).connect(drums); }
   function tom(t, f, v) {
     const o = osc('sine', f, t, t + 0.4); o.frequency.exponentialRampToValueAtTime(f * 0.5, t + 0.25);
     const g = env(t, 0.001, v, 0, 0.28); o.connect(g); g.connect(drums);
@@ -112,7 +162,7 @@ export function createMusic(audio) {
   function crash(t, v) {
     const g = env(t, 0.002, v, 0, 1.2); noiseSrc(t, t + 1.4, true).connect(filt('highpass', 6000)).connect(g); g.connect(drums); g.connect(verbIn);
   }
-  function impact(t) { // sub drop
+  function impact(t) {
     const o = osc('sine', 90, t, t + 1.6); o.frequency.exponentialRampToValueAtTime(26, t + 1.4);
     o.connect(env(t, 0.003, 1.0, 0.05, 1.3)).connect(drums);
     noiseSrc(t, t + 0.6).connect(filt('lowpass', 700)).connect(env(t, 0.001, 0.5, 0, 0.5)).connect(drums);
@@ -130,56 +180,105 @@ export function createMusic(audio) {
   // ---------- synths ----------
   function bass(m, t, dur) {
     for (const d of [-9, 9]) osc('sawtooth', mtof(m), t, t + dur + 0.02, d).connect(env(t, 0.002, 0.5, Math.max(0, dur - 0.03), 0.02)).connect(drive);
-    osc('sine', mtof(m - 12), t, t + dur + 0.02).connect(env(t, 0.002, 0.42, Math.max(0, dur - 0.03), 0.02)).connect(pump); // clean sub
+    osc('sine', mtof(m - 12), t, t + dur + 0.02).connect(env(t, 0.002, 0.42, Math.max(0, dur - 0.03), 0.02)).connect(pump);
   }
-  function drone(m, t, dur, v) { // long dark pad under the break
+  function drone(m, t, dur, v) {
     const f = filt('lowpass', 700, 1), g = env(t, 0.4, v, Math.max(0, dur - 0.8), 0.4);
     for (const d of [-12, 0, 12]) osc('sawtooth', mtof(m), t, t + dur + 0.1, d).connect(f);
     f.connect(g); g.connect(synth); g.connect(verbIn);
   }
-  function lead(m, t, dur, v, oct) {
-    // a gritty detuned square/saw: menacing rather than bright
+  function lead(m, t, dur, v, oct, echo = false) {
     const top = 1800 + 1400 * intensity, f = filt('lowpass', top, 2.5), g = env(t, 0.004, v, Math.max(0, dur - 0.04), 0.06);
     f.frequency.setValueAtTime(800, t); f.frequency.exponentialRampToValueAtTime(top, t + 0.05);
     for (const [type, d] of [['square', -7], ['sawtooth', 7]]) osc(type, mtof(m), t, t + dur + 0.1, d).connect(f);
     if (oct) osc('sawtooth', mtof(m - 12), t, t + dur + 0.1, 3).connect(f);
-    f.connect(g); g.connect(synth); g.connect(verbIn);
+    f.connect(g); g.connect(synth); g.connect(verbIn); if (echo) g.connect(delayIn);
   }
-  function pulse(m, t, v) { // short dark pluck on the offbeats
+  function bell(m, t, v) {   // a cold, glassy answer voice (FM)
+    const car = osc('sine', mtof(m), t, t + 0.5), mod = osc('sine', mtof(m) * 3.5, t, t + 0.5), mg = ctx.createGain();
+    mg.gain.setValueAtTime(mtof(m) * 2.5, t); mg.gain.exponentialRampToValueAtTime(1, t + 0.3); mod.connect(mg).connect(car.frequency);
+    const g = env(t, 0.002, v, 0, 0.4); car.connect(g); g.connect(synth); g.connect(delayIn);
+  }
+  function pulse(m, t, v) {
     const f = filt('lowpass', 2500, 4), g = env(t, 0.002, v, 0.01, 0.06);
     f.frequency.setValueAtTime(2500, t); f.frequency.exponentialRampToValueAtTime(400, t + 0.08);
     osc('sawtooth', mtof(m), t, t + 0.1).connect(f); f.connect(g).connect(synth);
   }
-  function braam(root, t, v) { // low brass hit
+  function arp(m, t, v, cutoff) {
+    const f = filt('lowpass', cutoff, 5), g = env(t, 0.002, v, 0.02, 0.05);
+    osc('square', mtof(m), t, t + 0.1, 4).connect(f); f.connect(g); g.connect(synth); g.connect(delayIn);
+  }
+  function chordStab(notes, t, v) {   // dark detuned chord hit
+    const f = filt('lowpass', 1600 + 1000 * intensity, 1.5), g = env(t, 0.003, v, 0.04, 0.12);
+    for (const m of notes) for (const d of [-12, 12]) osc('sawtooth', mtof(m), t, t + 0.25, d).connect(f);
+    f.connect(g); g.connect(synth); g.connect(verbIn);
+  }
+  function braam(root, t, v) {
     const f = filt('lowpass', 150, 2); f.frequency.setValueAtTime(150, t); f.frequency.exponentialRampToValueAtTime(1100, t + 0.25); f.frequency.exponentialRampToValueAtTime(220, t + 1.4);
     const g = env(t, 0.02, v, 0.7, 0.6);
     for (const [m, d] of [[root + 12, -10], [root + 12, 10], [root + 19, 0], [root + 24, -5]]) osc('sawtooth', mtof(m), t, t + 1.6, d).connect(f);
     f.connect(g); g.connect(drums); g.connect(verbIn);
   }
 
+  // ---------- fills: one is chosen per section end, re-rolled every pass ----------
+  const FILLS = [
+    (i, t) => { if (i >= 8) clap(t, 0.3 + (i - 8) * 0.08); },                                                // clap roll
+    (i, t) => { if (i >= 8 && i % 2 === 0) tom(t, 160 - (i - 8) * 12, 0.5); if (i === 15) snare(t, 0.8); },  // tom cascade
+    (i, t) => { if (i >= 12) snare(t, 0.4 + (i - 12) * 0.15); if (i === 8 || i === 10) kick(t, 0.8); },     // stutter
+    (i, t) => { if (i === 8) kick(t); if (i === 12) reverseCrash(t, STEP * 4, 0.14); },                     // drop-out with a reverse crash
+    (i, t) => { if (i >= 8) snare(t, 0.2 + (i - 8) * 0.07); if (i >= 12) snare(t + STEP / 2, 0.3 + (i - 12) * 0.1); }, // 32nd roll
+  ];
+
   // ---------- sequencer ----------
   function schedule(s, t) {
     const menu = mode !== 'play';
-    const bar = menu ? Math.floor(s / 16) % BARS_PER_SECTION : Math.floor(s / 16) % SONG_BARS;
-    const i = s % 16, sec = SECTIONS[Math.floor(bar / BARS_PER_SECTION)], b8 = bar % BARS_PER_SECTION, b4 = b8 % 4;
-    const ch = CH[sec.chords[b4]], k = intensity;
-    if (i === 0) bassF.frequency.setTargetAtTime(menu ? 350 : 380 + 1400 * k + (sec.name === 'dropB' ? 400 : 0), t, 0.05);
+    const totalBars = SONG.length * BARS, loopBars = totalBars - LOOP_FROM * BARS;
+    let barAbs = Math.floor(s / 16), pass = 0;
+    if (menu) barAbs = barAbs % BARS;
+    else if (barAbs >= totalBars) { pass = 1 + Math.floor((barAbs - totalBars) / loopBars); barAbs = LOOP_FROM * BARS + (barAbs - totalBars) % loopBars; }
+    const i = s % 16, secI = Math.floor(barAbs / BARS), sec = SONG[secI], b8 = barAbs % BARS, b4 = b8 % 4;
+    const ch = CH[PROG[sec.prog][b4]], k = intensity, name = sec.name;
+    const rnd = salt => hashRand(seed + pass * 7919 + secI * 131 + b8, salt);
+    const fill = FILLS[Math.floor(hashRand(seed + pass * 31 + secI, 99) * FILLS.length)];
+    const lastBar = b8 === BARS - 1;
+    const tones = [...ch.tri, ...ch.tri.map(m => m + 12)];
+    if (i === 0) {
+      const open = { intro: 350, build: 300 + b8 * 120, strip: 900 - b8 * 80, bridge: 500 }[name] ?? 380 + 1400 * k + (name.startsWith('final') || name === 'dropB' ? 400 : 0);
+      bassF.frequency.setTargetAtTime(menu ? 350 : open, t, 0.05);
+    }
 
-    if (sec.name === 'intro') {
-      // kick on the beat, bass pulsing in, hats building, a pluck on the offbeats
+    // a variety of hat feels per pass
+    const hatStyle = Math.floor(hashRand(seed + pass, secI) * 3);
+    const hats = (v) => {
+      if (hatStyle === 0) { if (i % 4 === 2) hat(t, v * 1.2); else if (i % 2 === 1 && k > 0.3) hat(t, 0.03 + 0.04 * k); }
+      else if (hatStyle === 1) { if (i % 2 === 0) hat(t, v * (i % 4 === 2 ? 1.1 : 0.5)); }
+      else { if (i % 4 === 2) hat(t, v); if (i % 8 === 7) hat(t, v * 0.8, true); if (i % 2 === 1 && k > 0.5) hat(t, 0.03); }
+    };
+
+    if (name === 'intro') {
       if (i % 4 === 0 && (b8 >= 2 || i === 0)) kick(t, 0.85);
       if (b8 >= 4 && (i === 4 || i === 12)) clap(t, 0.55);
       if (i % 4 === 2) hat(t, 0.06 + 0.03 * k);
-      if (b8 >= 2) for (const [st, semi] of GALLOP) if (st === i && (st % 2 || b8 >= 4)) bass(ch.root + 12 + semi, t, STEP * 0.9);
-      if (b8 < 2 && i === 0 && b8 === 0) drone(ch.root + 24, t, STEP * 32, 0.05);
+      if (b8 >= 2) for (const [st, semi] of BASS.gallop) if (st === i && (st % 2 || b8 >= 4)) bass(ch.root + 12 + semi, t, STEP * 0.9);
+      if (b8 === 0 && i === 0) drone(ch.root + 24, t, STEP * 32, 0.05);
       if (i % 2 === 1) pulse(ch.tri[(i >> 1) % 3] - 12, t, 0.03);
-      if (!menu && b8 === 6 && i === 0) riser(t, STEP * 32, 0.12);
-      if (!menu && b8 === 7 && i >= 8 && i % 2 === 0) clap(t, 0.25 + (i - 8) * 0.07);
-      if (!menu && b8 === 7 && i === 12) reverseCrash(t, STEP * 4, 0.12);
+      if (menu) return;
+      if (lastBar) fill(i, t);
       return;
     }
-    if (sec.name === 'break') {
-      // halftime: kick on 1, big clap on 3, a drone and brass, toms building back up
+    if (name === 'build') {
+      // tension: kick and bass return bar by bar, snare roll doubles up, riser and arp opening
+      if (i % 4 === 0 && b8 >= 2) kick(t, 0.8 + b8 * 0.025);
+      if (b8 < 4 ? i % 8 === 4 : b8 < 6 ? i % 4 === 0 : i % 2 === 0) snare(t, 0.2 + b8 * 0.05);
+      if (b8 === 7 && i % 2 === 1) snare(t, 0.5);
+      arp(tones[ARP[i] % tones.length] + 12, t, 0.02 + b8 * 0.003, 600 + b8 * 400 + k * 1000);
+      for (const [st, semi] of BASS.offbeat) if (st === i && b8 >= 4) bass(ch.root + 12 + semi, t, STEP * 1.5);
+      if (b8 === 4 && i === 0) riser(t, STEP * 64, 0.15);
+      if (b8 === 0 && i === 0) drone(ch.root + 24, t, STEP * 64, 0.04);
+      if (b8 === 7 && i === 12) reverseCrash(t, STEP * 4, 0.14);
+      return;
+    }
+    if (name === 'break') {
       if (i === 0 || (b8 % 2 === 1 && i === 10)) kick(t, 0.95);
       if (i === 8) clap(t, 1);
       if (i % 4 === 2) hat(t, 0.04 + 0.03 * k);
@@ -187,23 +286,72 @@ export function createMusic(audio) {
       if (i === 0 && b8 % 2 === 0) braam(ch.root, t, 0.2);
       if (b8 === 0 && i === 0) impact(t);
       if (b8 >= 4 && (i === 6 || i === 14)) tom(t, i === 6 ? 120 : 85, 0.45);
-      if (b8 >= 4) for (const [st, m, l] of MOTIF[b4]) if (st === i) lead(m - 12, t, STEP * l, 0.035, false);
-      if (b8 === 7 && i === 0) riser(t, STEP * 16, 0.14);
-      if (b8 === 7 && i >= 8) clap(t, 0.3 + (i - 8) * 0.08);
+      if (b8 >= 4) for (const [st, m, l] of MOTIF[b4]) if (st === i) lead(m - 12, t, STEP * l, 0.035, false, true);
+      if (b8 < 4) for (const [st, m] of MOTIF2[b4]) if (st === i && rnd(st) < 0.7) bell(m + 12, t, 0.03);
       return;
     }
-    // drops
-    const B = sec.name === 'dropB';
+    if (name === 'bridge') {
+      // new progression, no kick for 4 bars, bells and arp over a drone, then the kick creeps back
+      if (b8 >= 4 && i % 4 === 0) kick(t, 0.75);
+      if (b8 >= 6 && (i === 4 || i === 12)) clap(t, 0.5);
+      if (i % 4 === 2) rim(t, 0.12);
+      if (i === 0) drone(ch.root + 24, t, STEP * 16, 0.06);
+      arp(tones[ARP[i] % tones.length], t, 0.022, 900 + 1200 * k);
+      for (const [st, m, l] of BRIDGE_MEL[b4]) if (st === i) lead(m - 12, t, STEP * l, 0.035, false, true);
+      if (b8 === 0 && i === 0) { impact(t); braam(ch.root, t, 0.15); }
+      if (lastBar) fill(i, t);
+      return;
+    }
+    if (name === 'strip') {
+      // strip-down back into the loop: kick and bass with the filter closing, bells answering
+      if (i % 4 === 0) kick(t, 0.9);
+      if (b8 < 4 && (i === 4 || i === 12)) clap(t, 0.6);
+      hats(0.08);
+      for (const [st, semi] of BASS.gallop) if (st === i) bass(ch.root + 12 + semi, t, STEP * 0.9);
+      if (b8 >= 4) for (const [st, m] of MOTIF2[b4]) if (st === i) bell(m + 12, t, 0.03);
+      if (b8 === 6 && i === 0) riser(t, STEP * 32, 0.12);
+      if (lastBar) FILLS[0](i, t);
+      return;
+    }
+
+    // drops and grooves
+    const B = name === 'dropB', F = name.startsWith('final'), G = name.startsWith('groove'), A2 = name === 'dropA2' || name === 'final2';
     if (b8 === 0 && i === 0) { impact(t); crash(t, 0.16); braam(ch.root, t, 0.16); }
     if (b8 === 4 && i === 0) crash(t, 0.1);
-    if (i % 4 === 0) kick(t);
-    if (b4 === 3 && i === 14) kick(t, 0.7);
-    if (i === 4 || i === 12) clap(t);
-    if (i % 4 === 2) hat(t, 0.11, i === 14 && b4 === 3); else if (i % 2 === 1 && k > 0.3) hat(t, 0.03 + 0.04 * k);
-    for (const [st, semi] of GALLOP) if (st === i) bass(ch.root + 12 + semi, t, STEP * 0.9);
-    if (i % 2 === 1 && (B || b8 >= 4)) pulse(ch.tri[(i >> 1) % 3], t, 0.025);
-    if (B || b8 >= 4) for (const [st, m, l] of MOTIF[b4]) if (st === i) lead(m + (B && b8 >= 4 ? 12 : 0), t, STEP * l, 0.05, B);
-    if (b8 === 7 && i >= 12) clap(t, 0.4 + (i - 12) * 0.12);                  // fill
+    if (G) {
+      // broken beat: syncopated kick, snare on 2 and 4 with ghosts, ride
+      if (i === 0 || i === 6 || i === 10 || (b4 === 3 && i === 14)) kick(t);
+      if (i === 4 || i === 12) snare(t, 1); else if ((i === 7 || i === 15) && rnd(i) < 0.6) snare(t, 0.18);
+      if (i % 4 === 2) ride(t, 0.035);
+      if (i % 2 === 1) hat(t, 0.04);
+    } else {
+      if (i % 4 === 0) kick(t);
+      if (b4 === 3 && i === 14) kick(t, 0.7);
+      if (i === 4 || i === 12) clap(t);
+      hats(0.1);
+      if (F && i % 4 === 2) ride(t, 0.025);
+    }
+    // bass: each section and pass picks a pattern
+    const pats = G ? ['rolling', 'stab'] : A2 ? ['gallop', 'rolling'] : ['gallop', 'gallop', 'stab'];
+    const pat = BASS[pats[Math.floor(hashRand(seed + pass * 17, secI) * pats.length)]];
+    for (const [st, semi] of pat) if (st === i) bass(ch.root + 12 + semi, t, STEP * 0.9);
+    // harmony
+    if (i % 2 === 1 && (B || F || b8 >= 4)) pulse(ch.tri[(i >> 1) % 3], t, 0.025);
+    if ((B || F) && (i === 2 || i === 10) && rnd(50 + i) < 0.8) chordStab(ch.tri.map(m => m - 12), t, 0.03);
+    if (G || F) arp(tones[ARP[i] % tones.length] + 12, t, 0.014, 1500 + 1500 * k);
+    // melodies: the motif, the answer, or both; ornaments vary per pass
+    const up = (B && b8 >= 4) || (F && b8 >= 4) ? 12 : 0;
+    const playMotif = !G && (B || F || A2 || b8 >= 4);
+    if (playMotif) for (const [st, m, l] of MOTIF[b4]) if (st === i) {
+      const orn = rnd(st + 200) < 0.25 && l >= 3;     // sometimes split a long note into two
+      lead(m + up, t, STEP * (orn ? l / 2 : l), 0.05, B || F, F);
+      if (orn) lead(m + up + (rnd(st) < 0.5 ? 3 : -2), t + STEP * l / 2, STEP * l / 2, 0.045, B || F);
+    }
+    if (G || A2 || F) for (const [st, m, l] of MOTIF2[b4]) if (st === i) {
+      if (G) lead(m, t, STEP * l, 0.045, false, true);
+      else bell(m + 12, t, 0.028);
+    }
+    if (lastBar) fill(i, t);
   }
 
   function tick() {
@@ -220,13 +368,18 @@ export function createMusic(audio) {
     setMode(m) {
       if (m === mode) return;
       // starting a level restarts the track from the top; leaving pause carries on
-      if (m === 'play' && mode !== 'pause') step = 0;
+      if (m === 'play' && mode !== 'pause') { step = 0; seed = Math.floor(Math.random() * 1e6); }
       if (m === 'menu' && mode !== 'menu') step = 0;
       mode = m; applyMode();
     },
     setIntensity(k) { intensity = Math.max(0, Math.min(1, k)); },
     stop() { clearInterval(timer); },
-    /** for checking in the console: is the track running? */
-    debug: () => ({ state: ctx?.state ?? 'none', mode, step, errors }),
+    /** for checking in the console: is the track running? `jump(bar)` skips to a bar to audition a section */
+    debug: () => {
+      const total = SONG.length * BARS, loop = total - LOOP_FROM * BARS; let bar = Math.floor(step / 16);
+      if (bar >= total) bar = LOOP_FROM * BARS + (bar - total) % loop;
+      return { state: ctx?.state ?? 'none', mode, step, errors, bar, section: SONG[Math.floor(bar / BARS)].name };
+    },
+    jump(bar) { step = bar * 16; },
   };
 }

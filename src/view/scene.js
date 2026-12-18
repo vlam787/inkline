@@ -10,7 +10,7 @@ import { makeInkMaterial, makeGlow, tickInk } from './inkmat.js';
 // colour (red) for eyes, cores and the exit.
 export const COL = {
   ink: 0x0d0c0b, white: 0xf3efe6, top: 0xeeece7, side: 0x9a978f, under: 0x2a2927,
-  fog: 0xe8e6e1, red: 0xe0301e, wash: 0xb5b2ab, spire: 0x2b2a28,
+  fog: 0xe8e6e1, red: 0xe0301e, wash: 0xb5b2ab, spire: 0x8a8781,
   // kept for older callers
   gold: 0xe0301e, teal: 0x5a5856, paper: 0xe8e6e1, shade: 0x9a978f, dark: 0x2a2927,
 };
@@ -76,7 +76,7 @@ function inkBlockMaterial(scribbleMap) {
           float across = 1.0 - smoothstep(0.0, 0.035, abs(fract(uv.y * 0.5) - 0.5) * 2.0 - 0.965);
           float seamZ = smoothstep(0.985, 1.0, abs(fract(uv.y * 0.5) - 0.5) * 2.0);
           float seamX = smoothstep(0.988, 1.0, abs(fract(uv.x * 0.25) - 0.5) * 2.0);
-          c = mix(c, ink, max(seamZ, seamX) * 0.55);
+          c = mix(c, ink, max(seamZ, seamX) * 0.28);
           // every other panel a shade darker: a strong cue for speed
           c *= 1.0 - 0.035 * step(0.5, fract(uv.y * 0.25));
         } else if (n.y < -0.5) {
@@ -121,6 +121,7 @@ function makeEnemy(type, M) {
   if (type === 'blot' || type === 'floater') {
     const r = type === 'blot' ? 0.55 : 0.45;
     body.add(new THREE.Mesh(new THREE.IcosahedronGeometry(r, 5), M.liquid));
+    body.add(new THREE.Mesh(new THREE.IcosahedronGeometry(r * 1.1, 3), M.outline));
     body.add(slit(r * 0.55, 0.06, r * 0.93));
     const halo = new THREE.Mesh(new THREE.TorusGeometry(r * 1.6, 0.014, 6, 64), M.solid); halo.rotation.x = Math.PI / 2 + 0.35; orbit.add(halo);
     for (let i = 0; i < 3; i++) {
@@ -138,10 +139,12 @@ function makeEnemy(type, M) {
     const col = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), M.solid); col.scale.set(1, 1.7, 1); col.position.y = -0.1; body.add(col);
     const aim = new THREE.Group(); aim.name = 'aim'; aim.position.y = 0.55; body.add(aim);
     aim.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.34, 4), M.liquid));
+    aim.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.38, 3), M.outline));
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.03, 8, 32), M.glow); ring.position.z = 0.3; aim.add(ring);
     const core = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), M.glow); core.name = 'core'; core.position.z = 0.26; aim.add(core);
   } else if (type === 'shield') {
     body.add(new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.9, 8, 20), M.liquid));
+    body.add(new THREE.Mesh(new THREE.CapsuleGeometry(0.36, 0.92, 6, 14), M.outline));
     body.add(slit(0.2, 0.62, 0.3));
     // a curved pale plate held in front, with a red stripe down it
     // a curved pale blade-shaped plate held in front, with a red stripe down it
@@ -228,7 +231,8 @@ export function createScene(canvas) {
     block: inkBlockMaterial(null), scribble: inkBlockMaterial(scribbleTex()),
     line: new LineMaterial({ color: COL.ink, linewidth: 2.6 }),
     red: makeGlow(COL.red), glow: makeGlow(COL.red),
-    liquid: makeInkMaterial({ wobble: 0.06, freq: 2.2, ...inkFog }), solid: makeInkMaterial({ rim: 0.6, ...inkFog }),
+    liquid: makeInkMaterial({ wobble: 0.06, freq: 2.2 }), solid: makeInkMaterial({ rim: 0.6 }),
+    outline: new THREE.MeshBasicMaterial({ color: COL.red, side: THREE.BackSide, fog: false }),
     plate: new THREE.MeshBasicMaterial({ color: COL.white, side: THREE.DoubleSide }),
     shadow: new THREE.MeshBasicMaterial({ color: COL.ink, transparent: true, opacity: 0.28, depthWrite: false }),
   };
@@ -245,14 +249,14 @@ export function createScene(canvas) {
   // ink blooms spreading slowly across the sky
   const blooms = [];
   for (let i = 0; i < 9; i++) {
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: bloomTex(i + 1), fog: false, depthWrite: false, transparent: true, opacity: 0.85 }));
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: bloomTex(i + 1), fog: false, depthWrite: false, transparent: true, opacity: 0.28 }));
     const a = i / 9 * Math.PI * 2 + 0.3, d = 700;
     sp.position.set(Math.sin(a) * d, 150 + (i * 53) % 180, Math.cos(a) * d);
     const k = 260 + (i * 71) % 200; sp.scale.set(k, k, 1); sp.renderOrder = -9;
     sp.userData = { k, ph: i * 1.3 };
     skyRoot.add(sp); blooms.push(sp);
   }
-  [[620, 170, 150, 0.6, 3], [500, 140, 105, 1, 7]].forEach(([rad, ht, tone, dens, seedM], k) => {
+  [[620, 170, 200, 0.6, 3], [500, 140, 175, 1, 7]].forEach(([rad, ht, tone, dens, seedM], k) => {
     const m = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, ht, 64, 1, true),
       new THREE.MeshBasicMaterial({ map: skylineTex(seedM * 7919, tone, dens), transparent: true, side: THREE.BackSide, fog: false, depthWrite: false }));
     m.position.y = ht / 2 - 75 + k * 4; m.rotation.y = k * 1.7; m.renderOrder = -8 + k; skyRoot.add(m);
@@ -269,7 +273,7 @@ export function createScene(canvas) {
   }
   // monoliths standing in the mist: ink dark at the top, fading downward; some carry a red light line
   const monoMat = new THREE.ShaderMaterial({
-    uniforms: { ink: { value: new THREE.Color(COL.spire) }, paper: { value: new THREE.Color(COL.fog) }, fogNear: { value: 120 }, fogFar: { value: 620 } },
+    uniforms: { ink: { value: new THREE.Color(COL.spire) }, paper: { value: new THREE.Color(COL.fog) }, fogNear: { value: 60 }, fogFar: { value: 420 } },
     vertexShader: `varying vec3 vW; varying float vH; attribute float aH;
       void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; vH = aH; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `uniform vec3 ink, paper; uniform float fogNear, fogFar; varying vec3 vW; varying float vH;

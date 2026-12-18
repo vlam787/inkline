@@ -52,7 +52,7 @@ export function createFpCam(camera, opts = { fov: 90, speedFov: true, headBob: 0
       const bx = Math.sin(t * 61) * buzz, by = Math.sin(t * 47 + 1) * buzz;
 
       camera.position.set(p.x + rx * bobX + shake.x + bx, p.y + EYE + bobY + dip.x * Math.max(0.3, opts.headBob) + shake.y + by, p.z + rz * bobX);
-      camera.rotation.set(pitch, yaw + Math.PI, roll.x, 'YXZ');
+      camera.rotation.set(pitch + (shake.p || 0), yaw + Math.PI, roll.x + (shake.r || 0), 'YXZ');
       if (Math.abs(camera.fov - fov.x) > 0.01) { camera.fov = fov.x; camera.updateProjectionMatrix(); }
       return { speedK, bobPhase: phase, bobAmp, hs };
     },

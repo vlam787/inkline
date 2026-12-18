@@ -158,7 +158,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
       if (inp.restart || inp.enter) begin(world.index);
       else if (inp.next && world.index < LEVELS.length - 1) begin(world.index + 1);
     }
-    const s = fx.update(dt, world), shake = { x: s.x * settings.shake, y: s.y * settings.shake };
+    const s = fx.update(dt, world), shake = { x: s.x * settings.shake, y: s.y * settings.shake, r: (s.r || 0) * settings.shake, p: (s.p || 0) * settings.shake };
     const look = cam.update(world, input.st.yaw, input.st.pitch, dt, shake);
     const feel = mode === 'play' && world.state === 'running' ? look.speedK : 0;
     music.setIntensity(feel * 1.2 + (world.player.lunge ? 0.3 : 0));

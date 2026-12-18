@@ -4,9 +4,10 @@ import { groundTopBelow } from '../sim/physics.js';
 
 // Ink everywhere: instanced ink droplets, splats left on the ground, a dry-brush trail behind the
 // player, an ink rope while grappling, slash marks on kills, and ink across the screen.
-const SHAKE = { kill: 0.12, slamLand: 0.28, death: 0.35, blocked: 0.18, breakFloor: 0.1, pierce: 0.2 };
+// impact trauma per event (0..1); the shake is trauma squared, so small hits stay subtle and big ones jolt
+const SHAKE = { kill: 0.42, slamLand: 0.7, death: 0.75, blocked: 0.4, breakFloor: 0.35, pierce: 0.55, dash: 0.18, land: 0.12, strike: 0.1 };
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const MAX_DROPS = 900, MAX_SPLATS = 70, TRAIL_PTS = 140, TRAIL_LIFE = 1.3;
+const MAX_DROPS = 600, MAX_SPLATS = 30, TRAIL_PTS = 140, TRAIL_LIFE = 1.3;
 const rnd = (a = 1) => (Math.random() - 0.5) * 2 * a;
 
 function canvas(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; }
@@ -31,7 +32,7 @@ function drawSplat(g, w, seed, color = 'rgba(21,19,15,1)') {
 /** Hit marks: an ink splat cut by red. kind 0 cross, 1 claw, 2 crescent, 3 shatter. */
 function burstTex(kind, seed) {
   return tex(canvas(256, 256, (g, w) => {
-    g.globalAlpha = 0.85; drawSplat(g, w, seed + 1, 'rgba(13,12,11,1)'); g.globalAlpha = 1;
+    g.globalAlpha = 0.35; drawSplat(g, w, seed + 1, 'rgba(13,12,11,1)'); g.globalAlpha = 1;
     g.save(); g.translate(w / 2, w / 2);
     const cut = (len, wid, a, ox = 0, oy = 0) => {
       g.save(); g.translate(ox, oy); g.rotate(a);
@@ -108,6 +109,7 @@ export function createFx(scene) {
     drops.push({ p: new THREE.Vector3(x, y, z), v: new THREE.Vector3(vx, vy, vz), size, life, max: life, floor: floor ?? -1e9 });
   }
   function spray(at, n, speed, up0, size, blocks, dir = null, spread = 1) {
+    n = Math.round(n * 0.5);   // keep the screen readable
     for (let i = 0; i < n; i++) {
       let vx = rnd(speed * spread), vz = rnd(speed * spread);
       if (dir) { vx += dir.x * speed; vz += dir.z * speed; }
@@ -119,7 +121,7 @@ export function createFx(scene) {
   const splatTex = [1, 2, 3, 4].map(k => tex(canvas(128, 128, (g, w) => drawSplat(g, w, k))));
   const splats = [];
   const splatGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-  function splat(x, z, y, size, life = 7) {
+  function splat(x, z, y, size, life = 3.5) {
     if (y === null || y === undefined) return;
     let s = splats.length >= MAX_SPLATS ? splats.shift() : null;
     if (!s) {
@@ -127,7 +129,7 @@ export function createFx(scene) {
       s = { mesh: new THREE.Mesh(splatGeo, mat) }; scene.add(s.mesh);
     }
     s.mesh.material.map = splatTex[Math.floor(Math.random() * splatTex.length)]; s.mesh.material.needsUpdate = true;
-    s.mesh.material.opacity = 0.9;
+    s.mesh.material.opacity = 0.4;
     s.mesh.position.set(x, y + 0.015, z); s.mesh.rotation.y = Math.random() * Math.PI * 2;
     s.mesh.scale.setScalar(0.01); s.size = size; s.life = life; s.max = life; s.mesh.visible = true;
     splats.push(s);
@@ -176,7 +178,7 @@ export function createFx(scene) {
   let lastStyle = '';
   function hitEffect(at, big) {
     const opts = STYLES.filter(x => x !== lastStyle), st = lastStyle = opts[Math.floor(Math.random() * opts.length)];
-    const a = Math.random() * Math.PI, L = (big ? 7 : 5.5) * (0.85 + Math.random() * 0.3), inkish = Math.random() < 0.3;
+    const a = Math.random() * Math.PI, L = (big ? 7 : 5.5) * (0.85 + Math.random() * 0.3), inkish = false;   // cut lines stay red so they never blend into black enemies
     switch (st) {
       case 'single': slashLine(at, a, L * 1.2, { ink: inkish, width: 0.4 }); burst(at, 1.3, 2); break;
       case 'cross': slashLine(at, a, L, {}); slashLine(at, a + Math.PI / 2 + rnd(0.3), L, { delay: 0.06, ink: inkish }); burst(at, 1.4, 0); break;
@@ -184,10 +186,10 @@ export function createFx(scene) {
         const off = new THREE.Vector3(Math.cos(a + Math.PI / 2), Math.sin(a + Math.PI / 2), 0).multiplyScalar(i * 0.45);
         slashLine(at.clone().add(off), a, L * (1 - Math.abs(i) * 0.2), { delay: (i + 1) * 0.03, width: 0.22 });
       } burst(at, 1.2, 1); break;
-      case 'crescent': burst(at, 2.2, 2); slashLine(at, a, L * 0.8, { ink: true, width: 0.2, delay: 0.04 }); break;
-      case 'flurry': for (let i = 0; i < 6; i++) slashLine(at.clone().add(new THREE.Vector3(rnd(0.6), rnd(0.6), 0)), Math.random() * Math.PI, L * (0.4 + Math.random() * 0.3), { delay: i * 0.025, width: 0.18, ink: i % 2 === 1, life: 0.16 }); break;
+      case 'crescent': burst(at, 1.8, 2); slashLine(at, a, L * 0.8, { width: 0.2, delay: 0.04 }); break;
+      case 'flurry': for (let i = 0; i < 6; i++) slashLine(at.clone().add(new THREE.Vector3(rnd(0.6), rnd(0.6), 0)), Math.random() * Math.PI, L * (0.4 + Math.random() * 0.3), { delay: i * 0.025, width: 0.18, life: 0.16 }); break;
       case 'shatter': burst(at, 2.0, 3); slashLine(at, a, L * 0.9, { width: 0.25 }); break;
-      case 'double': slashLine(at, a, L, { width: 0.3 }); slashLine(at, a + 0.12, L * 0.9, { delay: 0.05, ink: true, width: 0.22 }); burst(at, 1.1, Math.floor(Math.random() * 4)); break;
+      case 'double': slashLine(at, a, L, { width: 0.3 }); slashLine(at, a + 0.12, L * 0.9, { delay: 0.05, width: 0.16 }); burst(at, 1.1, Math.floor(Math.random() * 4)); break;
     }
   }
   // shards for breaking floors
@@ -201,15 +203,18 @@ export function createFx(scene) {
   if (sp) sp.style.backgroundImage = `url(${art.splash})`;
   function screenSplash(k) {
     if (!sp || reduced) return;
-    sp.style.transition = 'none'; sp.style.opacity = String(k);
+    sp.style.transition = 'none'; sp.style.opacity = String(k * 0.45);
     void sp.offsetWidth; // restart the fade
     sp.style.transition = ''; sp.style.opacity = '0';
   }
 
-  let shake = 0, lastPos = null, stepDist = 0;
+  let shake = 0, lastPos = null, stepDist = 0, kickDir = 1, shakeT = 0;
 
   function onEvent(e, world) {
-    if (SHAKE[e.type]) shake = Math.max(shake, SHAKE[e.type]);
+    if (SHAKE[e.type]) {
+      shake = Math.min(1, Math.max(shake, SHAKE[e.type]) + (e.type === 'kill' ? 0.08 : 0));
+      kickDir = Math.random() < 0.5 ? -1 : 1; shakeT = Math.random() * 100;
+    }
     const B = world.blocks, pb = world.player.body, P = new THREE.Vector3(pb.pos.x, pb.pos.y, pb.pos.z);
     const feet = P.clone().add(new THREE.Vector3(0, -0.85, 0));
     const hv = new THREE.Vector3(pb.vel.x, 0, pb.vel.z), hd = hv.lengthSq() > 1e-4 ? hv.clone().normalize() : null;
@@ -344,7 +349,7 @@ export function createFx(scene) {
       s.life -= dt;
       const age = s.max - s.life;
       s.mesh.scale.setScalar(s.size * Math.min(1, 0.4 + age * 8));
-      s.mesh.material.opacity = 0.9 * Math.min(1, s.life / 2);
+      s.mesh.material.opacity = 0.4 * Math.min(1, s.life / 1.5);
       if (s.life <= 0) s.mesh.visible = false;
     }
     // bursts
@@ -369,9 +374,14 @@ export function createFx(scene) {
       s.v.y -= 14 * dt; s.m.position.addScaledVector(s.v, dt); s.m.rotation.x += 8 * dt; s.m.rotation.y += 5 * dt;
     }
 
-    shake *= Math.exp(-9 * dt); if (shake < 0.004) shake = 0;
-    if (reduced || shake <= 0) return { x: 0, y: 0 };
-    return { x: rnd(shake * 0.5), y: rnd(shake * 0.5) };
+    shake = Math.max(0, shake - dt * 2.6);
+    if (reduced || shake <= 0) return { x: 0, y: 0, r: 0, p: 0 };
+    // smooth high-frequency wobble (not white noise), strongest the instant the hit lands
+    shakeT += dt; const k = shake * shake, f = 38;
+    return {
+      x: Math.sin(shakeT * f) * 0.09 * k, y: Math.sin(shakeT * f * 1.31 + 1.7) * 0.07 * k,
+      r: kickDir * Math.sin(shakeT * f * 0.8 + 0.4) * 0.035 * k, p: Math.sin(shakeT * f * 1.1 + 2.2) * 0.02 * k,
+    };
   }
 
   function clear() {
