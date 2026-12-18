@@ -1,11 +1,21 @@
 // Keyboard + mouse → InputFrame. Pressed flags are edge-triggered and cleared by frame().
 const SENS = 0.0022; // radians per pixel at sensitivity 1
-const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyC', 'KeyE', 'KeyR', 'KeyN', 'Enter']);
+import { DEFAULT_BINDS, actionFor } from './keybinds.js';
+const FIXED = { KeyN: 'next', Enter: 'enter' };   // results-screen keys, not rebindable
 
-/** settings: the live settings object (sensitivity, invertY, smoothing are read on every event). */
-export function createInput(canvas, settings = { sensitivity: 1, invertY: false, smoothing: 0 }) {
+/** settings: the live settings object (sensitivity, invertY, smoothing are read on every event).
+ *  binds(): the current key bindings (see keybinds.js), read on every event so rebinding applies at once. */
+export function createInput(canvas, settings = { sensitivity: 1, invertY: false, smoothing: 0 }, binds = () => DEFAULT_BINDS) {
   const held = new Set();
   let pressed = {};
+  let capture = null;   // while set, the next key or mouse button goes to it (rebinding) instead of the game
+  const isHeld = a => binds()[a].some(c => held.has(c));
+  const down = code => {
+    held.add(code);
+    const a = actionFor(binds(), code);
+    if (a) press(a);
+    else if (FIXED[code]) press(FIXED[code]);
+  };
   const listeners = [];
   const st = { yaw: Math.PI, pitch: -0.08, locked: false, free: false, everLocked: false };   // free: playing without mouse capture (the page refused it)
   const active = () => st.locked || st.free;
@@ -15,20 +25,20 @@ export function createInput(canvas, settings = { sensitivity: 1, invertY: false,
 
   const typing = e => e.target instanceof HTMLElement && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable);
   addEventListener('keydown', e => {
+    if (capture) { e.preventDefault(); e.stopPropagation(); const fn = capture; capture = null; fn(e.code); return; }
     if (typing(e)) return;   // let people type their name
-    if (GAME_KEYS.has(e.code)) e.preventDefault();
+    if (actionFor(binds(), e.code) || FIXED[e.code]) e.preventDefault();
     if (e.repeat) return;
     if (e.code === 'Escape' && st.free && escFn) { escFn(); return; }
-    held.add(e.code);
-    if (e.code === 'Space') press('jump');
-    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') press('dash');
-    if (e.code === 'KeyC') press('slam');
-    if (e.code === 'KeyE') press('grapple');
-    if (e.code === 'KeyR') press('restart');
-    if (e.code === 'KeyN') press('next');
-    if (e.code === 'Enter') press('enter');
-  });
+    down(e.code);
+  }, true);
   addEventListener('keyup', e => held.delete(e.code));
+  // mouse buttons are bindable too; while rebinding, a click anywhere is the new binding
+  addEventListener('mousedown', e => {
+    if (!capture) return;
+    e.preventDefault(); e.stopPropagation(); const fn = capture; capture = null; fn(`Mouse${e.button}`);
+  }, true);
+  addEventListener('mouseup', e => held.delete(`Mouse${e.button}`));
   // Without capture nothing can hold the cursor in the window, so leaving it (or switching away) pauses
   // the run instead of letting it carry on without you.
   const leftWindow = () => { held.clear(); if (st.free && escFn) escFn(); };
@@ -36,9 +46,10 @@ export function createInput(canvas, settings = { sensitivity: 1, invertY: false,
   document.addEventListener('mouseout', e => { if (!e.relatedTarget) leftWindow(); });
   canvas.addEventListener('mousedown', e => {
     if (!active()) return;
-    if (e.button === 0) press('strike');
-    if (e.button === 2) press('deflect');
+    e.preventDefault();   // side buttons would otherwise go back a page
+    down(`Mouse${e.button}`);
   });
+  canvas.addEventListener('auxclick', e => e.preventDefault());
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   addEventListener('mousemove', e => {
     if (!active()) return;
@@ -64,6 +75,9 @@ export function createInput(canvas, settings = { sensitivity: 1, invertY: false,
     /** true while the game should take mouse input (captured, or free mode) */
     get active() { return active(); },
     setFree,
+    /** the next key or mouse button pressed goes to fn(code) instead of the game (Escape included) */
+    captureNext(fn) { capture = fn; held.clear(); },
+    cancelCapture() { capture = null; },
     onEscape: fn => { escFn = fn; },
     /** must be called from a click handler */
     lock() {
@@ -78,15 +92,15 @@ export function createInput(canvas, settings = { sensitivity: 1, invertY: false,
       } else { st.yaw = aim.yaw; st.pitch = aim.pitch; }
       const { yaw, pitch } = st;
       const fx = Math.sin(yaw), fz = Math.cos(yaw), rx = -Math.cos(yaw), rz = Math.sin(yaw);
-      const f = (held.has('KeyW') ? 1 : 0) - (held.has('KeyS') ? 1 : 0);
-      const r = (held.has('KeyD') ? 1 : 0) - (held.has('KeyA') ? 1 : 0);
+      const f = (isHeld('forward') ? 1 : 0) - (isHeld('back') ? 1 : 0);
+      const r = (isHeld('right') ? 1 : 0) - (isHeld('left') ? 1 : 0);
       let mx = fx * f + rx * r, mz = fz * f + rz * r;
       const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
       const out = {
         move: { x: mx, z: mz },
-        jumpPressed: !!pressed.jump, jumpHeld: held.has('Space'),
+        jumpPressed: !!pressed.jump, jumpHeld: isHeld('jump'),
         strikePressed: !!pressed.strike, dashPressed: !!pressed.dash, slamPressed: !!pressed.slam,
-        grapplePressed: !!pressed.grapple, grappleHeld: held.has('KeyE'), deflectPressed: !!pressed.deflect,
+        grapplePressed: !!pressed.grapple, grappleHeld: isHeld('grapple'), deflectPressed: !!pressed.deflect,
         forward: { x: Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: Math.cos(yaw) * Math.cos(pitch) },
         restart: !!pressed.restart, next: !!pressed.next, enter: !!pressed.enter,
       };

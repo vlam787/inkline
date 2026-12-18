@@ -136,6 +136,11 @@ button:hover,button:focus-visible{background:var(--ink);color:var(--paper);outli
 .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
 .note{font-size:15px;margin-top:10px}
 #settings .card{max-width:840px}
+.keysSet{grid-column:1/-1;columns:2 330px;column-gap:28px}
+.keysSet legend{column-span:all}.keyTip{column-span:all;margin:2px 0 6px;font-size:13px;color:var(--ink2)}
+.keysSet .set{break-inside:avoid}
+button.bind{min-width:118px;padding:5px 10px;font:700 13px "JetBrains Mono",monospace;box-shadow:none}
+button.bind.wait{background:var(--red);color:var(--paper);border-color:var(--red)}
 #settingsBody{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));margin-top:6px}
 fieldset{border:1.5px solid var(--ink);padding:8px 14px 12px;margin:0}
 legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transform:uppercase;padding:0 6px;color:var(--red)}
@@ -192,16 +197,16 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
     <p class="sub">Kill to move. Move to kill. Every second counts.</p>
     <div class="levels" id="levelList"></div>
     <div class="keys">
-      <div><kbd>WASD</kbd> move · <kbd>Mouse</kbd> look</div>
-      <div><kbd>Space</kbd> jump (in air: Up Stroke)</div>
-      <div><kbd>Click</kbd> dash-strike</div>
-      <div><kbd>Shift</kbd> Dash Line</div>
-      <div><kbd>Right-click</kbd> Deflect: face the shooter to send its shot back</div>
-      <div><kbd>C</kbd> in air: Slam</div>
-      <div><kbd>E</kbd> (hold) Grappling hook: rings or any wall. Swing where you face; let go, or <kbd>Space</kbd> to jump off</div>
+      <div><kbd data-act="forward">W</kbd><kbd data-act="left">A</kbd><kbd data-act="back">S</kbd><kbd data-act="right">D</kbd> move · <kbd>Mouse</kbd> look</div>
+      <div><kbd data-act="jump">Space</kbd> jump (in air: Up Stroke)</div>
+      <div><kbd data-act="strike">Click</kbd> dash-strike</div>
+      <div><kbd data-act="dash">Shift</kbd> Dash Line</div>
+      <div><kbd data-act="deflect">Right-click</kbd> Deflect: face the shooter to send its shot back</div>
+      <div><kbd data-act="slam">C</kbd> in air: Slam</div>
+      <div><kbd data-act="grapple">E</kbd> (hold) Grappling hook, free: rings or any wall. Swing where you face; let go, or <kbd data-act="jump">Space</kbd> to jump off</div>
       <div>Shields: strike through with Ink, or Dash through</div>
-      <div><kbd>R</kbd> restart · <kbd>Esc</kbd> pause</div>
-      <div>Kills give Ink. Each stroke costs 1.</div>
+      <div><kbd data-act="restart">R</kbd> restart · <kbd>Esc</kbd> pause · keys can be changed in Settings</div>
+      <div>Kills give Ink. Up Stroke, Dash and Slam cost 1.</div>
     </div>
     <div class="row"><button id="menuBoards">Leaderboards</button><button id="menuSettings">Settings</button></div>
   </div>

@@ -16,6 +16,7 @@ import { ONLINE } from './online-config.js';
 import { createBoardUI } from './view/boardui.js';
 import { createSettingsUI } from './view/settingsui.js';
 import { createInput } from './input.js';
+import { loadBinds, saveBinds, bindLabel } from './keybinds.js';
 import { loadSettings, saveSettings, aimFor, mutedWhenAway } from './settings.js';
 import { TUNE } from './sim/config.js';
 import { RANKS } from './sim/style.js';
@@ -46,7 +47,13 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   let rival = null;
   const boardUI = createBoardUI({ board: createBoard(ONLINE), levels: LEVELS, storage, onClose: () => openMenu(),
     onRace: (levelId, ghost) => { const i = LEVELS.findIndex(l => l.id === levelId); if (i < 0) return; rival = { level: levelId, ghost }; begin(i); } });
-  const input = createInput(canvas, settings);
+  let binds = loadBinds(storage);
+  const input = createInput(canvas, settings, () => binds);
+  // the controls list on the menu shows your keys
+  function showBinds() {
+    for (const el of document.querySelectorAll('kbd[data-act]')) el.textContent = bindLabel(binds, el.dataset.act);
+  }
+  showBinds();
 
   // 'menu' | 'play' | 'results'
   let mode = 'menu', world = null, deadT = 0;
@@ -63,7 +70,12 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     if (world) world.aim = aimFor(settings.aimAssist);
     if (save) { clearTimeout(saveTimer); saveTimer = setTimeout(() => saveSettings(settings, storage), 250); }
   }
-  const settingsUI = createSettingsUI(settings, () => applySettings());
+  const settingsUI = createSettingsUI(settings, () => applySettings(), {
+    get: () => binds,
+    set: b => { binds = b; saveBinds(binds, storage); showBinds(); },
+    captureNext: fn => input.captureNext(fn),
+    cancelCapture: () => input.cancelCapture(),
+  });
 
   function resetView() {
     input.setView(Math.PI, -0.02);

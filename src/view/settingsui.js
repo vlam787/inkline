@@ -1,14 +1,16 @@
 import { SPEC, DEFAULTS, clean } from '../settings.js';
+import { ACTIONS, DEFAULT_BINDS, rebind, bindLabel, canBind } from '../keybinds.js';
 
 const fmtVal = (key, v) => {
   if (key === 'fov') return `${v}°`;
   if (key === 'sensitivity') return `${v.toFixed(2)}×`;
-  if (/Volume|headBob|shake|filmEffects|smoothing/.test(key)) return `${Math.round(v * 100)}%`;
+  if (/Volume|headBob|shake|filmEffects|smoothing|motionBlur/.test(key)) return `${Math.round(v * 100)}%`;
   return String(v);
 };
 
-/** Builds the settings card from SPEC. onChange(settings) fires on every edit. */
-export function createSettingsUI(settings, onChange) {
+/** Builds the settings card from SPEC. onChange(settings) fires on every edit.
+ *  keys (optional): { get(), set(binds), captureNext(fn), cancelCapture() } for the rebindable controls. */
+export function createSettingsUI(settings, onChange, keys = null) {
   const $ = id => document.getElementById(id);
   const body = $('settingsBody'), card = $('settings');
   const inputs = {};
@@ -45,9 +47,48 @@ export function createSettingsUI(settings, onChange) {
       inputs[key] = inp;
       groups[s.group].append(row);
     }
+    if (keys) buildKeys();
     refresh();
   }
+  // ---------- keys: click an action, then press the key or mouse button you want ----------
+  const keyBtns = {};
+  let listening = null;
+  function buildKeys() {
+    const fs = document.createElement('fieldset'); fs.className = 'keysSet';
+    const lg = document.createElement('legend'); lg.textContent = 'Keys'; fs.append(lg);
+    const tip = document.createElement('p'); tip.className = 'keyTip';
+    tip.textContent = 'Click an action, then press a key or mouse button. Esc cancels. Taking a key from another action swaps them.';
+    fs.append(tip);
+    for (const { id, label } of ACTIONS) {
+      const row = document.createElement('div'); row.className = 'set';
+      const name = document.createElement('span'); name.className = 'sn'; name.textContent = label;
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'bind'; b.id = `bind-${id}`;
+      b.addEventListener('click', e => { e.stopPropagation(); listen(id); });
+      row.append(name, document.createElement('span'), b); fs.append(row); keyBtns[id] = b;
+    }
+    body.append(fs);
+  }
+  function listen(id) {
+    stopListening();
+    listening = id; keyBtns[id].textContent = 'press a key…'; keyBtns[id].classList.add('wait');
+    // wait for the click that opened this to finish, so it isn't taken as the new binding
+    setTimeout(() => keys.captureNext(code => {
+      if (listening !== id) return;
+      if (code !== 'Escape' && canBind(code)) keys.set(rebind(keys.get(), id, code));
+      stopListening();
+    }), 0);
+  }
+  function stopListening() {
+    if (listening && keyBtns[listening]) keyBtns[listening].classList.remove('wait');
+    listening = null; if (keys) keys.cancelCapture(); refreshKeys();
+  }
+  function refreshKeys() {
+    if (!keys) return;
+    const b = keys.get();
+    for (const { id } of ACTIONS) if (keyBtns[id] && listening !== id) keyBtns[id].textContent = bindLabel(b, id);
+  }
   function refresh() {
+    refreshKeys();
     for (const [key, inp] of Object.entries(inputs)) {
       const v = settings[key];
       if (inp.type === 'checkbox') inp.checked = v;
@@ -60,9 +101,13 @@ export function createSettingsUI(settings, onChange) {
     if (inputs[key]._out) inputs[key]._out.textContent = fmtVal(key, settings[key]);
     onChange(settings);
   }
-  $('setReset').addEventListener('click', () => { Object.assign(settings, DEFAULTS); refresh(); onChange(settings); });
+  $('setReset').addEventListener('click', () => {
+    Object.assign(settings, DEFAULTS);
+    if (keys) keys.set(Object.fromEntries(Object.entries(DEFAULT_BINDS).map(([a, c]) => [a, [...c]])));
+    refresh(); onChange(settings);
+  });
   $('setBack').addEventListener('click', () => close());
-  function close() { card.classList.remove('show'); if (back) back(); back = null; }
+  function close() { stopListening(); card.classList.remove('show'); if (back) back(); back = null; }
   build();
 
   return {
