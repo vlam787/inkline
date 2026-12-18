@@ -105,6 +105,24 @@ button:hover,button:focus-visible{background:var(--ink);color:var(--paper);outli
 .lv{display:grid;gap:2px}
 .lv .n{font:700 22px/1.1 "Space Grotesk",sans-serif;letter-spacing:-.5px}
 .lv .b{font:500 13px "JetBrains Mono",monospace}
+.lvgroup{grid-column:1/-1;font:700 12px "JetBrains Mono",monospace;letter-spacing:4px;text-transform:uppercase;color:var(--red);margin:8px 0 -2px;border-bottom:1.5px solid var(--ink);padding-bottom:4px}
+.lv.tut .n{font-size:18px}
+.board{list-style:none;margin:10px 0 0;padding:0;font:500 15px "JetBrains Mono",monospace;max-height:44vh;overflow:auto}
+.board li{display:grid;grid-template-columns:2.2em 1fr auto;gap:2px 12px;padding:6px 8px;border-bottom:1px solid rgba(13,12,11,.12);align-items:baseline}
+.board li .pos{font-weight:700;color:var(--ink2)}.board li:first-child .pos{color:var(--red)}
+.board li .who{font-family:"Space Grotesk",sans-serif;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.board li .tm{font-weight:700}
+.board li .ex{grid-column:2/-1;font-size:11px;letter-spacing:2px;color:var(--ink2)}
+.board li.me{background:var(--ink);color:var(--paper)}.board li.me .pos,.board li.me .ex{color:var(--paper)}
+.board li.empty{display:block;color:var(--ink2);border:none}
+.bh{font:700 12px "JetBrains Mono",monospace;letter-spacing:4px;text-transform:uppercase;color:var(--red);margin-top:18px}
+.nameRow{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}
+.nameRow input{font:600 16px "Space Grotesk",sans-serif;padding:10px 12px;border:1.5px solid var(--ink);background:var(--paper);color:var(--ink);min-height:44px;flex:1 1 180px;border-radius:0}
+.nameRow input:focus{outline:2px solid var(--red);outline-offset:1px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.tabs button{font-size:13px;padding:6px 10px;min-height:36px}
+.tabs button.tut{color:var(--ink2)}
+.tabs button.on{background:var(--ink);color:var(--paper);box-shadow:4px 4px 0 var(--red)}
 .medal{display:inline-block;padding:0 7px;border:1.5px solid var(--red);color:var(--red);font:700 12px "JetBrains Mono",monospace;letter-spacing:1px;text-transform:uppercase;margin-left:4px}
 .m-ace{background:var(--red);color:var(--paper)}.m-gold{background:var(--ink);color:var(--paper);border-color:var(--ink)}
 .keys{margin-top:20px;font-size:14px;columns:2 220px;color:var(--ink2)}
@@ -178,7 +196,7 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
       <div><kbd>R</kbd> restart · <kbd>Esc</kbd> pause</div>
       <div>Kills give Ink. Each stroke costs 1.</div>
     </div>
-    <div class="row"><button id="menuSettings">Settings</button></div>
+    <div class="row"><button id="menuBoards">Leaderboards</button><button id="menuSettings">Settings</button></div>
   </div>
 </div>
 <div id="pause" class="overlay">
@@ -201,7 +219,18 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
     <div class="big" id="resTime">0:00.00</div>
     <div id="resMedal"></div>
     <div id="resBest" class="note"></div>
+    <div id="resBoard"></div>
     <div class="row"><button id="resRetry">Retry (R)</button><button id="resNext">Next level (N)</button><button id="resMenu">Level select</button></div>
+  </div>
+</div>
+<div id="boards" class="overlay">
+  <div class="card">
+    <h2>Leaderboards</h2>
+    <div class="nameRow"><input id="boardName" maxlength="16" placeholder="Your name" autocomplete="off" spellcheck="false" aria-label="Your name"><button id="boardNameSave">Save name</button></div>
+    <div id="boardTabs" class="tabs"></div>
+    <ol id="boardList" class="board"></ol>
+    <p id="boardNote" class="note"></p>
+    <div class="row"><button id="boardsBack">Back</button></div>
   </div>
 </div>
 <script type="module" src="src/main.js"></script>

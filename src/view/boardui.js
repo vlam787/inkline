@@ -1,0 +1,82 @@
+// Leaderboard screens: the top 10 on the results card (posting your new bests), and a Leaderboards
+// overlay with a tab per stage and your player name. Everything from the network goes in via textContent.
+import { cleanName } from '../online.js';
+import { fmt } from './hud.js';
+
+const NAME_KEY = 'inkline.name';
+
+export function createBoardUI({ board, levels, storage, onClose }) {
+  const $ = id => document.getElementById(id);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+  let name = '';
+  try { name = cleanName(storage?.getItem(NAME_KEY)); } catch { name = ''; }
+  const saveName = n => { name = cleanName(n); try { storage?.setItem(NAME_KEY, name); } catch { /* blocked */ } return name; };
+
+  function renderList(list, res, highlight) {
+    list.replaceChildren();
+    if (!res.ok) { list.append(el('li', 'empty', res.reason === 'off' ? 'Online leaderboard not set up yet.' : 'Leaderboard offline right now.')); return; }
+    if (!res.rows.length) { list.append(el('li', 'empty', 'No times yet. Be the first.')); return; }
+    res.rows.forEach((r, i) => {
+      const li = el('li', r.name === highlight ? 'me' : '');
+      li.append(el('span', 'pos', String(i + 1)), el('span', 'who', r.name), el('span', 'tm', fmt(r.time)));
+      const extra = [r.medal ? r.medal.toUpperCase() : '', r.rank || '', r.combo ? `\u00d7${r.combo}` : ''].filter(Boolean).join(' \u00b7 ');
+      li.append(el('span', 'ex', extra));
+      list.append(li);
+    });
+  }
+
+  // ---------- results card ----------
+  let pending = null;   // a new best waiting for a name
+  async function postAndShow(level, result) {
+    const box = $('resBoard'); box.replaceChildren();
+    if (!board.enabled) return;
+    const title = el('div', 'bh', 'Leaderboard'), list = el('ol', 'board'), note = el('p', 'note');
+    box.append(title, list, note);
+    if (result && result.improved && !name) {
+      pending = { level, result };
+      const form = el('div', 'nameRow');
+      const input = el('input'); input.maxLength = 16; input.placeholder = 'Your name'; input.autocomplete = 'off'; input.spellcheck = false;
+      const btn = el('button', '', 'Post my time');
+      form.append(input, btn); box.insertBefore(form, list);
+      note.textContent = 'New best! Pick a name to post it.';
+      const go = async () => { if (!saveName(input.value)) { note.textContent = 'Use letters, numbers, spaces, - or _.'; return; } form.remove(); await postAndShow(pending.level, pending.result); pending = null; };
+      btn.addEventListener('click', go); input.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+      setTimeout(() => input.focus(), 50);
+    } else if (result && result.improved) {
+      note.textContent = 'Posting your new best\u2026';
+      const r = await board.submit({ level: level.id, name, time: result.time, medal: result.medal, rank: result.rank, combo: result.bestCombo });
+      note.textContent = r.ok ? `Posted as ${name}.` : r.reason === 'rejected' ? 'The leaderboard did not accept that run.' : 'Could not post: leaderboard offline.';
+    } else note.textContent = name ? `Only new personal bests are posted (as ${name}).` : '';
+    list.replaceChildren(el('li', 'empty', 'Loading\u2026'));
+    renderList(list, await board.top(level.id, 10), name);
+  }
+
+  // ---------- leaderboards overlay ----------
+  let tab = levels.find(l => !l.tutorial)?.id || levels[0].id;
+  async function showTab(id) {
+    tab = id;
+    for (const b of $('boardTabs').children) b.classList.toggle('on', b.dataset.id === id);
+    const list = $('boardList'); list.replaceChildren(el('li', 'empty', 'Loading\u2026'));
+    const res = await board.top(id, 10);
+    if (tab === id) renderList(list, res, name);
+  }
+  function open() {
+    const tabs = $('boardTabs'); tabs.replaceChildren();
+    levels.forEach((l, i) => {
+      const b = el('button', l.tutorial ? 'tut' : '', `${l.tutorial ? 'T' : ''}${l.tutorial ? i + 1 : i - 2}. ${l.name}`);
+      b.dataset.id = l.id; b.addEventListener('click', () => showTab(l.id)); tabs.append(b);
+    });
+    $('boardName').value = name;
+    $('boardNote').textContent = board.enabled ? '' : 'The online leaderboard is not set up for this copy of the game.';
+    $('boards').classList.add('show');
+    showTab(tab);
+  }
+  $('boardNameSave').addEventListener('click', () => {
+    const n = saveName($('boardName').value);
+    $('boardName').value = n;
+    $('boardNote').textContent = n ? `Saved. Your new bests post as ${n}.` : 'Use letters, numbers, spaces, - or _.';
+  });
+  $('boardsBack').addEventListener('click', () => { $('boards').classList.remove('show'); onClose && onClose(); });
+
+  return { open, onFinish: (level, result) => postAndShow(level, result), get name() { return name; }, get enabled() { return board.enabled; } };
+}

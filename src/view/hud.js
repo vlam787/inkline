@@ -114,8 +114,11 @@ export function createHud() {
     showLevelSelect(levels, bests, onPick) {
       const list = $('levelList'); list.replaceChildren();
       levels.forEach((l, i) => {
-        const b = el('button', 'lv'); b.id = `lv-${l.id}`;
-        b.append(el('span', 'n', `${i + 1}. ${l.name}`));
+        if (i === 0 && l.tutorial) list.append(el('div', 'lvgroup', 'Tutorial'));
+        if (!l.tutorial && (i === 0 || levels[i - 1].tutorial)) list.append(el('div', 'lvgroup', 'Stages'));
+        const b = el('button', l.tutorial ? 'lv tut' : 'lv'); b.id = `lv-${l.id}`;
+        const stageNo = levels.slice(0, i + 1).filter(x => !x.tutorial).length;
+        b.append(el('span', 'n', l.tutorial ? `T${i + 1}. ${l.name}` : `${stageNo}. ${l.name}`));
         const best = bests[i], line = el('span', 'b', best ? `best ${fmt(best.time)} ` : 'not cleared yet');
         if (best && best.medal) line.append(medalTag(best.medal));
         b.append(line);

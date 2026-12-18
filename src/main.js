@@ -8,10 +8,14 @@ import { createMusic } from './view/music.js';
 import { createMotes } from './view/motes.js';
 import { createHud } from './view/hud.js';
 import { createGhostView } from './view/ghost.js';
+import { createBoard } from './online.js';
+import { ONLINE } from './online-config.js';
+import { createBoardUI } from './view/boardui.js';
 import { createSettingsUI } from './view/settingsui.js';
 import { createInput } from './input.js';
 import { loadSettings, saveSettings, aimFor } from './settings.js';
 import { TUNE } from './sim/config.js';
+import { RANKS } from './sim/style.js';
 import { LEVELS } from './sim/levels.js';
 import { loadBest } from './sim/run.js';
 import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
@@ -33,6 +37,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   const music = createMusic(audio);
   const hud = createHud();
   const ghostView = createGhostView(view.scene);
+  const boardUI = createBoardUI({ board: createBoard(ONLINE), levels: LEVELS, storage, onClose: () => openMenu() });
   const input = createInput(canvas, settings);
 
   // 'menu' | 'play' | 'results'
@@ -77,9 +82,14 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   }
   let lockTimer = 0;
   function showPause() { input.setFree(false); setPaused(world, true); hud.show('pause', true); music.setMode('pause'); }
-  /** capture failed (blocked by the page, or Chrome's 1 s cooldown after Esc): play anyway with a free mouse */
+  /**
+   * capture failed. If it has worked on this page before, this is a passing refusal (Chrome makes you wait
+   * about a second after Esc): stay on the pause card so the mouse never wanders out mid-run; a click retries.
+   * Only a page that has never allowed capture (an embedded copy) falls back to playing with a free mouse.
+   */
   function playFree() {
     if (mode !== 'play' || input.st.locked || settingsUI.isOpen) return;
+    if (input.st.everLocked) { showPause(); return; }
     input.setFree(true); setPaused(world, false); hud.show('pause', false); music.setMode('play');
   }
   function requestLock() {
@@ -101,6 +111,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     try { document.exitPointerLock(); } catch { /* not locked */ }
     const hasNext = world.index < LEVELS.length - 1;
     hud.showResults(world.result, world.level, world.best, hasNext);
+    boardUI.onFinish(world.level, { ...world.result, rank: RANKS[world.result.topRank]?.letter });
   }
   function openSettings(from) {
     audio.unlock();
@@ -122,6 +133,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   $('pauseMenu').addEventListener('click', openMenu);
   $('pauseSettings').addEventListener('click', () => openSettings('pause'));
   $('menuSettings').addEventListener('click', () => openSettings('menu'));
+  $('menuBoards').addEventListener('click', () => { hud.show('menu', false); boardUI.open(); });
   $('resRetry').addEventListener('click', () => begin(world.index));
   $('resNext').addEventListener('click', () => begin(Math.min(LEVELS.length - 1, world.index + 1)));
   $('resMenu').addEventListener('click', openMenu);

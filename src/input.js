@@ -7,13 +7,15 @@ export function createInput(canvas, settings = { sensitivity: 1, invertY: false,
   const held = new Set();
   let pressed = {};
   const listeners = [];
-  const st = { yaw: Math.PI, pitch: -0.08, locked: false, free: false };   // free: playing without mouse capture (the page refused it)
+  const st = { yaw: Math.PI, pitch: -0.08, locked: false, free: false, everLocked: false };   // free: playing without mouse capture (the page refused it)
   const active = () => st.locked || st.free;
   let escFn = null;
   const aim = { yaw: Math.PI, pitch: -0.08 }; // where the mouse has put the view; st follows it (smoothing)
   const press = k => { pressed[k] = true; };
 
+  const typing = e => e.target instanceof HTMLElement && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable);
   addEventListener('keydown', e => {
+    if (typing(e)) return;   // let people type their name
     if (GAME_KEYS.has(e.code)) e.preventDefault();
     if (e.repeat) return;
     if (e.code === 'Escape' && st.free && escFn) { escFn(); return; }
@@ -43,7 +45,7 @@ export function createInput(canvas, settings = { sensitivity: 1, invertY: false,
   });
   document.addEventListener('pointerlockchange', () => {
     st.locked = document.pointerLockElement === canvas;
-    if (st.locked) setFree(false);
+    if (st.locked) { setFree(false); st.everLocked = true; }
     if (!st.locked) held.clear();
     for (const fn of listeners) fn(st.locked);
   });

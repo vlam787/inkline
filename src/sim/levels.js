@@ -193,6 +193,227 @@ const fullPage = (() => {
   };
 })();
 
+
+// ---------------- stages: everything from the tutorials, combined, longer and less forgiving ----------------
+const stage = (id, name, startInk, clean, hint, build, killY = -24) => {
+  const L = build(builder(id.slice(0, 3))).done();
+  return { id, name, startInk, killY, spawn: [0, HY, 0], hint, ...L, medals: medalsFrom(clean) };
+};
+
+const margin = stage('margin', 'Margin', 1, 20.64, 'Stage 1. No more hand-holding: chains zig-zag and the gaps are wider.', B => B
+  .plat(14).run(16, [[0.4, -2], [0.85, 2]])
+  .chain(4, 8, 0.4, 'blot', 10, 2)
+  .bonus(-3, 6, 3.5)
+  .blotGap(11).blotGap(11, 1)
+  .run(14, [[0.5, 2.5]])
+  .dashGap(13)
+  .run(12, [[0.3, -2], [0.7, 2]])
+  .chain(3, 8.5, 0.6, 'floater', 10, 2)
+  .bonus(4, -5.5, 5)
+  .ledge(3.5)
+  .run(12, [[0.5]])
+  .blotGap(12, 1.5).blotGap(11)
+  .run(14, [[0.4, 2], [0.8, -2]])
+  .chain(5, 7.5, 0.3, 'blot', 10, 2)
+  .bonus(-12, 0, -5)
+  .dashGap(13)
+  .run(12, [[0.5]])
+  .blotGap(11, 1)
+  .gate(16));
+
+const bleed = stage('bleed', 'Bleed', 1, 22.85, 'Stage 2. Sentries guard the long runs: keep moving or take cover.', B => {
+  B.plat(14).run(12, [[0.5]]);
+  B.plat(40).scribbler(0.35, 3).scribbler(0.75, -3).cover(12, 0).cover(26, -1.5);
+  B.bonus(30, -7, 0.5);
+  B.run(10, [[0.5, 2]]).chain(3, 8, 0.5, 'floater', 10, 2).ledge(3.5);
+  B.plat(36).scribbler(0.4, -2.5).scribbler(0.85, 2.5).cover(14, 1.5);
+  B.run(10, [[0.5]]).dashGap(12).bonus(8, 0, -4).run(12, [[0.5]]).blotGap(10, 1)
+   .chain(4, 8, 0.4, 'blot', 10, 2);
+  B.plat(40).scribbler(0.3, 0).scribbler(0.6, -3).scribbler(0.9, 3).cover(10, 0).cover(22, 2).cover(32, -2);
+  B.bonus(20, 7.5, 2);
+  return B.run(10, [[0.5]]).ledge(3.5).run(12, [[0.5, -2]]).blotGap(11, 1).gate(16);
+});
+
+const crosshatch = stage('crosshatch', 'Crosshatch', 1, 22.5, 'Stage 3. Shields in a row: slam them, strike from above, or pierce with Ink.', B => B
+  .plat(14).run(10, [[0.5]])
+  .shield(12, 'slam')
+  .shield(12, 'above')
+  .bonus(-6, 5.5, 3)
+  .chain(3, 8, 0.5, 'blot', 10, 2.5)
+  .shield(12, 'slam')
+  .run(10, [[0.5, -2]])
+  .dashGap(12)
+  .run(10, [[0.5]])
+  .shield(12, 'above')
+  .bonus(5, -5, 4.5)
+  .chain(3, 8.5, 0.6, 'floater', 10, 2)
+  .shield(12, 'slam').shield(12, 'slam')
+  .run(12, [[0.4, 2], [0.8, -2]])
+  .blotGap(11, 1)
+  .shield(12, 'above')
+  .chain(4, 7.5, 0.4, 'blot', 10, 2)
+  .bonus(-3, 6, 4)
+  .shield(14, 'slam')
+  .run(10, [[0.5]])
+  .blotGap(11)
+  .gate(16));
+
+const undertow = stage('undertow', 'Undertow', 1, 26.52, 'Stage 4. Down through the floors and back up again, three times.', B => B
+  .plat(14).run(10, [[0.5]])
+  .scribbleDrop(22, 2)
+  .bonus(10, 3.5, -2.5)
+  .run(10, [[0.5, 2]])
+  .chain(3, 7.5, 0.6, 'blot', 10, 2)
+  .scribbleDrop(22, 3)
+  .bonus(10, -3.5, -2.5)
+  .ledge(3.5)
+  .run(12, [[0.5]])
+  .blotGap(11, 1)
+  .run(10, [[0.5, -2]])
+  .scribbleDrop(24, 3)
+  .run(10, [[0.5]])
+  .dashGap(12)
+  .run(12, [[0.4, 2], [0.8, -2]])
+  .chain(4, 8, 0.6, 'floater', 10, 2)
+  .bonus(5, 0, 5.5)
+  .ledge(3.5)
+  .run(10, [[0.5]])
+  .blotGap(12, 1)
+  .gate(16));
+
+const wetEdge = stage('wet-edge', 'Wet Edge', 1, 24.97, 'Stage 5. Ring to ring over the void. Let go late, strike early.', B => B
+  .plat(14).run(10, [[0.5]])
+  .grapples(2)
+  .bonus(14, 0, 8.5)
+  .run(10, [[0.5, -2]])
+  .chain(3, 8, 0.6, 'floater', 10, 2)
+  .run(10, [[0.5]])
+  .grapples(2, 16)
+  .bonus(-3, 5, 4)
+  .run(12, [[0.5]])
+  .dashGap(12)
+  .run(10, [[0.5, 2]])
+  .chain(4, 7.5, 0.5, 'blot', 10, 2)
+  .grapples(2, 17)
+  .run(10, [[0.5]])
+  .blotGap(10, 1)
+  .run(10, [[0.5]])
+  .grapples(2, 16)
+  .bonus(14, 3, 8)
+  .run(12, [[0.4, -2], [0.8, 2]])
+  .chain(3, 8, 0.8, 'floater', 10, 2)
+  .ledge(3.5)
+  .run(10, [[0.5]])
+  .grapples(2, 17)
+  .run(10, [[0.5]])
+  .blotGap(11, 1)
+  .gate(16));
+
+const gutter = stage('gutter', 'Gutter', 1, 31.91, 'Stage 6. Long. Sentries, floors and shields in one breath.', B => {
+  B.plat(14).run(12, [[0.4, 2], [0.8, -2]]);
+  B.plat(38).scribbler(0.4, -3).scribbler(0.85, 3).cover(14, 1);
+  B.bonus(22, 7, 0.5);
+  B.run(10, [[0.5]]).scribbleDrop(20, 2).bonus(9, -3.5, -2.5)
+   .shield(12, 'slam').chain(4, 8, 0.6, 'floater', 10, 2).ledge(3.5)
+   .run(12, [[0.5, -2]]).dashGap(12).bonus(8, 3, -4.5)
+   .run(10, [[0.5]]).grapples(2).run(10, [[0.5, 2]]).shield(12, 'above').run(10, [[0.5, 2]]);
+  B.plat(32).scribbler(0.5, 0).cover(10, 0);
+  B.run(10, [[0.5]]).scribbleDrop(22, 3).shield(12, 'slam').run(10, [[0.5]])
+   .chain(4, 8, 0.5, 'blot', 10, 2).bonus(-4, -6, 4).dashGap(12).run(12, [[0.5]]);
+  return B.blotGap(11, 1.5).gate(16);
+});
+
+const overprint = stage('overprint', 'Overprint', 2, 29.37, 'Stage 7. Climb. Every chain goes up; miss one and you are on the floor below.', B => B
+  .plat(14).run(10, [[0.5]])
+  .chain(4, 7.5, 1.0, 'blot', 10, 2)
+  .ledge(3.5)
+  .chain(3, 8, 1.2, 'floater', 10, 2)
+  .bonus(5, 0, 6)
+  .ledge(3.5)
+  .run(10, [[0.5, 2]])
+  .chain(5, 7.5, 0.8, 'blot', 10, 2)
+  .bonus(-4, -6, 4)
+  .ledge(3.5)
+  .run(10, [[0.5]])
+  .dashGap(12)
+  .run(10, [[0.5]])
+  .chain(3, 8, 1.0, 'floater', 10, 2)
+  .ledge(3.5)
+  .chain(4, 7.5, 1.0, 'blot', 10, 2)
+  .bonus(5, 4, 6)
+  .ledge(3.5).ledge(3.5)
+  .run(12, [[0.4, 2], [0.8, -2]])
+  .chain(5, 7.5, 0.8, 'floater', 10, 2)
+  .ledge(3.5)
+  .run(10, [[0.5]])
+  .blotGap(12, 1.5)
+  .gate(16));
+
+const blackletter = stage('blackletter', 'Blackletter', 2, 26.54, 'Stage 8. Dash, dash, dash. Kills are your only refills.', B => B
+  .plat(14).run(10, [[0.5]])
+  .dashGap(13).run(16, [[0.5]])
+  .dashGap(13).run(16, [[0.5]])
+  .bonus(-14, 0, -5)
+  .chain(3, 8, 0.5, 'floater', 10, 2)
+  .run(10, [[0.5]])
+  .dashGap(13).blotGap(11, 1)
+  .run(10, [[0.5]])
+  .dashGap(13).run(16, [[0.5]])
+  .bonus(4, 5, 4.5)
+  .shield(12, 'above')
+  .run(10, [[0.5]])
+  .dashGap(13).run(12, [[0.5, 2]])
+  .chain(4, 7.5, 0.6, 'blot', 10, 2)
+  .run(16, [[0.3], [0.75]])
+  .dashGap(12).run(16, [[0.5]])
+  .dashGap(13).run(16, [[0.5]])
+  .bonus(-13, 0, -5)
+  .dashGap(12).run(12, [[0.4], [0.8]])
+  .chain(3, 8, 0.5, 'floater', 10, 2)
+  .run(10, [[0.5]])
+  .dashGap(13).run(16, [[0.5]])
+  .blotGap(11, 1)
+  .gate(16));
+
+const longStroke = stage('long-stroke', 'Long Stroke', 1, 51.79, 'Stage 9. A marathon. Pace your Ink.', B => {
+  B.plat(14).run(14, [[0.3, -2], [0.75, 2]]).chain(4, 8, 0.5, 'blot', 10, 2).run(10, [[0.5]]).dashGap(12);
+  B.plat(38).scribbler(0.35, 3).scribbler(0.8, -3).cover(12, -1);
+  B.bonus(28, -7, 0.5);
+  B.run(10, [[0.5]]).scribbleDrop(22, 3).shield(12, 'slam')
+   .run(10, [[0.5]]).grapples(2).bonus(14, 0, 8.5).run(10, [[0.5, 2]])
+   .chain(4, 8, 0.8, 'floater', 10, 2).ledge(3.5).run(12, [[0.5]])
+   .dashGap(12).run(10, [[0.5]]).shield(12, 'above').chain(3, 8, 0.5, 'blot', 10, 2)
+   .scribbleDrop(20, 2).bonus(9, 3.5, -2.5).ledge(3.5);
+  B.plat(34).scribbler(0.5, 2.5).cover(12, 0);
+  B.run(10, [[0.5]]).grapples(3, 16).run(10, [[0.5]]).blotGap(11, 1)
+   .chain(5, 7.5, 0.6, 'floater', 10, 2).ledge(3.5).run(10, [[0.5, -2]])
+   .dashGap(12).run(12, [[0.4, 2], [0.8, -2]]).shield(12, 'slam').bonus(-5, 5.5, 3)
+   .scribbleDrop(22, 2).run(10, [[0.5]]);
+  return B.grapples(2, 17).blotGap(11, 1).gate(16);
+});
+
+const finalDraft = stage('final-draft', 'Final Draft', 2, 63.3, 'Final stage. Everything, at full length. Good luck.', B => {
+  B.plat(14).run(12, [[0.4, 2], [0.8, -2]]).chain(5, 7.5, 0.8, 'blot', 10, 2).ledge(3.5);
+  B.plat(40).scribbler(0.3, -3).scribbler(0.65, 3).scribbler(0.95, 0).cover(10, 1.5).cover(24, -1.5);
+  B.bonus(30, 7, 0.5);
+  B.run(10, [[0.5]]).dashGap(13).run(10, [[0.5, 2]]).dashGap(13)
+   .run(10, [[0.5]]).shield(12, 'slam').shield(12, 'above').bonus(-5, -5.5, 3.5)
+   .scribbleDrop(22, 3).run(10, [[0.5, -2]])
+   .grapples(3, 16).bonus(-3, 5, 4).run(10, [[0.5]]).chain(4, 8, 1.0, 'floater', 10, 2).ledge(3.5)
+   .run(12, [[0.5]]).dashGap(13).run(10, [[0.5]]).chain(3, 8, 0.6, 'blot', 10, 2)
+   .scribbleDrop(20, 2).bonus(9, -3.5, -2.5).shield(12, 'slam');
+  B.plat(34).scribbler(0.5, -2.5).cover(12, 0);
+  B.run(10, [[0.5]]).grapples(2, 17).run(10, [[0.5]]).chain(4, 7.5, 1.0, 'blot', 10, 2).ledge(3.5).ledge(3.5)
+   .run(12, [[0.5, 2]]).dashGap(13).run(10, [[0.5, -2]]).dashGap(13).run(10, [[0.5]])
+   .shield(12, 'above').shield(12, 'slam').scribbleDrop(24, 3).bonus(10, 3.5, -2.5)
+   .run(10, [[0.5]]).grapples(3, 16).run(10, [[0.5]]);
+  B.plat(40).scribbler(0.3, 3).scribbler(0.6, -3).scribbler(0.9, 0).cover(12, -1.5).cover(26, 1.5);
+  return B.run(10, [[0.5]]).chain(5, 7.5, 0.6, 'floater', 10, 2).ledge(3.5).run(10, [[0.5]]).blotGap(12, 1.5).gate(18);
+});
+
+const ALL = [firstLine, inkWell, fullPage, margin, bleed, crosshatch, undertow, wetEdge, gutter, overprint, blackletter, longStroke, finalDraft];
+for (const l of [firstLine, inkWell, fullPage]) l.tutorial = true;
+
 /** Levels are laid out at the original speed, then stretched along z to match the faster v2 movement. */
 export const LEVEL_STRETCH = 1.4;
 function stretch(l, k) {
@@ -207,9 +428,9 @@ function stretch(l, k) {
     if (r.dashAt !== undefined) r.dashAt = sz(r.dashAt);
   }
 }
-for (const l of [firstLine, inkWell, fullPage]) { delete l.z; delete l.top; delete l.lastLen; stretch(l, LEVEL_STRETCH); }
+for (const l of ALL) { delete l.z; delete l.top; delete l.lastLen; stretch(l, LEVEL_STRETCH); }
 
-export const LEVELS = [firstLine, inkWell, fullPage];
+export const LEVELS = ALL;
 
 const H = TUNE.bodyHalf;
 export function validateLevel(l) {
