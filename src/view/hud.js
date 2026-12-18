@@ -25,7 +25,7 @@ export function createHud() {
     const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     s.setAttribute('viewBox', '0 0 38 34'); s.classList.add('blob');
     const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', BLOB);
-    p.setAttribute('transform', `rotate(${i * 37} 19 17)`);
+    p.setAttribute('transform', `rotate(${(i - 1) * 14} 19 17) scale(.9)`);
     s.appendChild(p); ink.appendChild(s); blobs.push(s);
   }
   const v = new THREE.Vector3();

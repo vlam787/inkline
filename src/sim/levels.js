@@ -123,7 +123,7 @@ const firstLine = (() => {
     .gate(18).done();
   return {
     id: 'first-line', name: 'First Line', startInk: 0, killY: -20, spawn: [0, HY, 0],
-    hint: 'Strike (click) the floating blots to cross the gaps. Kill every enemy to open the gate.',
+    hint: 'Strike (click) the floating critters to cross the gaps. Knock out every critter to open THE END.',
     ...L, medals: medalsFrom(14.19),
   };
 })();
@@ -167,7 +167,7 @@ const fullPage = (() => {
     .gate(16).done();
   return {
     id: 'full-page', name: 'Full Page', startInk: 1, killY: -24, spawn: [0, HY, 0],
-    hint: 'C or right-click in the air = Scribble Slam: smash scribbled floors. E = Grapple to blue rings.',
+    hint: 'C or right-click in the air = Scribble Slam: smash scribbled floors. E = Grapple to life rings.',
     ...L, medals: medalsFrom(22.55),
   };
 })();

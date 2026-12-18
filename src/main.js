@@ -1,6 +1,7 @@
 import { createScene } from './view/scene.js';
-import { createStickman } from './view/stickman.js';
-import { createFollowCam } from './view/camera.js';
+import { createFpCam } from './view/fpcam.js';
+import { createViewmodel } from './view/viewmodel.js';
+import { createFilm } from './view/film.js';
 import { createFx } from './view/fx.js';
 import { createAudio } from './view/audio.js';
 import { createHud } from './view/hud.js';
@@ -13,9 +14,9 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   const $ = id => document.getElementById(id);
   const canvas = $('game');
   const view = createScene(canvas);
-  const man = createStickman();
-  view.scene.add(man.group);
-  const cam = createFollowCam(view.camera);
+  const cam = createFpCam(view.camera);
+  const arms = createViewmodel(view.M);
+  const film = createFilm();
   const fx = createFx(view.scene);
   const audio = createAudio();
   const hud = createHud();
@@ -28,8 +29,8 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   const hot = window.claude?.hot;
 
   function resetView() {
-    input.st.yaw = Math.PI; input.st.pitch = -0.08;
-    cam.snap(); fx.clear(); deadT = 0;
+    input.st.yaw = Math.PI; input.st.pitch = -0.02;
+    cam.reset(); arms.reset(); fx.clear(); deadT = 0;
   }
   function load(i) {
     world = createWorld(LEVELS[i], storage);
@@ -44,6 +45,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     audio.unlock();
     if (i !== world.index) load(i); else doRestart();
     mode = 'play';
+    film.iris('in', 0.5);
     hud.show('menu', false); hud.show('results', false); hud.show('pause', false);
     // stay paused until the mouse is actually captured; show the pause card if that is refused
     setPaused(world, !input.st.locked);
@@ -91,11 +93,11 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   function handle(e) {
     if (SOUND.has(e.type)) audio.play(e.type);
     fx.onEvent(e, world);
-    if (e.type === 'land') man.land(0.5);
-    if (e.type === 'slamLand') man.land(1);
+    cam.onEvent(e, world);
+    arms.onEvent(e);
     if (e.type === 'noInk') hud.noInk();
-    if (e.type === 'gateOpen') hud.flash('the gate is open!', 1);
-    if (e.type === 'death') { hud.flash(e.cause === 'fall' ? 'off the page!' : 'smudged!', 0.6); deadT = 0.55; }
+    if (e.type === 'gateOpen') hud.flash('THE END is open!', 1);
+    if (e.type === 'death') { hud.flash(e.cause === 'fall' ? 'yikes!' : 'kaboom!', 0.6); deadT = 0.5; film.iris('out', 0.4); }
   }
 
   const start = (data = {}) => {
@@ -105,6 +107,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     requestAnimationFrame(frame);
   };
   // handle for debugging in the console
+  addEventListener('resize', () => arms.resize()); arms.resize();
   globalThis.inkline = { get world() { return world; }, get mode() { return mode; }, input, begin };
 
   let last = performance.now();
@@ -115,19 +118,22 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     if (mode === 'play') {
       if (inp.restart) doRestart();
       for (const e of stepWorld(world, inp, dt)) handle(e);
-      if (world.state === 'dead' && deadT > 0) { deadT -= dt; if (deadT <= 0) doRestart(); }
+      if (world.state === 'dead' && deadT > 0) { deadT -= dt; if (deadT <= 0) { doRestart(); film.iris('in', 0.35); } }
       if (world.state === 'finished') finish();
     } else if (mode === 'results') {
       if (inp.restart || inp.enter) begin(world.index);
       else if (inp.next && world.index < LEVELS.length - 1) begin(world.index + 1);
     }
     const shake = fx.update(dt, world);
-    const k = cam.update(world, input.st.yaw, input.st.pitch, dt, shake);
+    const look = cam.update(world, input.st.yaw, input.st.pitch, dt, shake);
+    view.camera.updateMatrixWorld();
     view.sync(world, t);
-    man.group.visible = world.state !== 'dead';
-    man.pose(world.player, t, dt);
-    hud.update(world, view.camera, mode === 'play' ? k : 0, dt);
-    view.render();
+    arms.update(world, view.camera, input.st.yaw, input.st.pitch, dt, t, look);
+    hud.update(world, view.camera, mode === 'play' ? look.speedK : 0, dt);
+    film.update(dt);
+    const r = view.renderer;
+    r.clear(); r.render(view.scene, view.camera);
+    if (mode === 'play' && world.state !== 'dead') { r.clearDepth(); r.render(arms.scene, arms.camera); }
     requestAnimationFrame(frame);
   }
 
