@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { COL } from './scene.js';
 import { groundTopBelow } from '../sim/physics.js';
 import { accent, onAccent } from '../accent.js';
+import { LOOK } from '../theme.js';
+const SPLAT = LOOK.splat;
 
 // Ink everywhere: instanced ink droplets, splats left on the ground, a dry-brush trail behind the
 // player, an ink rope while grappling, slash marks on kills, and ink across the screen.
@@ -19,7 +21,7 @@ function tex(c) {
 }
 
 /** An ink splat: a lumpy blob with droplets flung around it. */
-function drawSplat(g, w, seed, color = 'rgba(21,19,15,1)') {
+function drawSplat(g, w, seed, color = `rgba(${SPLAT},1)`) {
   let s = seed * 7919 + 3; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const cx = w / 2, cy = w / 2;
   g.fillStyle = color;
@@ -37,7 +39,7 @@ function drawSplat(g, w, seed, color = 'rgba(21,19,15,1)') {
 /** Hit marks: an ink splat cut by red. kind 0 cross, 1 claw, 2 crescent, 3 shatter. */
 function burstTex(kind, seed) {
   return tex(canvas(256, 256, (g, w) => {
-    g.globalAlpha = 0.35; drawSplat(g, w, seed + 1, 'rgba(13,12,11,1)'); g.globalAlpha = 1;
+    g.globalAlpha = 0.35; drawSplat(g, w, seed + 1, `rgba(${SPLAT},1)`); g.globalAlpha = 1;
     g.save(); g.translate(w / 2, w / 2);
     const cut = (len, wid, a, ox = 0, oy = 0) => {
       g.save(); g.translate(ox, oy); g.rotate(a);
@@ -62,7 +64,7 @@ function burstTex(kind, seed) {
 function slashTex(ink) {
   return tex(canvas(512, 48, (g, w, h) => {
     const cy = h / 2;
-    g.fillStyle = ink ? '#0d0c0b' : accent.hex;
+    g.fillStyle = ink ? `rgb(${SPLAT})` : accent.hex;
     g.beginPath(); g.moveTo(0, cy); g.quadraticCurveTo(w * 0.55, cy - h * 0.48, w, cy); g.quadraticCurveTo(w * 0.55, cy + h * 0.2, 0, cy); g.fill();
     g.fillStyle = ink ? '#4a4845' : '#fff6ee';
     g.beginPath(); g.moveTo(w * 0.08, cy); g.quadraticCurveTo(w * 0.55, cy - h * 0.16, w * 0.95, cy); g.quadraticCurveTo(w * 0.55, cy + h * 0.04, w * 0.08, cy); g.fill();
@@ -76,7 +78,7 @@ function brushTex() {
       const edge = 1 - Math.pow(Math.abs(y - h / 2) / (h / 2), 3);
       for (let x = 0; x < w; x += 4) {
         const a = edge * (0.55 + 0.45 * Math.random()) * (Math.random() < 0.12 * (1 - edge) + 0.05 ? 0 : 1);
-        g.fillStyle = `rgba(21,19,15,${a.toFixed(2)})`; g.fillRect(x, y, 5, 2);
+        g.fillStyle = `rgba(${SPLAT},${a.toFixed(2)})`; g.fillRect(x, y, 5, 2);
       }
     }
   }));
@@ -88,14 +90,14 @@ function screenArt() {
     const cx = w / 2, cy = h / 2;
     for (let i = 0; i < 90; i++) {
       const a = Math.random() * Math.PI * 2, r0 = 0.42 + Math.random() * 0.12, r1 = r0 + 0.12 + Math.random() * 0.3;
-      g.strokeStyle = `rgba(21,19,15,${(0.25 + Math.random() * 0.45).toFixed(2)})`;
+      g.strokeStyle = `rgba(${SPLAT},${(0.25 + Math.random() * 0.45).toFixed(2)})`;
       g.lineWidth = 1 + Math.random() * 5; g.lineCap = 'round';
       g.beginPath(); g.moveTo(cx + Math.cos(a) * r0 * w, cy + Math.sin(a) * r0 * h); g.lineTo(cx + Math.cos(a) * r1 * w, cy + Math.sin(a) * r1 * h); g.stroke();
     }
   });
   const splash = canvas(1024, 640, (g, w, h) => {
     for (const [x, y, s] of [[0, 0, 360], [w, 0, 300], [0, h, 320], [w, h, 380], [w * 0.5, h + 40, 260]]) {
-      g.save(); g.translate(x - s / 2, y - s / 2); drawSplat(g, s, Math.round(x + y + s), 'rgba(21,19,15,.9)'); g.restore();
+      g.save(); g.translate(x - s / 2, y - s / 2); drawSplat(g, s, Math.round(x + y + s), `rgba(${SPLAT},.9)`); g.restore();
     }
   });
   return { streaks: streaks.toDataURL(), splash: splash.toDataURL() };

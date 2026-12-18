@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { THEMES, loadTheme, saveTheme, themeById } from '../src/theme.js';
+import { THEMES, loadTheme, saveTheme, themeById, needsReload } from '../src/theme.js';
 
 const mem = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
 
-test('two looks: Theme 1 is the original and the default, Theme 2 the enhanced one', () => {
-  assert.deepEqual(THEMES.map(t => t.name), ['Theme 1', 'Theme 2']);
+test('Theme 1 is the original and the default; Theme 2, Night, GRASSLINE and Concrete Jungle follow', () => {
+  assert.deepEqual(THEMES.map(t => t.name), ['Theme 1', 'Theme 2', 'Night', 'GRASSLINE', 'Concrete Jungle']);
   assert.equal(THEMES[0].id, 'classic');
   assert.equal(loadTheme(mem()), 'classic');
   assert.equal(themeById('enhanced').name, 'Theme 2');
@@ -18,4 +18,36 @@ test('the choice is saved between visits; anything unknown falls back to Theme 1
   s.setItem('inkline.theme', 'gone'); assert.equal(loadTheme(s), 'classic');
   assert.equal(saveTheme('gone', s), false); assert.equal(loadTheme(s), 'classic');
   assert.equal(loadTheme({ getItem() { throw new Error('blocked'); } }), 'classic');
+});
+
+const lum = c => { const r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255; return (0.299 * r + 0.587 * g + 0.114 * b) / 255; };
+
+test('every theme paints everything: the world, enemies, sky, haze and sea', () => {
+  const keys = Object.keys(THEMES[0].col);
+  for (const t of THEMES) {
+    for (const k of keys) assert.ok(Number.isInteger(t.col[k]), `${t.id}: col.${k}`);
+    assert.equal(t.sky.length, 5, `${t.id}: sky`); assert.equal(t.sea.length, 3, `${t.id}: sea`);
+    assert.ok(t.enemy.tint !== undefined && t.enemy.rim !== undefined, `${t.id}: enemies`);
+    // enemies and platforms must stand out from the haze around them, whatever the theme
+    assert.ok(Math.abs(lum(t.enemy.tint) - lum(t.col.fog)) > 0.45, `${t.id}: enemies against the haze`);
+    assert.ok(Math.abs(lum(t.col.top) - lum(t.col.fog)) > 0.08 || Math.abs(lum(t.col.side) - lum(t.col.fog)) > 0.3, `${t.id}: platforms against the haze`);
+  }
+});
+
+test('GRASSLINE and Concrete Jungle are in development; GRASSLINE renames the game and changes its sound', () => {
+  assert.equal(themeById('grassline').dev, true); assert.equal(themeById('concrete').dev, true);
+  assert.ok(!themeById('night').dev && !themeById('classic').dev);
+  const g = themeById('grassline');
+  assert.equal(g.title.text.join(''), 'GRASSLINE'); assert.equal(g.world, 'forest'); assert.equal(g.sfx, 'grass'); assert.equal(g.music, 'organic');
+});
+
+test('Night turns it over: a dark world with pale ink', () => {
+  const n = themeById('night');
+  assert.ok(lum(n.col.fog) < 0.15 && lum(n.col.ink) > 0.85);
+});
+
+test('switching between Theme 1 and 2 is live; to a theme with other colours reloads', () => {
+  assert.equal(needsReload('classic', 'enhanced'), false);
+  assert.equal(needsReload('classic', 'night'), true);
+  assert.equal(needsReload('grassline', 'grassline'), false);
 });

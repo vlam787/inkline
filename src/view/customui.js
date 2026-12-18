@@ -8,7 +8,7 @@ import { onAccent, accent } from '../accent.js';
 import { createWheel } from './wheel.js';
 import { repaintMaterials } from './accentpaint.js';
 import { tickInk } from './inkmat.js';
-import { THEMES, loadTheme, saveTheme } from '../theme.js';
+import { THEMES, LOOK, saveTheme } from '../theme.js';
 
 export function createCustomUI({ storage, arms, onClose, onTheme }) {
   const $ = id => document.getElementById(id);
@@ -108,13 +108,14 @@ export function createCustomUI({ storage, arms, onClose, onTheme }) {
 
   $('customBack').addEventListener('click', () => close());
   // ---- the look: Theme 1 (the original) or Theme 2 ----
-  let theme = loadTheme(storage);
+  let theme = LOOK.id;   // the one this page was opened with
   const pickBox = $('themePick'), shot = $('themeShot'), cap = $('themeCap');
   // the picture beside the list: the chosen look, or the one you point at
-  const showShot = id => { const t = THEMES.find(x => x.id === id) || THEMES[0]; shot.src = `img/theme-${t.id}.jpg`; cap.textContent = `${t.name}: ${t.blurb}`; };
+  const showShot = id => { const t = THEMES.find(x => x.id === id) || THEMES[0]; shot.src = `img/theme-${t.id}.jpg`; cap.textContent = `${t.name}${t.dev ? ' (in development)' : ''}: ${t.blurb}${t.palette !== LOOK.palette ? '. Picking it reloads the page.' : ''}`; };
   const themeBtns = THEMES.map(t => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'wpn'; b.id = `theme-${t.id}`;
     const name = document.createElement('span'); name.textContent = t.name;
+    if (t.dev) name.append(Object.assign(document.createElement('em'), { className: 'themeDev', textContent: 'in development' }));
     const blurb = document.createElement('small'); blurb.textContent = t.blurb;
     b.append(name, blurb);
     b.addEventListener('click', () => { theme = t.id; saveTheme(t.id, storage); markTheme(); onTheme?.(t.id); });

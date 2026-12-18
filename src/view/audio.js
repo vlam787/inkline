@@ -1,3 +1,4 @@
+import { LOOK } from '../theme.js';
 // Sound effects, all synthesized and randomised: blade swishes, layered hits with a punchy body thump,
 // whooshes for movement. Hits briefly duck the music so they cut through.
 export function createAudio() {
@@ -281,7 +282,44 @@ export function createAudio() {
       if (ctx.currentTime - lastNoInk < 0.35) return; lastNoInk = ctx.currentTime;
       tone('triangle', 300, 220, 0.05, 0.05);
     },
+    step: () => {},   // footsteps: only the themes with ground worth hearing have them (below)
+    bird: () => {},
   };
+
+  // ---- the theme's own ground: GRASSLINE swaps the wet ink for leaves, twigs and soil; Concrete Jungle for grit ----
+  /** leaves: a quick scatter of tiny dry noise bursts */
+  function rustle(vol, dur = 0.18, delay = 0, f = 4200) {
+    const n = Math.max(3, Math.round(dur * 40));
+    for (let i = 0; i < n; i++) sweep('bandpass', R(f * 0.7, f * 1.3), R(f * 0.5, f), R(0.015, 0.035), vol * R(0.4, 1), R(1.5, 3), delay + (i / n) * dur * R(0.8, 1.1), false, 0.05, 0.4);
+  }
+  const twig = (vol, delay = 0) => { click(vol, R(1500, 2300), delay); click(vol * 0.6, R(900, 1300), delay + R(0.01, 0.025)); };
+  if (LOOK.sfx === 'grass') {
+    Object.assign(SFX, {
+      step: () => { rustle(0.09, 0.07, 0, R(3000, 4600)); thump(R(95, 115), 60, 0.05, 0.12); },
+      jump: () => { thump(R(110, 130), 60, 0.1, 0.32); rustle(0.14, 0.12); },
+      airJump: () => { swoosh(600, 1800, 900, 0.16, 0.16, 1.4); rustle(0.1, 0.1, 0.02, 5200); },
+      land: () => { thump(R(80, 95), 45, 0.12, 0.38); rustle(0.18, 0.2, 0, 3600); },
+      dash: () => { swoosh(350, 2600, 900, 0.22, 0.24, 1.2); rustle(0.16, 0.25, 0.04, 4800); thump(R(90, 110), 50, 0.16, 0.4); duck(0.2); },
+      kill: () => {   // a branch snapping and a burst of leaves, not a splat
+        twig(0.6); crunchBurst(R(700, 1000), 0.06, 0.6, 0.005, 1.6); rustle(0.3, 0.3, 0.02, R(3400, 5000));
+        thump(R(90, 105), 40, 0.22, 0.6); duck(0.45, 0.25);
+      },
+      slamLand: () => { thump(110, 30, 0.5, 0.85); crunchBurst(R(300, 420), 0.18, 0.7, 0, 0.8); rustle(0.32, 0.45, 0.02, 3200); duck(0.5, 0.35); },
+      grapple: () => { swoosh(900, 3000, 1400, 0.12, 0.2, 2); tone('triangle', R(320, 360), R(210, 240), 0.12, 0.05, 0.03); },   // a vine whipping out and creaking taut
+      breakFloor: () => { thump(130, 32, 0.45, 0.85); for (let i = 0; i < 5; i++) twig(0.5, i * R(0.02, 0.05)); rustle(0.35, 0.5, 0.03, 3000); duck(0.5); },
+      breakWall: () => { SFX.breakFloor(); thump(100, 40, 0.25, 0.5); },
+      bounce: () => { thump(R(160, 190), 80, 0.12, 0.55); rustle(0.2, 0.15, 0, 4800); tone('sine', R(500, 560), R(900, 1000), 0.1, 0.06); },
+      bird: () => {   // a short phrase of chirps, somewhere off in the trees
+        const base = R(2600, 3800), n = 2 + Math.floor(Math.random() * 4);
+        for (let i = 0; i < n; i++) tone('sine', base * R(0.95, 1.1), base * R(1.15, 1.4), R(0.05, 0.09), 0.025, i * R(0.09, 0.14), 30, 40);
+      },
+    });
+  } else if (LOOK.sfx === 'concrete') {
+    Object.assign(SFX, {
+      step: () => { click(0.12, R(2200, 2800)); sweep('highpass', 5000, 3000, 0.04, 0.05, 1, 0.005, true); thump(R(120, 140), 80, 0.04, 0.12); },
+      land: () => { thump(R(90, 105), 40, 0.12, 0.5); sweep('bandpass', R(2500, 3500), R(1200, 1800), 0.12, 0.3, 1.5, 0, true, 0.05, 0.6); },
+    });
+  }
 
   return {
     unlock,

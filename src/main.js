@@ -22,6 +22,7 @@ import { modeTrack, SURVIVAL_LATE } from './loops.js';
 import { setAccent, loadAccent, onAccent, applyCss } from './accent.js';
 import { createAccentUI } from './view/accentui.js';
 import { createCustomUI } from './view/customui.js';
+import { LOOK, needsReload } from './theme.js';
 import { createCadence, showCadenceList } from './view/cadenceview.js';
 import { createModeTabs } from './view/modeui.js';
 import { movesetOf } from './movesets.js';
@@ -68,9 +69,22 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   createAccentUI(storage);
   createModeTabs(storage);
   // ---------- customisation: what each hand holds, and the colour ----------
-  let themeId = 'classic';
+  // the theme the page opened with paints the page too: colours, font, and GRASSLINE's own name
+  {
+    const root = document.documentElement; root.dataset.theme = LOOK.id;
+    for (const [k, v] of Object.entries(LOOK.css || {})) { if (k === 'color-scheme') root.style.colorScheme = v; else root.style.setProperty(k, v); }
+    if (LOOK.title) {
+      const h = document.querySelector('#menu h1') || document.querySelector('h1');
+      if (h) { h.replaceChildren(LOOK.title.text[0], Object.assign(document.createElement('span'), { textContent: LOOK.title.text[1] })); }
+      root.style.setProperty('--title-a', LOOK.title.colour); root.style.setProperty('--title-b', '#2f6b1a');
+      document.title = LOOK.title.text.join('');
+      const tag = document.querySelector('.presents'); if (tag) tag.textContent = '// SPEED · LEAF · KILL';
+    }
+  }
+  let themeId = LOOK.id;
+  let stepRun = 0, birdT = 3;
   const applyTheme = () => view.post.setTheme(themeId, { glow: settings.quality !== 'low' });
-  const customUI = createCustomUI({ storage, arms, onClose: () => hud.show('menu', true), onTheme: id => { themeId = id; applyTheme(); } });
+  const customUI = createCustomUI({ storage, arms, onClose: () => hud.show('menu', true), onTheme: id => { if (needsReload(themeId, id)) { location.reload(); return; } themeId = id; applyTheme(); } });
 
   // ---------- jukebox: each stage's own track, or one track for every stage ----------
   let jukebox = loadJukebox(storage);
@@ -456,6 +470,12 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     const vp = vanishPoint(heading);
     view.post.set(settings.quality === 'low' ? { blur: 0, aberr: 0 } : sl, vp);
     speedLines.update(dt, sl.lines, vp);
+    // footsteps on the theme's ground (grass, concrete; ink is silent), and birds in GRASSLINE's trees
+    if (mode === 'play' && world.state === 'running') {
+      const b = world.player.body, hs = Math.hypot(b.vel.x, b.vel.z);
+      if (b.onGround && hs > 2.5) { stepRun += hs * dt; if (stepRun > 2.4) { stepRun = 0; audio.play('step'); } } else stepRun = 1.6;
+    }
+    if (LOOK.sfx === 'grass' && (birdT -= dt) <= 0) { birdT = 4 + Math.random() * 9; if (mode === 'play' || mode === 'menu') audio.play('bird'); }
     view.render((mode === 'play' && world.state !== 'dead') || mode === 'replay' ? arms : null);
     requestAnimationFrame(frame);
   }

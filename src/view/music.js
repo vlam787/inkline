@@ -5,7 +5,17 @@
 // ornaments so it never repeats exactly.
 // Modes: 'menu' (the intro, filtered), 'play' (full song), 'pause' (muffled). setIntensity(0..1) opens
 // the bass filter, adds 16th hats and pushes the lead brighter as the player speeds up. setTrack(id) switches.
-import { TRACKS, chordsOf, trackById, kitOf } from '../tracks.js';
+import { TRACKS, chordsOf, trackById, kitOf as baseKit } from '../tracks.js';
+import { LOOK } from '../theme.js';
+
+// GRASSLINE plays every track on acoustic-sounding instruments instead: a soft round kick, brushes, a shaker,
+// a plucked wooden bass, marimba and breathy flute for the tunes, a warm pad, strummed chords, no braam,
+// wind instead of risers. Same songs, same tempo (so Cadence charts still fit), much less techno.
+const ORG = LOOK.music === 'organic';
+const kitOf = t => {
+  const k = baseKit(t);
+  return ORG ? { ...k, kick: 'soft', bass: 'wood', pad: 'warm', snare: 'brush', hat: 'shaker', arpWave: 'triangle', perc: 'shaker', braam: false, space: Math.max(0.24, k.space), swing: Math.max(0.08, k.swing) } : k;
+};
 
 const LOOKAHEAD = 0.15, BARS = 8;
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
@@ -42,11 +52,11 @@ export function createMusic(audio) {
     ctx = c;
     out = ctx.createGain(); out.gain.value = 0; out.connect(bus);
     muffle = ctx.createBiquadFilter(); muffle.type = 'lowpass'; muffle.frequency.value = 20000; muffle.connect(out);
-    const dsat = ctx.createWaveShaper(); dsat.curve = curve(1.8); dsat.oversample = '2x';
+    const dsat = ctx.createWaveShaper(); dsat.curve = ORG ? null : curve(1.8); dsat.oversample = '2x';
     drums = ctx.createGain(); drums.gain.value = 0.9; drums.connect(dsat).connect(muffle);
     pump = ctx.createGain(); pump.connect(muffle);           // sidechained: ducks on every kick
     synth = ctx.createGain(); synth.connect(pump);
-    drive = ctx.createWaveShaper(); drive.curve = curve(5); drive.oversample = '2x';
+    drive = ctx.createWaveShaper(); drive.curve = ORG ? curve(1.1) : curve(5); drive.oversample = '2x';
     bassF = ctx.createBiquadFilter(); bassF.type = 'lowpass'; bassF.frequency.value = 500; bassF.Q.value = 6;
     const bassG = ctx.createGain(); bassG.gain.value = 0.32;
     drive.connect(bassF).connect(bassG).connect(pump);
@@ -98,7 +108,11 @@ export function createMusic(audio) {
   }
   function duck(t) { pump.gain.cancelScheduledValues(t); pump.gain.setValueAtTime(0.15, t); pump.gain.linearRampToValueAtTime(1, t + STEP * 3); }
   function kickKit(t, v) {
-    if (K.kick === 'boom') {        // a long, low 808: a slow pitch fall and a tail that rings under the bar
+    if (K.kick === 'soft') {        // a felt-beater kick drum: round, short, no click
+      const o = osc('sine', 130, t, t + 0.3); o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(52, t + 0.08);
+      o.connect(env(t, 0.003, 0.85 * v, 0.03, 0.2)).connect(drums);
+      noiseSrc(t, t + 0.03).connect(filt('lowpass', 900)).connect(env(t, 0.001, 0.2 * v, 0, 0.025)).connect(drums);
+    } else if (K.kick === 'boom') {        // a long, low 808: a slow pitch fall and a tail that rings under the bar
       const o = osc('sine', 150, t, t + 1.1); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.12); o.frequency.exponentialRampToValueAtTime(34, t + 0.9);
       const sat = ctx.createWaveShaper(); sat.curve = curve(2.5);
       o.connect(sat).connect(env(t, 0.002, 1.0 * v, 0.15, 0.8)).connect(drums);
@@ -115,7 +129,11 @@ export function createMusic(audio) {
     duck(t);
   }
   function backbeat(t, v) {
-    if (K.snare === 'gated') {      // an 80s snare: noise into a big room, cut off hard
+    if (K.snare === 'brush') {      // brushes on a snare: a soft swish with a woody knock under it
+      const g = env(t, 0.012, 0.26 * v, 0.02, 0.16);
+      noiseSrc(t, t + 0.25).connect(filt('bandpass', 2600, 0.7)).connect(g); g.connect(drums); g.connect(verbIn);
+      const k = osc('triangle', 380, t, t + 0.08); k.frequency.exponentialRampToValueAtTime(300, t + 0.06); k.connect(env(t, 0.001, 0.22 * v, 0, 0.06)).connect(drums);
+    } else if (K.snare === 'gated') {      // an 80s snare: noise into a big room, cut off hard
       const g = env(t, 0.001, 0.55 * v, 0.16, 0.02);
       noiseSrc(t, t + 0.25).connect(filt('bandpass', 1800, 0.6)).connect(g); g.connect(drums); g.connect(verbIn);
       const b = osc('triangle', 190, t, t + 0.12); b.frequency.exponentialRampToValueAtTime(140, t + 0.1); b.connect(env(t, 0.001, 0.45 * v, 0, 0.1)).connect(drums);
@@ -136,11 +154,15 @@ export function createMusic(audio) {
     b.connect(env(t, 0.001, 0.4 * v, 0, 0.07)).connect(drums);
   }
   function snare(t, v = 1) {   // a tighter snare for rolls and the broken beat
+    if (ORG) { noiseSrc(t, t + 0.1).connect(filt('bandpass', 3000, 0.8)).connect(env(t, 0.006, 0.2 * v, 0, 0.07)).connect(drums); return; }
     noiseSrc(t, t + 0.15).connect(filt('bandpass', 2400, 0.8)).connect(env(t, 0.0005, 0.45 * v, 0, 0.1)).connect(drums);
     const b = osc('triangle', 240, t, t + 0.08); b.frequency.exponentialRampToValueAtTime(170, t + 0.05);
     b.connect(env(t, 0.001, 0.35 * v, 0, 0.05)).connect(drums);
   }
   function hat(t, v, open = false) {
+    if (K.hat === 'shaker') {       // seeds in a gourd: a soft rounded hiss
+      noiseSrc(t, t + (open ? 0.16 : 0.07)).connect(filt('bandpass', 5800, 1.2)).connect(env(t, 0.008, v * 0.7, 0, open ? 0.12 : 0.04)).connect(drums); return;
+    }
     if (K.hat === 'metal') {        // ringing metal ticks instead of hiss
       const g = env(t, 0.0005, v * 0.8, 0, open ? 0.2 : 0.03);
       for (const f of [5200, 7350, 8900]) osc('square', f, t, t + (open ? 0.24 : 0.05)).connect(filt('highpass', 6500)).connect(g);
@@ -149,6 +171,7 @@ export function createMusic(audio) {
     noiseSrc(t, t + (open ? 0.22 : 0.04)).connect(filt('highpass', 9000)).connect(env(t, 0.0005, v, 0, open ? 0.18 : 0.025)).connect(drums);
   }
   function ride(t, v) {
+    if (ORG) v *= 0.45;
     const g = env(t, 0.001, v, 0, 0.3);
     for (const f of [3150, 4770, 6210]) osc('square', f, t, t + 0.32).connect(filt('highpass', 7000)).connect(g);
     g.connect(drums);
@@ -163,14 +186,21 @@ export function createMusic(audio) {
     const g = env(t, 0.001, v, 0, 0.28); o.connect(g); g.connect(drums);
   }
   function crash(t, v) {
+    if (ORG) { const g = env(t, 0.05, v * 0.4, 0, 1.0); noiseSrc(t, t + 1.2, true).connect(filt('bandpass', 4500, 0.6)).connect(g); g.connect(verbIn); g.connect(drums); return; }
     const g = env(t, 0.002, v, 0, 1.2); noiseSrc(t, t + 1.4, true).connect(filt('highpass', 6000)).connect(g); g.connect(drums); g.connect(verbIn);
   }
   function impact(t) {
+    if (ORG) { tom(t, 90, 0.7); return; }   // a big low drum, not a sub drop
     const o = osc('sine', 90, t, t + 1.6); o.frequency.exponentialRampToValueAtTime(26, t + 1.4);
     o.connect(env(t, 0.003, 1.0, 0.05, 1.3)).connect(drums);
     noiseSrc(t, t + 0.6).connect(filt('lowpass', 700)).connect(env(t, 0.001, 0.5, 0, 0.5)).connect(drums);
   }
   function riser(t, dur, v) {
+    if (ORG) {   // wind picking up through the trees
+      const f = filt('lowpass', 400, 0.8); f.frequency.setValueAtTime(400, t); f.frequency.exponentialRampToValueAtTime(2200, t + dur);
+      const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v * 0.6, t + dur * 0.9); g.gain.linearRampToValueAtTime(0, t + dur + 0.2);
+      noiseSrc(t, t + dur + 0.25, true).connect(f).connect(g).connect(verbIn); return;
+    }
     const f = filt('bandpass', 300, 3); f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(7000, t + dur);
     const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + dur); g.gain.linearRampToValueAtTime(0, t + dur + 0.01);
     noiseSrc(t, t + dur + 0.02, true).connect(f).connect(g).connect(drums);
@@ -187,7 +217,11 @@ export function createMusic(audio) {
     osc('sine', mtof(m - 12), t, t + dur + 0.02).connect(env(t, 0.002, 0.42, Math.max(0, dur - 0.03), 0.02)).connect(pump);
   }
   function bassKit(m, t, dur) {
-    if (K.bass === 'reese') {       // wide detuned saws, a slow filter sweep: the drum & bass growl
+    if (K.bass === 'wood') {        // a plucked upright bass: a thumpy attack that dies away, never droning
+      const f = filt('lowpass', 650, 1.4), g = env(t, 0.004, 0.55, 0, Math.min(0.5, dur + 0.15));
+      osc('triangle', mtof(m), t, t + dur + 0.3).connect(f); osc('sine', mtof(m - 12), t, t + dur + 0.3).connect(f);
+      f.connect(g); g.connect(pump);
+    } else if (K.bass === 'reese') {       // wide detuned saws, a slow filter sweep: the drum & bass growl
       const f = filt('lowpass', 400 + 900 * intensity, 3); f.frequency.setValueAtTime(300, t); f.frequency.linearRampToValueAtTime(900 + 900 * intensity, t + dur * 0.6);
       const g = env(t, 0.01, 0.3, Math.max(0, dur - 0.04), 0.04);
       for (const d of [-22, -8, 8, 22]) osc('sawtooth', mtof(m - 12), t, t + dur + 0.05, d).connect(f);
@@ -210,6 +244,11 @@ export function createMusic(audio) {
   }
   function drone(m, t, dur, v) {
     if (K.pad === 'none') return;
+    if (K.pad === 'warm') {         // a soft organ-and-strings bed: sines and triangles, slow in, slow out
+      const f = filt('lowpass', 1300, 0.6), g = env(t, 1.2, v * 1.1, Math.max(0, dur - 2), 0.8);
+      for (const [mm, type, d] of [[m, 'triangle', -5], [m + 7, 'sine', 4], [m + 12, 'triangle', 0], [m + 16, 'sine', -3]]) osc(type, mtof(mm), t, t + dur + 0.2, d).connect(f);
+      f.connect(g); g.connect(synth); g.connect(verbIn); return;
+    }
     if (K.pad === 'choir') {        // breathy vowels: sines with a slow vibrato through a formant
       const f = filt('bandpass', 900, 2.5), g = env(t, 0.8, v * 1.3, Math.max(0, dur - 1.4), 0.6);
       for (const [mm, d] of [[m, -6], [m + 7, 5], [m + 12, 0]]) { const o = osc('triangle', mtof(mm), t, t + dur + 0.1, d); const lfo = osc('sine', 5, t, t + dur + 0.1), lg = ctx.createGain(); lg.gain.value = 6; lfo.connect(lg).connect(o.detune); o.connect(f); }
@@ -225,6 +264,20 @@ export function createMusic(audio) {
     f.connect(g); g.connect(synth); g.connect(verbIn);
   }
   function lead(m, t, dur, v, oct, echo = false) {
+    if (ORG) {
+      if (dur < 0.3) {   // marimba: a struck wooden bar, the bright overtone gone almost at once
+        const g = env(t, 0.002, v * 1.2, 0, 0.45);
+        osc('sine', mtof(m), t, t + 0.6).connect(g);
+        osc('sine', mtof(m) * 4, t, t + 0.08).connect(env(t, 0.001, v * 0.35, 0, 0.05)).connect(synth);
+        if (oct) osc('sine', mtof(m - 12), t, t + 0.6).connect(g);
+        g.connect(synth); g.connect(verbIn); if (echo) g.connect(delayIn); return;
+      }
+      // a wooden flute: a breathy sine with a slow vibrato that comes in late
+      const g = env(t, 0.05, v * 0.9, Math.max(0, dur - 0.1), 0.12), o = osc('sine', mtof(m + 12), t, t + dur + 0.2);
+      const lfo = osc('sine', 5.2, t, t + dur + 0.2), lg = ctx.createGain(); lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(9, t + Math.min(0.5, dur)); lfo.connect(lg).connect(o.detune);
+      o.connect(g); noiseSrc(t, t + dur + 0.1).connect(filt('bandpass', mtof(m + 12) * 2, 6)).connect(env(t, 0.03, v * 0.12, Math.max(0, dur - 0.1), 0.1)).connect(g);
+      g.connect(synth); g.connect(verbIn); if (echo) g.connect(delayIn); return;
+    }
     if (T.lead === 'pluck') {   // short, bright, glassy: a fast filter snap over two detuned squares
       const top = 3200 + 2400 * intensity, f = filt('lowpass', top, 4), g = env(t, 0.002, v * 1.1, 0, Math.min(0.35, dur * 0.9 + 0.05));
       f.frequency.setValueAtTime(top, t); f.frequency.exponentialRampToValueAtTime(700, t + Math.min(0.3, dur + 0.05));
@@ -253,6 +306,7 @@ export function createMusic(audio) {
     const g = env(t, 0.002, v, 0, 0.4); car.connect(g); g.connect(synth); g.connect(delayIn);
   }
   function pulse(m, t, v) {
+    if (ORG) { const g = env(t, 0.002, v * 0.8, 0, 0.12); osc('triangle', mtof(m), t, t + 0.15).connect(g); g.connect(synth); return; }
     const f = filt('lowpass', 2500, 4), g = env(t, 0.002, v, 0.01, 0.06);
     f.frequency.setValueAtTime(2500, t); f.frequency.exponentialRampToValueAtTime(400, t + 0.08);
     osc('sawtooth', mtof(m), t, t + 0.1).connect(f); f.connect(g).connect(synth);
@@ -263,6 +317,10 @@ export function createMusic(audio) {
     osc(K.arpWave, mtof(m), t, t + 0.1, 4).connect(f); f.connect(g); g.connect(synth); g.connect(delayIn);
   }
   function chordStab(notes, t, v) {   // dark detuned chord hit
+    if (ORG) {   // a strummed guitar-ish chord: each string a little after the last
+      notes.forEach((m, i) => { const tt = t + i * 0.018, g = env(tt, 0.002, v * 0.7, 0, 0.5); osc('triangle', mtof(m), tt, tt + 0.6).connect(filt('lowpass', 2400, 0.8)).connect(g); g.connect(synth); g.connect(verbIn); });
+      return;
+    }
     const f = filt('lowpass', 1600 + 1000 * intensity, 1.5), g = env(t, 0.003, v, 0.04, 0.12);
     for (const m of notes) for (const d of [-12, 12]) osc('sawtooth', mtof(m), t, t + 0.25, d).connect(f);
     f.connect(g); g.connect(synth); g.connect(verbIn);

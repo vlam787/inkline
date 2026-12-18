@@ -5,11 +5,12 @@ import * as THREE from 'three';
 import { makeChart, createRun, stepRun, laneX, LANE_W, accuracyOf, gradeOf, loadCadenceBest, saveCadenceBest } from '../sim/cadence.js';
 import { trackById } from '../tracks.js';
 import { accent, onAccent } from '../accent.js';
+import { LOOK } from '../theme.js';
 
 const SPEED = 16;          // m/s forward: how far apart notes are on the road per second
 const AHEAD = 4;           // s of notes shown ahead
 const EYE = 1.6;
-const PAPER = 0xe8e6e1, INK = 0x0d0c0b;
+const PAPER = LOOK.col.fog, INK = LOOK.col.ink;   // the theme's colours, like the rest of the game
 const NAMES = { perfect: 'PERFECT', great: 'GREAT', good: 'GOOD' };
 
 export function createCadence({ input, music, audio, storage, onExit }) {
@@ -26,12 +27,12 @@ export function createCadence({ input, music, audio, storage, onExit }) {
     camera = new THREE.PerspectiveCamera(70, 16 / 9, 0.05, 300);
     mats = {
       ink: new THREE.MeshBasicMaterial({ color: INK }),
-      road: new THREE.MeshBasicMaterial({ color: 0xd9d6cf }),
-      side: new THREE.MeshBasicMaterial({ color: 0x9a978f }),
+      road: new THREE.MeshBasicMaterial({ color: LOOK.col.top }),
+      side: new THREE.MeshBasicMaterial({ color: LOOK.world === 'forest' ? 0x5f9438 : LOOK.col.side }),
       red: new THREE.MeshBasicMaterial({ color: accent.num }),
       redGlow: new THREE.MeshBasicMaterial({ color: accent.num, transparent: true, opacity: 0.35, depthWrite: false }),
       outline: new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide }),
-      pale: new THREE.MeshBasicMaterial({ color: 0xf3efe6 }),
+      pale: new THREE.MeshBasicMaterial({ color: LOOK.col.white }),
       burst: new THREE.MeshBasicMaterial({ color: accent.num, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
     };
     onAccent(() => { for (const k of ['red', 'redGlow', 'burst']) mats[k].color.set(accent.hex); });

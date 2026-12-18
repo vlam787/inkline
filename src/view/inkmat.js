@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { accent } from '../accent.js';
+import { LOOK } from '../theme.js';
 
 // Liquid ink: near-black, a pale rim where the surface turns away from you, a soft moving sheen,
 // and (optionally) a slow wobble in the surface so it reads as liquid rather than plastic.
@@ -19,7 +20,7 @@ const NOISE = `
  * opts.fog: true to fade to the world fog (pass fogColor/near/far). opts.tint: base colour.
  */
 export function makeInkMaterial(opts = {}) {
-  const { wobble = 0, rim = 0.5, fog = false, tint = 0x0d0c0b, rimColor = 0xf3efe6, fogColor = 0xe8e6e1, fogNear = 60, fogFar = 260, freq = 3.0 } = opts;
+  const { wobble = 0, rim = 0.5, fog = false, tint = LOOK.enemy.tint, rimColor = LOOK.enemy.rim, fogColor = LOOK.col.fog, fogNear = 60, fogFar = 260, freq = 3.0 } = opts;
   return new THREE.ShaderMaterial({
     uniforms: {
       time: shared.time, wobble: { value: wobble }, freq: { value: freq }, rim: { value: rim },

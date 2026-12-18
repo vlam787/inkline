@@ -2,16 +2,17 @@ import * as THREE from 'three';
 import { COL } from './scene.js';
 import { cityLayout, wrapZ, CITY_SPAN } from './citylayout.js';
 import { accent, onAccent } from '../accent.js';
+import { LOOK } from '../theme.js';
 
 // The city around the course: ink towers fading into the haze, lit window grids, red neon edges and floor
 // bands, sign panels, streams of flying traffic, blinking roof beacons, and a giant wireframe hologram.
 // It all wraps along z around the player, so the city never ends however long the stage.
-const GOLD = 0xc9a45c;
+const GOLD = LOOK.col.gold;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function signAtlas() {
   const c = document.createElement('canvas'); c.width = c.height = 1024; const g = c.getContext('2d');
-  const paper = '#f3efe6', ink = '#0d0c0b';
+  const hx = c => `#${c.toString(16).padStart(6, '0')}`, paper = hx(LOOK.col.white), ink = hx(LOOK.col.cityInk);
   let red = accent.hex;
   const draw = () => {
   const cell = (i, draw) => { g.save(); g.translate((i % 2) * 512, (i >> 1) * 512); g.fillStyle = ink; g.fillRect(0, 0, 512, 512); draw(); g.restore(); };
@@ -30,8 +31,8 @@ function signAtlas() {
 
 const FOG = `uniform vec3 fogC; uniform float fogNear, fogFar;`;
 
-export function createCity(scene, { fogNear = 60, fogFar = 520 } = {}) {
-  const towers = cityLayout(7, 150);
+export function createCity(scene, { fogNear = 60, fogFar = 520, dense = false } = {}) {
+  const towers = cityLayout(7, dense ? 230 : 150);
   const root = new THREE.Group(); scene.add(root);
   const col = c => new THREE.Color(c);
   const common = { fogC: { value: col(COL.fog) }, fogNear: { value: fogNear }, fogFar: { value: fogFar }, time: { value: 0 } };
@@ -44,7 +45,7 @@ export function createCity(scene, { fogNear = 60, fogFar = 520 } = {}) {
   ig.setAttribute('aSize', new THREE.InstancedBufferAttribute(aSize, 3));
   ig.setAttribute('aSeed', new THREE.InstancedBufferAttribute(aSeed, 2));
   const towerMat = new THREE.ShaderMaterial({
-    uniforms: { ...common, inkC: { value: col(0x1a1918) }, paperC: { value: col(COL.fog) }, redC: { value: col(COL.red) }, goldC: { value: col(GOLD) }, whiteC: { value: col(COL.white) } },
+    uniforms: { ...common, inkC: { value: col(COL.cityInk) }, paperC: { value: col(COL.fog) }, redC: { value: col(COL.red) }, goldC: { value: col(GOLD) }, whiteC: { value: col(COL.white) } },
     vertexShader: `attribute vec3 aSize; attribute vec2 aSeed;
       varying vec3 vW; varying vec2 vFace; varying float vH, vNy, vWidth, vSeed, vNeon;
       void main(){

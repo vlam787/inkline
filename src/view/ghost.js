@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { TUNE } from '../sim/config.js';
 import { GF, ghostAt, ghostFlags, ghostPath } from '../sim/ghost.js';
 import { accent } from '../accent.js';
+import { LOOK } from '../theme.js';
 
 const GOLD = 0xc9a45c;
 const cGold = new THREE.Color(GOLD);
@@ -11,7 +12,7 @@ const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 
 export function createGhostView(scene) {
   const mat = new THREE.MeshBasicMaterial({ color: accent.num, transparent: true, opacity: 0.42, fog: false });
-  const steel = new THREE.MeshBasicMaterial({ color: 0x0d0c0b, transparent: true, opacity: 0.6, fog: false });   // ink-black blades read against the pale world
+  const steel = new THREE.MeshBasicMaterial({ color: LOOK.col.ink, transparent: true, opacity: 0.6, fog: false });   // ink-black blades read against the pale world
   const root = new THREE.Group(); root.visible = false; scene.add(root);
 
   // ---------- rig: every joint is a group; limbs hang along -y from their joint ----------

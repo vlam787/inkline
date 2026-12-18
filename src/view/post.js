@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LOOK, themeById } from '../theme.js';
 
 // The finishing pass. The world is drawn into an off-screen image, then:
 // - Speed blur (both themes): smeared toward the point you are heading for (a zoom blur that leaves the
@@ -14,11 +15,11 @@ export function createPost(renderer) {
       tDiffuse: { value: rt.texture }, tDepth: { value: rt.depthTexture }, center: { value: new THREE.Vector2(0.5, 0.5) },
       blur: { value: 0 }, aberr: { value: 0 }, aspect: { value: 1 }, texel: { value: new THREE.Vector2(1, 1) },
       theme: { value: 0 }, glow: { value: 1 }, near: { value: 0.1 }, far: { value: 1000 }, time: { value: 0 }, px: { value: 1 },
-      inkCol: { value: new THREE.Color(0x15151c) }, fadeFrom: { value: 90 }, fadeTo: { value: 330 },
+      inkCol: { value: new THREE.Color(LOOK.col.postInk) }, airCol: { value: new THREE.Vector3(...LOOK.air) }, grade: { value: LOOK.grade }, fadeFrom: { value: 90 }, fadeTo: { value: 330 },
     },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: `uniform sampler2D tDiffuse, tDepth; uniform vec2 center, texel; uniform float blur, aberr, aspect, theme, glow, near, far, time, px, fadeFrom, fadeTo;
-      uniform vec3 inkCol; varying vec2 vUv;
+      uniform vec3 inkCol, airCol; uniform float grade; varying vec2 vUv;
       float lin(vec2 uv){ float d = texture2D(tDepth, uv).x; return near * far / (far - d * (far - near)); }
       float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       void main(){
@@ -56,10 +57,10 @@ export function createPost(renderer) {
           c *= 1.0 - (occ / 10.0) * 0.55 * (1.0 - smoothstep(fadeFrom, fadeTo, dc));
           // air: near things warm, far things cool into a blue-grey haze, the sky coolest
           float air = smoothstep(8.0, 300.0, dc);
-          c = mix(c * vec3(1.04, 1.0, 0.95), mix(c, vec3(0.72, 0.77, 0.86), 0.35), air);
+          c = mix(c * mix(vec3(1.0), vec3(1.04, 1.0, 0.95), grade), mix(c, airCol, 0.35), air);
           // the sky (and the painted skyline on it): a warm glow low down, cooling toward the top of the view
           float sky = step(far * 0.6, dc);
-          c *= mix(vec3(1.0), mix(vec3(1.03, 0.95, 0.86), vec3(0.8, 0.86, 0.97), smoothstep(0.38, 1.0, vUv.y)), sky);
+          c *= mix(vec3(1.0), mix(vec3(1.03, 0.95, 0.86), vec3(0.8, 0.86, 0.97), smoothstep(0.38, 1.0, vUv.y)), sky * grade);
           c = mix(c, inkCol, edge * 0.9);
           // the accent glows: gather strongly coloured light from a ring around the pixel
           if (glow > 0.5) {
@@ -76,9 +77,9 @@ export function createPost(renderer) {
           }
           // printed-page grade: a gentle S-curve, inky blue in the shadows, warm paper in the highlights
           float l = dot(c, vec3(0.299, 0.587, 0.114));
-          c = mix(c, c * c * (3.0 - 2.0 * c), 0.3);
-          c = mix(c, c * vec3(0.86, 0.9, 1.08), (1.0 - smoothstep(0.0, 0.45, l)) * 0.5);
-          c *= mix(vec3(1.0), vec3(1.03, 1.0, 0.94), smoothstep(0.55, 1.0, l));
+          c = mix(c, c * c * (3.0 - 2.0 * c), 0.3 * grade);
+          c = mix(c, c * vec3(0.86, 0.9, 1.08), (1.0 - smoothstep(0.0, 0.45, l)) * 0.5 * grade);
+          c *= mix(vec3(1.0), vec3(1.03, 1.0, 0.94), smoothstep(0.55, 1.0, l) * grade);
           c *= 1.0 - 0.22 * smoothstep(0.45, 1.1, r);
           c += (hash(floor(vUv / texel / max(px, 1.0)) + fract(time) * 61.0) - 0.5) * 0.035;
         }
@@ -101,8 +102,8 @@ export function createPost(renderer) {
       mat.uniforms.center.value.set(center.x, center.y);
       moving = look.blur > 0.01 || look.aberr > 0.01;
     },
-    /** 'classic' or 'enhanced'; glow off on low quality */
-    setTheme(id, { glow = true } = {}) { theme = id === 'enhanced' ? 1 : 0; mat.uniforms.theme.value = theme; mat.uniforms.glow.value = glow ? 1 : 0; },
+    /** a theme id (theme.js): Theme 1 draws plain, the rest ink their outlines; glow off on low quality */
+    setTheme(id, { glow = true } = {}) { theme = themeById(id).post; mat.uniforms.theme.value = theme; mat.uniforms.glow.value = glow ? 1 : 0; },
     /** how far the outlines reach: start thinning and gone by (metres), from the fog */
     setFade(from, to) { mat.uniforms.fadeFrom.value = from; mat.uniforms.fadeTo.value = to; },
     /** draws the scene (finished as the theme and speed ask) to the screen */

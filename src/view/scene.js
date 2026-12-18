@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createCity } from './city.js';
+import { createForest } from './forest.js';
 import { createPost } from './post.js';
 import { crackTexture, createRubble } from './rubble.js';
 import { gateFrame } from './gateframe.js';
@@ -10,15 +11,17 @@ import { renderPos } from '../sim/world.js';
 import { TUNE } from '../sim/config.js';
 import { makeInkMaterial, makeGlow, tickInk } from './inkmat.js';
 import { accent, onAccent } from '../accent.js';
+import { LOOK } from '../theme.js';
 
 // Modern ink: a cool off-white world of concrete slabs and monoliths, black liquid ink, and one accent
 // colour (red) for eyes, cores and the exit.
+// (the theme picked in Customisation repaints all of it: see theme.js)
 export const COL = {
-  ink: 0x0d0c0b, white: 0xf3efe6, top: 0xeeece7, side: 0x9a978f, under: 0x2a2927,
-  fog: 0xe8e6e1, get red() { return accent.num; }, wash: 0xb5b2ab, spire: 0x8a8781,
+  ...LOOK.col, get red() { return accent.num; },
   // kept for older callers
-  get gold() { return accent.num; }, teal: 0x5a5856, paper: 0xe8e6e1, shade: 0x9a978f, dark: 0x2a2927,
+  get gold() { return accent.num; }, paper: LOOK.col.fog, shade: LOOK.col.side, dark: LOOK.col.under,
 };
+const rgbOf = c => `${(c >> 16) & 255},${(c >> 8) & 255},${c & 255}`;
 export const BEAT = 2;
 const FOG_NEAR = 60, FOG_FAR = 260;
 
@@ -132,6 +135,25 @@ function octaEdges(r, sy, sz) {
 }
 
 // ---------- enemies: ink given shape, one red eye ----------
+// GRASSLINE: every enemy grows from the forest floor: a crown of leaves and a sprig on top, and moss
+// creatures stay ink-dark green (the palette does that), so they still read against the grass and sky
+const LEAF = { mat: null, geo: null, stem: null };
+function sprout(body, type) {
+  LEAF.mat ??= [0x5f9438, 0x7fb446, 0x3f6a28].map(c => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }));
+  LEAF.geo ??= new THREE.SphereGeometry(1, 8, 6).scale(0.16, 0.035, 0.07).translate(0.15, 0, 0);
+  LEAF.stem ??= new THREE.MeshBasicMaterial({ color: 0x5a3f26 });
+  const box = new THREE.Box3().setFromObject(body), top = Number.isFinite(box.max.y) ? box.max.y : 0.6;
+  const big = type === 'warden' || type === 'brute' || type === 'mirror' ? 1.8 : type === 'mite' ? 0.7 : 1;
+  const crown = new THREE.Group(); crown.name = 'leaves'; crown.position.y = top - 0.04; crown.scale.setScalar(big);
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, 0.16, 5), LEAF.stem); stem.position.y = 0.08; crown.add(stem);
+  for (let i = 0; i < 6; i++) {
+    const leaf = new THREE.Mesh(LEAF.geo, LEAF.mat[i % 3]);
+    leaf.position.y = i < 2 ? 0.16 : 0.02; leaf.rotation.set(0, i * 2.4 + 0.3, i < 2 ? -0.7 : -0.25 - (i % 2) * 0.2);
+    crown.add(leaf);
+  }
+  body.add(crown);
+}
+
 function makeEnemy(type, M) {
   const g = new THREE.Group();
   const body = new THREE.Group(); body.name = 'body'; g.add(body);
@@ -269,6 +291,7 @@ function makeEnemy(type, M) {
       const so = new THREE.Mesh(new THREE.OctahedronGeometry(0.15, 0), M.hull); so.scale.copy(sh.scale); so.position.copy(sh.position); halo.add(so);
     }
   }
+  if (LOOK.world === 'forest') sprout(body, type);
   return g;
 }
 
@@ -278,7 +301,7 @@ const mistTex = seed => canvasTex(512, 128, (g, w, h) => {
   for (let k = 0; k < 14; k++) {
     const x = 60 + r() * 390, y = 50 + r() * 40, rx = 60 + r() * 110, ry = 10 + r() * 16;
     const gr = g.createRadialGradient(x, y, 0, x, y, rx);
-    gr.addColorStop(0, 'rgba(250,249,246,.8)'); gr.addColorStop(0.6, 'rgba(232,230,225,.4)'); gr.addColorStop(1, 'rgba(232,230,225,0)');
+    gr.addColorStop(0, `rgba(${LOOK.mist},.8)`); gr.addColorStop(0.6, `rgba(${LOOK.mist},.4)`); gr.addColorStop(1, `rgba(${LOOK.mist},0)`);
     g.save(); g.translate(x, y); g.scale(1, ry / rx); g.translate(-x, -y); g.fillStyle = gr; g.beginPath(); g.arc(x, y, rx, 0, Math.PI * 2); g.fill(); g.restore();
   }
 });
@@ -292,7 +315,7 @@ const bloomTex = seed => canvasTex(512, 512, (g, w) => {
     const x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d * 0.8;
     const gr = g.createRadialGradient(x, y, 0, x, y, rad);
     const al = 0.05 + r() * 0.1;
-    gr.addColorStop(0, `rgba(13,12,11,${al})`); gr.addColorStop(1, 'rgba(13,12,11,0)');
+    gr.addColorStop(0, `rgba(${LOOK.bloom},${al})`); gr.addColorStop(1, `rgba(${LOOK.bloom},0)`);
     g.fillStyle = gr; g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.fill();
   }
 });
@@ -302,11 +325,23 @@ function skylineTex(seed, tone, density) {
   return canvasTex(2048, 512, (g, w, h) => {
     let s = seed; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
     const gr = g.createLinearGradient(0, h * 0.05, 0, h);
-    gr.addColorStop(0, `rgba(${tone},${tone},${tone - 2},0.95)`);
-    gr.addColorStop(0.5, `rgba(${tone + 50},${tone + 50},${tone + 46},0.55)`);
-    gr.addColorStop(0.88, 'rgba(232,230,225,0)');
+    // the skyline's own shade of the theme: the far towers (or hills) a step lighter than the near ones
+    const k = (tone - 140) / 60, mix = (a, b, f) => rgbOf(a).split(',').map((v, i) => Math.round(+v + (rgbOf(b).split(',')[i] - v) * f)).join(',');
+    gr.addColorStop(0, `rgba(${mix(COL.spire, COL.wash, 0.5 + k * 0.5)},0.95)`);
+    gr.addColorStop(0.5, `rgba(${mix(COL.wash, COL.fog, 0.4)},0.55)`);
+    gr.addColorStop(0.88, `rgba(${rgbOf(COL.fog)},0)`);
     g.fillStyle = gr;
     let x = 0;
+    if (LOOK.skyline === 'trees') {   // a forest edge: rounded canopies on short trunks, the odd tall pine
+      while (x < w) {
+        const cw = 30 + r() * 70, ch = h * (0.25 + Math.pow(r(), 1.4) * 0.5), top = h - ch;
+        g.fillRect(x + cw * 0.45, top + ch * 0.35, cw * 0.1, ch * 0.65);
+        if (r() < 0.3) { g.beginPath(); g.moveTo(x, h * 0.92); g.lineTo(x + cw / 2, top - 30); g.lineTo(x + cw, h * 0.92); g.fill(); }
+        else for (let b = 0; b < 5; b++) { g.beginPath(); g.arc(x + cw * (0.2 + r() * 0.6), top + ch * (0.1 + r() * 0.35), cw * (0.22 + r() * 0.18), 0, Math.PI * 2); g.fill(); }
+        x += cw * (0.55 + r() * 0.4);
+      }
+      return;
+    }
     while (x < w) {
       const bw = 14 + r() * 60 * (1.4 - density), bh = h * (0.18 + Math.pow(r(), 1.6) * 0.7), gap = r() < 0.3 ? r() * 30 : 0;
       const top = h - bh;
@@ -316,7 +351,7 @@ function skylineTex(seed, tone, density) {
       g.fill();
       if (r() < 0.15) g.fillRect(x + bw / 2 - 1, top - 40 * r() - 10, 2, 50);   // mast
       const fill = g.fillStyle;
-      if (r() < 0.55) for (let wy = top + 6; wy < h * 0.8; wy += 7) for (let wx = x + 3; wx < x + bw - 3; wx += 6) if (r() < 0.22) { g.fillStyle = r() < 0.08 ? `rgba(${accent.rgb},.85)` : 'rgba(201,164,92,.7)'; g.fillRect(wx, wy, 2, 3); }
+      if (r() < 0.55) for (let wy = top + 6; wy < h * 0.8; wy += 7) for (let wx = x + 3; wx < x + bw - 3; wx += 6) if (r() < LOOK.windows) { g.fillStyle = r() < 0.08 ? `rgba(${accent.rgb},.85)` : 'rgba(201,164,92,.7)'; g.fillRect(wx, wy, 2, 3); }
       if (r() < 0.25) { g.fillStyle = `rgba(${accent.rgb},.8)`; g.fillRect(r() < 0.5 ? x : x + bw - 2, top, 2, bh * 0.7); }
       g.fillStyle = fill;
       x += bw + gap;
@@ -355,7 +390,7 @@ export function createScene(canvas) {
     red: makeGlow(COL.red), glow: makeGlow(COL.red),
     liquid: makeInkMaterial({ wobble: 0.06, freq: 2.2 }), solid: makeInkMaterial({ rim: 0.6 }),
     outline: new THREE.MeshBasicMaterial({ color: COL.red, side: THREE.BackSide, fog: false }),
-    bonus: new THREE.MeshBasicMaterial({ color: 0xf2d28a, fog: false }),
+    bonus: new THREE.MeshBasicMaterial({ color: COL.bonus, fog: false }),
     plate: new THREE.MeshBasicMaterial({ color: COL.white, side: THREE.DoubleSide }),
     shadow: new THREE.MeshBasicMaterial({ color: COL.ink, transparent: true, opacity: 0.28, depthWrite: false }),
     rimInk: new LineMaterial({ color: COL.ink, linewidth: 5 }), rimRed: new LineMaterial({ color: COL.red, linewidth: 2.5 }),
@@ -366,7 +401,7 @@ export function createScene(canvas) {
   const skyRoot = new THREE.Group(); scene.add(skyRoot);
   const skyTex = canvasTex(4, 512, (g, w, h) => {
     const gr = g.createLinearGradient(0, 0, 0, h);
-    [[0, '#c9c7c2'], [0.3, '#dedcd7'], [0.5, '#f0eeea'], [0.56, '#e8e6e1'], [1, '#cfcdc8']].forEach(([k, c]) => gr.addColorStop(k, c));
+    [0, 0.3, 0.5, 0.56, 1].forEach((k, i) => gr.addColorStop(k, LOOK.sky[i]));
     g.fillStyle = gr; g.fillRect(0, 0, w, h);
   });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 24, 16), new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, depthWrite: false }));
@@ -397,7 +432,8 @@ export function createScene(canvas) {
     scene.add(s); mists.push(s);
   }
   // the city around the course (towers, neon, traffic, hologram): see city.js
-  const city = createCity(scene, { fogNear: 70, fogFar: 560 });
+  // (GRASSLINE grows a forest there instead; Concrete Jungle packs the towers in tighter)
+  const city = LOOK.world === 'forest' ? createForest(scene, { fogNear: 70, fogFar: 560 }) : createCity(scene, { fogNear: 70, fogFar: 560, dense: LOOK.world === 'concrete' });
 
   // the bottomless pit: a sea of mist with slow ink swirls
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), new THREE.ShaderMaterial({
@@ -409,8 +445,8 @@ export function createScene(canvas) {
         vec2 p = vW.xz * 0.03;
         float n = noise(p + vec2(time * 0.02, 0.0)) + 0.5 * noise(p * 2.7 - vec2(0.0, time * 0.04));
         float swirl = sin(n * 9.0 + time * 0.4);
-        vec3 c = mix(vec3(0.92, 0.915, 0.9), vec3(0.68, 0.675, 0.66), smoothstep(0.3, 1.1, n * 0.8));
-        c = mix(c, vec3(0.08, 0.075, 0.07), smoothstep(0.92, 0.995, swirl) * 0.5);
+        vec3 c = mix(vec3(${LOOK.sea[0].join(', ')}), vec3(${LOOK.sea[1].join(', ')}), smoothstep(0.3, 1.1, n * 0.8));
+        c = mix(c, vec3(${LOOK.sea[2].join(', ')}), smoothstep(0.92, 0.995, swirl) * 0.5);
         c = mix(c, fogColor, smoothstep(100.0, 600.0, length(cameraPosition.xz - vW.xz)));
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
