@@ -3,7 +3,7 @@ import { fixedSteps, resetAccumulator } from './physics.js';
 import { createPlayer, updatePlayer } from './player.js';
 import { createEnemy, canStrike, updateEnemies, updateProjectiles } from './enemies.js';
 import { medalFor, loadBest, saveBest } from './run.js';
-import { createRecorder, recordGhost, finishGhost, loadGhost, saveGhost } from './ghost.js';
+import { GF, createRecorder, recordGhost, finishGhost, loadGhost, saveGhost } from './ghost.js';
 import { createStyle, updateStyle } from './style.js';
 
 const PRESS = ['jumpPressed', 'strikePressed', 'dashPressed', 'slamPressed', 'grapplePressed'];
@@ -87,7 +87,14 @@ export function stepWorld(world, input, frameDt) {
     const bonusKills = evs.filter(e => e.type === 'kill' && e.enemy.bonus).length + evs.filter(e => e.type === 'slamLand').reduce((n, e) => n + e.kills.filter(k => k.bonus).length, 0);
     if (bonusKills) { world.time = Math.max(0, world.time - TUNE.bonusTime * bonusKills); evs.push({ type: 'bonus', count: bonusKills }); }
     const pos = world.player.body.pos;
-    recordGhost(world.rec, world.elapsed, world.time, pos);
+    const P = world.player, fw = stepIn.forward;
+    let gf = (P.body.onGround ? GF.ground : 0) | (P.dash ? GF.dash : 0) | (P.lunge ? GF.lunge : 0) | (P.slamming ? GF.slam : 0) | (P.grapple ? GF.grapple : 0);
+    for (const e of evs) {
+      if (e.type === 'kill') gf |= GF.kill | (e.enemy.bonus ? GF.bonus : 0);
+      if (e.type === 'slamLand' && e.kills.length) gf |= GF.kill | (e.kills.some(k => k.bonus) ? GF.bonus : 0);
+      if (e.type === 'airJump') gf |= GF.airJump;
+    }
+    recordGhost(world.rec, world.elapsed, world.time, pos, Math.atan2(fw.x, fw.z), gf);
     const bv = world.player.body.vel;
     evs.push(...updateStyle(world.style, evs, Math.hypot(bv.x, bv.z), h));
     world.projectiles.push(...updateEnemies(world.enemies, pos, world.blocks, h));
@@ -101,7 +108,7 @@ export function stepWorld(world, input, frameDt) {
         const medal = medalFor(world.time, world.level.medals);
         const improved = saveBest(world.level.id, world.time, medal, world.storage);
         if (improved || !world.best || world.time < world.best.time) world.best = { time: world.time, medal };
-        world.rec.next = 0; recordGhost(world.rec, world.elapsed, world.time, pos);   // always end the ghost at the gate
+        world.rec.next = 0; recordGhost(world.rec, world.elapsed, world.time, pos, Math.atan2(stepIn.forward.x, stepIn.forward.z), GF.ground);   // always end the ghost at the gate
         const ghost = finishGhost(world.rec, world.time);
         if (saveGhost(world.level.id, ghost, world.storage)) world.ghost = loadGhost(world.level.id, world.storage);
         else if (!world.storage && (!world.ghost || ghost.time < world.ghost.time)) world.ghost = ghost;   // no storage: keep it for this session

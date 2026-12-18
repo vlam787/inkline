@@ -1,34 +1,41 @@
-// Ghost runs: your best run on each level, recorded as a path and replayed next to you.
-// Samples are [elapsed, clock, x, y, z] at GHOST_HZ. `elapsed` is real run time (for playback);
-// `clock` is the timer you see (bonus kills take time off it), used for the ahead/behind readout.
+// Ghost runs: your best run on each level, recorded and replayed next to you.
+// v2 samples are [elapsed, clock, x, y, z, yaw, flags] at GHOST_HZ (v1 ghosts had no yaw/flags).
+// `elapsed` is real run time (for playback); `clock` is the timer you see (bonus kills take time off it).
 export const GHOST_HZ = 30;
-const STRIDE = 5;
+/** what the runner was doing; kill/bonus are "happened since the last sample" */
+export const GF = { ground: 1, dash: 2, lunge: 4, slam: 8, grapple: 16, kill: 32, bonus: 64, airJump: 128 };
 const r2 = v => Math.round(v * 100) / 100;
+const STICKY = GF.kill | GF.bonus | GF.airJump;
 
-export function createRecorder() { return { f: [], next: 0 }; }
+export function createRecorder() { return { f: [], next: 0, pend: 0 }; }
 
-export function recordGhost(rec, elapsed, clock, pos) {
+export function recordGhost(rec, elapsed, clock, pos, yaw = 0, flags = 0) {
+  rec.pend |= flags & STICKY;
   if (elapsed + 1e-9 < rec.next) return;
-  rec.f.push(r2(elapsed), r2(clock), r2(pos.x), r2(pos.y), r2(pos.z));
+  rec.f.push(r2(elapsed), r2(clock), r2(pos.x), r2(pos.y), r2(pos.z), r2(yaw), (flags & ~STICKY) | rec.pend);
+  rec.pend = 0;
   rec.next += 1 / GHOST_HZ;
 }
 
 /** Freeze a recording into a ghost (call on finish, with the final clock time). */
-export function finishGhost(rec, time) { return { v: 1, time, n: rec.f.length / STRIDE, f: rec.f.slice() }; }
+export function finishGhost(rec, time) { return { v: 2, time, stride: 7, n: rec.f.length / 7, f: rec.f.slice() }; }
 
-const S = (g, i, k) => g.f[i * STRIDE + k];
+const S = (g, i, k) => (k < g.stride ? g.f[i * g.stride + k] : 0);
+const angLerp = (a, b, t) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * t; };
 
-/** Where the ghost is `elapsed` seconds into its run; `done` once it has finished. */
+/** Where the ghost is `elapsed` seconds into its run, which way it faces, and what it was doing (sample index i). */
 export function ghostAt(g, elapsed) {
   const n = g.n;
-  if (elapsed >= S(g, n - 1, 0)) return { x: S(g, n - 1, 2), y: S(g, n - 1, 3), z: S(g, n - 1, 4), done: true };
+  if (elapsed >= S(g, n - 1, 0)) return { x: S(g, n - 1, 2), y: S(g, n - 1, 3), z: S(g, n - 1, 4), yaw: S(g, n - 1, 5), flags: S(g, n - 1, 6), i: n - 1, done: true };
   let i = Math.max(0, Math.min(n - 2, Math.floor(elapsed * GHOST_HZ)));
   while (i > 0 && S(g, i, 0) > elapsed) i--;
   while (i < n - 2 && S(g, i + 1, 0) <= elapsed) i++;
   const t0 = S(g, i, 0), t1 = S(g, i + 1, 0), a = t1 > t0 ? Math.max(0, Math.min(1, (elapsed - t0) / (t1 - t0))) : 0;
   const L = k => S(g, i, k) + (S(g, i + 1, k) - S(g, i, k)) * a;
-  return { x: L(2), y: L(3), z: L(4), done: false };
+  return { x: L(2), y: L(3), z: L(4), yaw: angLerp(S(g, i, 5), S(g, i + 1, 5), a), flags: S(g, i, 6), i, done: false };
 }
+/** Flags of sample i (for scanning events between two playback points). */
+export const ghostFlags = (g, i) => S(g, i, 6);
 
 /**
  * How you compare with the ghost at this spot: find the ghost sample nearest to you (searching
@@ -54,8 +61,10 @@ export function loadGhost(id, storage) {
     const raw = storage && storage.getItem(key(id));
     if (!raw) return null;
     const g = JSON.parse(raw);
-    if (!g || g.v !== 1 || !Array.isArray(g.f) || g.f.length < STRIDE * 2 || typeof g.time !== 'number') return null;
-    g.n = Math.floor(g.f.length / STRIDE);
+    if (!g || !Array.isArray(g.f) || typeof g.time !== 'number') return null;
+    g.stride = g.v === 2 ? 7 : g.v === 1 ? 5 : 0;
+    if (!g.stride || g.f.length < g.stride * 2) return null;
+    g.n = Math.floor(g.f.length / g.stride);
     return g;
   } catch { return null; }
 }
@@ -64,7 +73,7 @@ export function saveGhost(id, g, storage) {
   try {
     const cur = loadGhost(id, storage);
     if (cur && cur.time <= g.time) return false;
-    storage.setItem(key(id), JSON.stringify({ v: 1, time: g.time, f: g.f }));
+    storage.setItem(key(id), JSON.stringify({ v: g.v || 2, time: g.time, f: g.f }));
     return true;
   } catch { return false; }
 }

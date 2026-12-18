@@ -62,3 +62,51 @@ test('finishing a level records a ghost that follows the run and is reloaded on 
   const end = ghostAt(g, 1e9), gate = l.gate;
   assert.ok(end.z < gate.max[2] + 2 && end.z > gate.min[2] - 2, `end z ${end.z}`);
 });
+
+import { GF, ghostFlags } from '../src/sim/ghost.js';
+
+test('ghost samples carry look direction and action flags; a kill between samples is not lost', () => {
+  const r = createRecorder();
+  for (let i = 0; i <= 120; i++) {
+    const t = i / 120;
+    const flags = (t < 0.5 ? GF.ground : 0) | (i === 61 ? GF.kill | GF.bonus : 0) | (t > 0.7 ? GF.dash : 0);
+    recordGhost(r, t, t, { x: 0, y: 1, z: -t }, 1.25, flags);
+  }
+  const g = finishGhost(r, 1);
+  const a = ghostAt(g, 0.2), b = ghostAt(g, 0.9);
+  assert.ok(Math.abs(a.yaw - 1.25) < 0.01, `yaw ${a.yaw}`);
+  assert.ok(a.flags & GF.ground); assert.ok(!(a.flags & GF.dash));
+  assert.ok(b.flags & GF.dash); assert.ok(!(b.flags & GF.ground));
+  let kills = 0, bonus = 0;
+  for (let i = 0; i < g.n; i++) { const f = ghostFlags(g, i); if (f & GF.kill) kills++; if (f & GF.bonus) bonus++; }
+  assert.equal(kills, 1); assert.equal(bonus, 1);
+});
+
+test('yaw interpolates the short way round', () => {
+  const r = createRecorder();
+  recordGhost(r, 0, 0, { x: 0, y: 0, z: 0 }, 3.1);
+  recordGhost(r, 1 / GHOST_HZ, 0, { x: 0, y: 0, z: 0 }, -3.1);
+  const g = finishGhost(r, 0.1);
+  const y = ghostAt(g, 0.5 / GHOST_HZ).yaw;
+  assert.ok(Math.abs(Math.abs(y) - Math.PI) < 0.05, `yaw ${y}`);
+});
+
+test('old position-only ghosts still load and play', () => {
+  const s = mem();
+  const f = []; for (let i = 0; i < 30; i++) f.push(i / 30, i / 30, 0, 1, -i);
+  s.setItem('inkline.ghost.old', JSON.stringify({ v: 1, time: 1, f }));
+  const g = loadGhost('old', s);
+  assert.ok(g);
+  const p = ghostAt(g, 0.5);
+  assert.ok(Math.abs(p.z - -15) < 0.5); assert.equal(p.flags, 0);
+});
+
+test('a real level run records ground, kill and action flags', () => {
+  const s = mem();
+  const l = structuredClone(LEVELS[1]);
+  runRoute(l, l.route, { storage: s });
+  const g = loadGhost(l.id, s);
+  let seen = 0;
+  for (let i = 0; i < g.n; i++) seen |= ghostFlags(g, i);
+  for (const k of ['ground', 'kill', 'lunge', 'dash']) assert.ok(seen & GF[k], `never saw ${k}`);
+});
