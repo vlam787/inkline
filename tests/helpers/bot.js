@@ -191,6 +191,11 @@ export function runRoute(level, route, { maxTime = 120, debug = false, storage }
       if (!land || land.top < goalTop - 3) inp.jumpPressed = true;   // only if this arc won't come down anywhere useful
     }
 
+    // a reflex, like a player's: a shot about to hit you gets deflected (it just shatters unless you face its shooter)
+    if (!inp.deflectPressed && p.deflectCd <= 0 && w.projectiles.some(pr => !pr.reflected &&
+        Math.hypot(pr.pos.x - pos.x, pr.pos.y - pos.y, pr.pos.z - pos.z) < TUNE.deflectRadius * 0.9 &&
+        (pr.vel.x * (pos.x - pr.pos.x) + pr.vel.y * (pos.y - pr.pos.y) + pr.vel.z * (pos.z - pr.pos.z)) > 0)) inp.deflectPressed = true;
+
     const hadRope = !!p.grapple;
     if (debug && p.grapple && Math.round(w.time * 120) % 6 === 0) log.push(`${w.time.toFixed(2)} rope len=${p.grapple.len.toFixed(1)} pos=${pos.x.toFixed(1)},${pos.y.toFixed(1)},${pos.z.toFixed(1)} v=${b.vel.x.toFixed(1)},${b.vel.y.toFixed(1)},${b.vel.z.toFixed(1)} fwd=${inp.forward.x.toFixed(2)},${inp.forward.z.toFixed(2)} mv=${inp.move.x.toFixed(2)},${inp.move.z.toFixed(2)}`);
     const evs = stepWorld(w, inp, h);

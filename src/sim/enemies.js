@@ -67,11 +67,12 @@ const angleDeg = (a, b) => {
  * Move projectiles in place; drop ones that hit walls or expire.
  * deflect = { active, forward, enemies }: while active, a shot that reaches you is caught. If you face
  * roughly toward its shooter it flies back, homing, and kills it; otherwise it just shatters.
- * Returns { hitPlayer, kills: enemies killed by returned shots, parried: positions of shattered shots }.
+ * Returns { hitPlayer, kills: enemies killed by returned shots, parried: positions of shattered shots,
+ *   caught: how many shots the deflect caught this step (sent back or shattered) }.
  */
 export function updateProjectiles(list, playerPos, blocks, h, deflect = null) {
   let hitPlayer = false;
-  const kills = [], parried = [];
+  const kills = [], parried = []; let caught = 0;
   for (let i = list.length - 1; i >= 0; i--) {
     const pr = list[i];
     if (pr.reflected) {
@@ -90,6 +91,7 @@ export function updateProjectiles(list, playerPos, blocks, h, deflect = null) {
       if (Math.hypot(pr.pos.x - playerPos.x, pr.pos.y - cy, pr.pos.z - playerPos.z) <= TUNE.deflectRadius) {
         const shooter = (deflect.enemies || []).find(e => e.id === pr.from && e.alive);
         const aim = shooter && { x: shooter.pos.x - playerPos.x, y: shooter.pos.y - playerPos.y, z: shooter.pos.z - playerPos.z };
+        caught++;
         if (shooter && angleDeg(deflect.forward, aim) <= TUNE.deflectConeDeg) { pr.reflected = true; pr.target = shooter; pr.age = 0; }
         else { parried.push({ ...pr.pos }); list.splice(i, 1); }
         continue;
@@ -100,5 +102,5 @@ export function updateProjectiles(list, playerPos, blocks, h, deflect = null) {
     if (Math.hypot(pr.pos.x - playerPos.x, pr.pos.y - cy, pr.pos.z - playerPos.z) <= 0.5) { hitPlayer = true; list.splice(i, 1); continue; }
     if (pr.age > 5 || insideBlock(pr.pos, blocks)) list.splice(i, 1);
   }
-  return { hitPlayer, kills, parried };
+  return { hitPlayer, kills, parried, caught };
 }

@@ -43,11 +43,12 @@ export const TUNE = {
   swingAccel: 16,         // m/s² your facing adds along the swing
   swingMaxSpeed: 30,      // m/s
   ropeJumpBoost: 7,       // m/s upward when you jump off the rope
-  scribblerPeriod: 1.6,   // s between shots (was 2: faster, so deflecting pays)
+  scribblerPeriod: 1.3,   // s between shots: often enough that you wait for the next one and time it
   scribblerRange: 30,     // m
-  projectileSpeed: 13,    // m/s (was 10)
+  projectileSpeed: 20,    // m/s: fast, so a deflect is a reaction, not a stroll
   deflectWindow: 0.22,    // s a right-click deflect stays open
-  deflectCooldown: 0.5,   // s from one deflect to the next, so it can't be spammed
+  deflectMissCooldown: 1.4, // s locked out after a deflect that catches nothing: miss it and you wait
+  deflectHitCooldown: 0.15, // s after a deflect that catches a shot, before the next
   deflectRadius: 2.4,     // m: shots this close during the window are caught
   deflectConeDeg: 35,     // facing within this of the shooter sends the shot back at it
   deflectSpeed: 42,       // m/s of a returned shot (it homes on its shooter)

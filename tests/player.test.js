@@ -245,7 +245,7 @@ test('grapple exit is not cut by releasing jump', () => {
   assert.ok(p.body.vel.y > exitVy - 1, `exit ${exitVy} now ${p.body.vel.y}`);
 });
 
-test('with Ink, a strike into a shield pierces it: kill, no bounce back, Ink spent then refunded', () => {
+test('with Ink, a strike into a shield pierces it: kill, no bounce back, and the Ink is spent (no refund)', () => {
   const p = grounded(1); p.body.vel.z = -16;
   const e = { ...enemy(0, HY, -6), type: 'shield' };
   const ctx = ctxOf({ enemies: [e], canStrike: () => false });
@@ -253,7 +253,7 @@ test('with Ink, a strike into a shield pierces it: kill, no bounce back, Ink spe
   assert.ok(has(evs, 'pierce'));
   assert.equal(e.alive, false);
   assert.equal(has(evs, 'blocked'), false);
-  assert.equal(p.ink, 1, 'spent 1 to pierce, got 1 back for the kill');
+  assert.equal(p.ink, 0, 'breaking the shield drains the Ink; this kill gives none back');
   assert.ok(p.body.vel.z < -10, `still moving forward: ${p.body.vel.z}`);
 });
 

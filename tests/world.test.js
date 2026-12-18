@@ -157,17 +157,37 @@ test('bonus enemies are optional for the gate and take time off the clock', () =
 });
 
 
-test('right-click opens a short deflect window, then a cooldown stops spamming it', () => {
+test('right-click opens a short deflect window; swinging at nothing locks it out for a long while', () => {
   const w = createWorld(level());
   steps(w, h, inp({ move: { x: 1, z: 0 } }));
+  w.player.ink = 0;
   const evs = steps(w, h, inp({ deflectPressed: true }));
-  assert.ok(has(evs, 'deflectSwing'));
+  assert.ok(has(evs, 'deflectSwing'), 'deflecting needs no Ink');
+  assert.equal(w.player.ink, 0, 'and spends none');
   assert.ok(w.player.deflectT > 0 && w.player.deflectT <= TUNE.deflectWindow);
   steps(w, TUNE.deflectWindow + 0.02);
   assert.equal(w.player.deflectT, 0);
-  assert.equal(has(steps(w, h, inp({ deflectPressed: true })), 'deflectSwing'), false, 'still cooling down');
-  steps(w, TUNE.deflectCooldown);
+  assert.ok(TUNE.deflectMissCooldown >= 1, 'a miss costs a long wait');
+  steps(w, TUNE.deflectMissCooldown - TUNE.deflectWindow - 0.1);
+  assert.equal(has(steps(w, h, inp({ deflectPressed: true })), 'deflectSwing'), false, 'still locked out after a miss');
+  steps(w, 0.15);
   assert.ok(has(steps(w, h, inp({ deflectPressed: true })), 'deflectSwing'));
+});
+
+test('a deflect that catches a shot is ready again almost at once', () => {
+  const L = level(); L.enemies = [{ type: 'mirror', pos: [0, HY, -14] }, { type: 'blot', pos: [30, HY, 0] }];
+  const w = createWorld(L);
+  steps(w, h, inp({ move: { x: 0.01, z: 0 } }));
+  const p = w.player.body.pos, fwd = { x: 0, y: 0, z: -1 };
+  w.projectiles.push({ pos: { x: p.x, y: p.y, z: p.z - 1.5 }, vel: { x: 0, y: 0, z: TUNE.projectileSpeed }, age: 0, from: 'e0' });
+  steps(w, h, inp({ deflectPressed: true, forward: fwd }));
+  steps(w, TUNE.deflectWindow + TUNE.deflectHitCooldown + TUNE.hitStop + 0.02, inp({ forward: fwd }));   // the kill's hit stop pauses the clock
+  assert.ok(has(steps(w, h, inp({ deflectPressed: true, forward: fwd })), 'deflectSwing'), 'ready again after a catch');
+});
+
+test('shots fly fast and come often, so you wait for one and time the deflect', () => {
+  assert.ok(TUNE.projectileSpeed >= 18, `shot speed ${TUNE.projectileSpeed}`);
+  assert.ok(TUNE.scribblerPeriod <= 1.35, `period ${TUNE.scribblerPeriod}`);
 });
 
 test('a deflected shot that kills its shooter counts as a kill: Ink back, and the gate can open', () => {

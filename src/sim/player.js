@@ -258,6 +258,7 @@ export function updatePlayer(p, input, ctx, h) {
       const pierce = !L.allowed && p.ink >= 1 && killableBy(L.target, 'pierce');
       if (pierce) { p.ink -= 1; evs.push({ type: 'pierce', enemy: L.target }); }
       if (L.allowed || pierce) {
+        const inkBefore = p.ink;   // breaking a shield drains the Ink: that kill gives none back
         // carry momentum along the line of the strike: hit from below and you fly up and over,
         // hit level and you shoot forward; capped so it stays controllable
         const hd = exitHeading(L.heading, hdir(to, p.facing)), d3 = len(to) > 1e-6 ? norm(to) : { x: hd.x, y: 0, z: hd.z };
@@ -267,6 +268,7 @@ export function updatePlayer(p, input, ctx, h) {
         b.vel.x = hd.x * hm; b.vel.z = hd.z * hm; b.vel.y = vy;
         p.jumped = false;
         killEnemy(p, L.target, evs);
+        if (pierce) p.ink = inkBefore;
       } else {
         const back = norm(to);
         b.vel.x = -back.x * 6; b.vel.z = -back.z * 6; b.vel.y = 5;

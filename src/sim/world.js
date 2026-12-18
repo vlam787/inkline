@@ -85,7 +85,7 @@ export function stepWorld(world, input, frameDt) {
     // deflect: a short window to catch shots, then a cooldown
     const P0 = world.player;
     P0.deflectT = Math.max(0, P0.deflectT - h); P0.deflectCd = Math.max(0, P0.deflectCd - h);
-    if (stepIn.deflectPressed && P0.deflectCd <= 0 && !P0.dead) { P0.deflectT = TUNE.deflectWindow; P0.deflectCd = TUNE.deflectCooldown; evs.push({ type: 'deflectSwing' }); }
+    if (stepIn.deflectPressed && P0.deflectCd <= 0 && !P0.dead) { P0.deflectT = TUNE.deflectWindow; P0.deflectCd = TUNE.deflectMissCooldown; evs.push({ type: 'deflectSwing' }); }
     if (evs.some(e => e.type === 'kill' || (e.type === 'slamLand' && e.kills.length))) world.hitStop = TUNE.hitStop;
     // bonus kills: optional risky targets that take time off the clock
     const bonusKills = evs.filter(e => e.type === 'kill' && e.enemy.bonus).length + evs.filter(e => e.type === 'slamLand').reduce((n, e) => n + e.kills.filter(k => k.bonus).length, 0);
@@ -102,9 +102,11 @@ export function stepWorld(world, input, frameDt) {
     const bv = world.player.body.vel;
     evs.push(...updateStyle(world.style, evs, Math.hypot(bv.x, bv.z), h));
     world.projectiles.push(...updateEnemies(world.enemies, pos, world.blocks, h));
-    const { hitPlayer, kills: returned, parried } = updateProjectiles(world.projectiles, pos, world.blocks, h,
+    const { hitPlayer, kills: returned, parried, caught } = updateProjectiles(world.projectiles, pos, world.blocks, h,
       { active: world.player.deflectT > 0, forward: stepIn.forward, enemies: world.enemies });
     for (const q of parried) evs.push({ type: 'parry', pos: q });
+    // a deflect that caught something is ready again almost at once; only a miss leaves the long lockout
+    if (caught) world.player.deflectCd = Math.min(world.player.deflectCd, world.player.deflectT + TUNE.deflectHitCooldown);
     for (const e of returned) {
       // a returned shot is a kill like any other: Ink back, Up Stroke back, style, hit stop
       world.player.ink = Math.min(TUNE.maxInk, world.player.ink + 1); world.player.airStrokeUsed = false;
