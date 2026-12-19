@@ -107,6 +107,7 @@ export function createCustomUI({ storage, arms, onClose, onTheme }) {
   mark();
 
   $('customBack').addEventListener('click', () => close());
+  addEventListener('keydown', e => { if (e.key === 'Escape' && box.classList.contains('show')) { e.preventDefault(); e.stopPropagation(); close(); } }, true);
   // ---- the look: Theme 1 (the original) or Theme 2 ----
   let theme = LOOK.id;   // the one this page was opened with
   const pickBox = $('themePick'), shot = $('themeShot'), cap = $('themeCap');
@@ -127,11 +128,13 @@ export function createCustomUI({ storage, arms, onClose, onTheme }) {
   });
   function markTheme() { for (const [id, b] of themeBtns) { b.classList.toggle('on', id === theme); b.setAttribute('aria-pressed', String(id === theme)); } showShot(theme); }
   markTheme(); onTheme?.(theme);
-  function open() {
+  let back = null;   // where Done goes: the title screen (onClose) unless the opener says otherwise (the pause menu)
+  function open(then = null) {
+    back = then;
     box.classList.add('show');
     if (setupPreview()) { showInPreview('L'); showInPreview('R'); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); }
     showTab('weapons');
   }
-  function close() { box.classList.remove('show'); cancelAnimationFrame(raf); onClose?.(); }
+  function close() { box.classList.remove('show'); cancelAnimationFrame(raf); const b = back; back = null; (b || onClose)?.(); }
   return { open, close, get isOpen() { return box.classList.contains('show'); }, get theme() { return theme; } };
 }

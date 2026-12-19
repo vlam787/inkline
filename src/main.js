@@ -327,7 +327,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     clearTimeout(lockTimer);
     lockTimer = setTimeout(() => { if (mode === 'play' && !input.st.locked) playFree(); }, 400);
   }
-  input.onEscape(() => { if (mode === 'play' && !world.storm?.picking && !cadHud.howOpen) showPause(); });
+  input.onEscape(() => { if (mode === 'play' && !world.storm?.picking && !cadHud.howOpen && !customUI.isOpen) showPause(); });
   function openMenu() {
     cadHud.hide(); music.setFocus(1); audio.setSfxScale(1);
     walletUI.menuOpened();
@@ -397,6 +397,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   $('pauseRestart').addEventListener('click', () => again());
   $('pauseMenu').addEventListener('click', openMenu);
   $('pauseSettings').addEventListener('click', () => openSettings('pause'));
+  $('pauseCustom').addEventListener('click', () => { audio.unlock(); hud.show('pause', false); customUI.open(() => hud.show('pause', true)); });
   $('menuSettings').addEventListener('click', () => openSettings('menu'));
   $('menuCustom').addEventListener('click', () => { audio.unlock(); hud.show('menu', false); customUI.open(); });
   $('menuBoards').addEventListener('click', () => { hud.show('menu', false); boardUI.open(); });

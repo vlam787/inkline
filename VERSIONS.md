@@ -81,3 +81,4 @@ and `git checkout main` to come back to the latest.
 | v4.31 | Songs sound more different: eight lead voices (saw, pluck, acid, FM bell, synth brass, 8-bit chip, organ, gliding lead) spread so no two songs side by side share one; GRASSLINE keeps each song's own pad, arpeggio and percussion and has five forest voices (woodwind, kalimba, nylon guitar, ocarina, harp) |
 | v4.32 | Cadence: weapon swings and hit sounds play at about half their usual level so the song comes through |
 | v4.33 | Survival: you run at about 10 m/s (was 14) and mites aim where you are heading, so running laps round the edge no longer outruns them. Cadence: timing is more forgiving (Perfect within 70 ms, Great 130, Good 200, Bad 280; was 50/100/160/240) and grade cut-offs a little lower |
+| v4.34 | Customisation (weapons, colours, theme) can be opened from the pause menu too; Done or Esc goes back to the pause menu |
