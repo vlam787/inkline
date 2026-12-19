@@ -267,3 +267,9 @@ test('the Dash is weaker in Survival and Inkstorm than in the stages', async () 
     assert.ok(r.far < stage.far * 0.8, `${name} carries ${r.far.toFixed(1)} m against ${stage.far.toFixed(1)}`);
   }
 });
+
+test('the swarm moves with purpose: mites start near a jog and top out close to a run', () => {
+  assert.ok(SURV.mite.speed0 >= 6.5, `mite start ${SURV.mite.speed0}`);
+  assert.ok(SURV.mite.speedMax >= 12 && SURV.mite.speedMax < TUNE.groundSpeed, `mite max ${SURV.mite.speedMax}`);
+  assert.ok(SURV.charger.speed >= 5 && SURV.spitter.speed >= 5);
+});

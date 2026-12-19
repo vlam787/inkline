@@ -33,9 +33,9 @@ export const SURV = {
   crackWarn: 2.5,        // s a tile shakes before it falls
   crackFirst: 20,        // s before the first tile cracks
   keepTiles: 20,         // never fewer floor tiles than this
-  mite: { speed0: 4.6, speedMax: 9, sep: 1.6 },
-  spitter: { keep: 20, speed: 3.5, period: 2.4, shot: 18 },
-  charger: { speed: 3.4, range: 13, wind: 0.8, dash: 24, dashTime: 0.7, tired: 1.2 },
+  mite: { speed0: 6.8, speedMax: 12.5, sep: 1.6 },
+  spitter: { keep: 20, speed: 5, period: 2.4, shot: 18 },
+  charger: { speed: 5, range: 13, wind: 0.8, dash: 24, dashTime: 0.7, tired: 1.2 },
   splitter: { speed: 0.7, touch: 1.5 },
   hunter: { speed: 1.2, lead: 0.9, hover: 1.5 },
 };

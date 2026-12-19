@@ -61,3 +61,4 @@ and `git checkout main` to come back to the latest.
 | v4.11 | Cadence: a long note counts however long you keep holding past its end, and letting go just before the end counts too; the camera sits higher and looks down the road so notes coming are easy to read |
 | v4.12 | Puzzles: no enemy count, just the pulsing EXIT sign from the start; no ghost, no Watch replay button and no leaderboard |
 | v4.13 | Every staircase is now a smooth ramp. Running up a ramp bleeds your speed down to 70% of a run; a Dash (or a dash-strike) carries straight up at full speed. Running down a ramp keeps you on it. Replays now save which way you looked up and down as well as round, so they show where the runner was really looking (older replays still guess the pitch from movement) |
+| v4.14 | Survival mobs move faster: mites start at 6.8 m/s (was 4.6) and top out at 12.5 (was 9); chargers and spitters walk at 5 (was 3.4 and 3.5) |
