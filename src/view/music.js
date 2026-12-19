@@ -50,7 +50,9 @@ export function createMusic(audio) {
 
   audio.onReady((c, bus) => {
     ctx = c;
-    out = ctx.createGain(); out.gain.value = 0; out.connect(bus);
+    out = ctx.createGain(); out.gain.value = 0;
+    // the forest music's soft instruments come out about half as loud as the synths: lift them to match
+    const lift = ctx.createGain(); lift.gain.value = ORG ? 2 : 1; out.connect(lift).connect(bus);
     muffle = ctx.createBiquadFilter(); muffle.type = 'lowpass'; muffle.frequency.value = 20000; muffle.connect(out);
     const dsat = ctx.createWaveShaper(); dsat.curve = ORG ? null : curve(1.8); dsat.oversample = '2x';
     drums = ctx.createGain(); drums.gain.value = 0.9; drums.connect(dsat).connect(muffle);

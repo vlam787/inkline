@@ -86,7 +86,8 @@ export function createCadenceHud({ storage, onStart, onRetry, onBack }) {
       if (!K) return;
       E.cdScore.textContent = K.score.toLocaleString();
       E.cdCombo.textContent = K.combo > 1 ? `${K.combo} combo` : '';
-      E.cdAcc.textContent = `${(accuracyOf(K) * 100 || 100).toFixed(1)}%`;
+      const judged = Object.values(K.counts).reduce((a, b) => a + b, 0);
+      E.cdAcc.textContent = `${(judged ? accuracyOf(K) * 100 : 100).toFixed(1)}%`;   // 100% until the first note is judged
       E.cdHpFill.style.width = `${K.hp / CAD.hp * 100}%`;
       judgeT -= dt; if (judgeT <= 0) E.cdJudge.classList.remove('show');
       root.style.setProperty('--flash', String(Math.max(0, flash))); flash = Math.max(0, flash - dt * 1.5);

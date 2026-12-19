@@ -216,7 +216,7 @@ export function cadenceBefore(world, stepIn, h) {
   const want = K.C.sOff + CAD.run * t, at = progressOf(K.C, b.pos, want);
   let fx, fz, mx, mz;
   if (K.assist) {
-    // the assist walks you: it heads for the middle of the road a few metres on, and faces you that way
+    // the assist walks you (only that: you still hit the notes): it heads for the middle of the road a few metres on
     const to = pathAt(K.C, at + CAD.assistAhead), dx = to.x - b.pos.x, dz = to.z - b.pos.z, dl = Math.hypot(dx, dz) || 1;
     fx = mx = dx / dl; fz = mz = dz / dl;
   } else {
@@ -228,15 +228,7 @@ export function cadenceBefore(world, stepIn, h) {
   // you keep to the song: a touch slower when you are ahead of where it says (say, after cutting a corner), faster when behind
   const sp = CAD.run + Math.max(-CAD.catchUp, Math.min(CAD.catchUp, (want - at) * 3));
   b.vel.x = mx * sp; b.vel.z = mz * sp;
-  let press = stepIn.strikePressed ? 'slash' : stepIn.deflectPressed ? 'deflect' : null;
-  if (K.assist) {
-    // ...and hits each note on its beat, with the right button
-    press = null;
-    for (let i = K.next; i < K.C.notes.length; i++) {
-      const n = K.C.notes[i]; if (n.t > t) break;
-      if (world.enemies[i].alive) { press = n.kind; break; }
-    }
-  }
+  const press = stepIn.strikePressed ? 'slash' : stepIn.deflectPressed ? 'deflect' : null;   // hitting is always yours, assist or not
   for (const k of ['jumpPressed', 'dashPressed', 'slamPressed', 'grapplePressed', 'deflectPressed', 'strikePressed']) stepIn[k] = false;
   stepIn.grappleHeld = false; stepIn.jumpHeld = false;
   if (press) {

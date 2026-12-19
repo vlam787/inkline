@@ -125,17 +125,25 @@ test('the best score per song is kept', () => {
   assert.equal(accuracyOf({ counts: { perfect: 1, great: 0, good: 0, bad: 0, miss: 1 } }), 0.5);
 });
 
-test('the assist walks the road and hits every note on its own: no input at all, and the run says it was assisted', () => {
+test('the assist walks the road for you, but the hitting is still yours', () => {
   for (const tr of TRACKS.slice(0, 3)) {
-    const level = makeCadenceLevel(tr), w = createWorld(level, null), C = level.cadence, h = 1 / 120, evs = [];
-    w.cad.assist = true;
-    // the player looks the wrong way and presses nothing: the assist does it all
-    for (let k = 0; k < (C.length + 3) * 120 && w.state !== 'finished'; k++) evs.push(...stepWorld(w, idle({ forward: { x: 1, y: 0, z: 0 } }), h));
-    const K = w.cad;
-    assert.equal(K.counts.miss, 0, `${tr.id}: ${K.counts.miss} misses`);
-    assert.equal(K.counts.perfect, C.notes.length, `${tr.id}: ${JSON.stringify(K.counts)}`);
+    const level = makeCadenceLevel(tr), C = level.cadence, h = 1 / 120;
+    // looking the wrong way and steering nowhere, but pressing each note's button on its beat: every note Perfect, no falls
+    const w = createWorld(level, null), evs = []; w.cad.assist = true;
+    let ni = 0;
+    for (let k = 0; k < (C.length + 3) * 120 && w.state !== 'finished'; k++) {
+      const inp = idle({ forward: { x: 1, y: 0, z: 0 } }), t = w.state === 'running' ? w.elapsed : 0;
+      while (ni < C.notes.length && C.notes[ni].t <= t + 1e-9) { inp[C.notes[ni].kind === 'deflect' ? 'deflectPressed' : 'strikePressed'] = true; ni++; }
+      evs.push(...stepWorld(w, inp, h));
+    }
+    assert.equal(w.cad.counts.perfect, C.notes.length, `${tr.id}: ${JSON.stringify(w.cad.counts)}`);
     assert.ok(!evs.some(e => e.type === 'cadFall'), `${tr.id}: fell off`);
-    assert.ok(K.assist && !K.failed);
+    // pressing nothing: it still walks you along the road, but every note it passes is a miss
+    const idleW = createWorld(level, null); idleW.cad.assist = true;
+    for (let k = 0; k < 20 * 120 && idleW.state !== 'finished'; k++) stepWorld(idleW, idle(), h);
+    assert.ok(idleW.state === 'running' || idleW.cad.failed, 'the song starts on its own');
+    assert.equal(idleW.cad.counts.perfect + idleW.cad.counts.great + idleW.cad.counts.good, 0, 'the assist never hits for you');
+    assert.ok(idleW.cad.counts.miss > 0);
   }
 });
 

@@ -37,8 +37,8 @@ test('every theme paints everything: the world, enemies, sky, haze and sea', () 
   }
 });
 
-test('GRASSLINE and Concrete Jungle are in development; GRASSLINE renames the game and changes its sound', () => {
-  assert.equal(themeById('grassline').dev, true); assert.equal(themeById('concrete').dev, true);
+test('Concrete Jungle is in development (GRASSLINE no longer is); GRASSLINE renames the game and changes its sound', () => {
+  assert.ok(!themeById('grassline').dev); assert.equal(themeById('concrete').dev, true);
   assert.ok(!themeById('night').dev && !themeById('classic').dev);
   const g = themeById('grassline');
   assert.equal(g.title.text.join(''), 'GRASSLINE'); assert.equal(g.world, 'forest'); assert.equal(g.sfx, 'grass'); assert.equal(g.music, 'organic');

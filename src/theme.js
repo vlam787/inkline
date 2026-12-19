@@ -46,7 +46,7 @@ export const THEMES = [
     world: 'concrete', sfx: 'concrete', music: 'synth', title: null,
   },
   {
-    id: 'grassline', name: 'GRASSLINE', blurb: 'A forest: grass and soil, leaves for ink, warm wood and birdsong in the music', palette: 'grass', post: 1, dev: true,
+    id: 'grassline', name: 'GRASSLINE', blurb: 'A forest: grass and soil, leaves for ink, warm wood and birdsong in the music', palette: 'grass', post: 1,
     col: { ink: 0x1e2b16, white: 0xf5f1de, top: 0x8cbd57, side: 0x6e5236, under: 0x2b2116, fog: 0xdce8cf, wash: 0xa7be8b,
       spire: 0x5b7843, teal: 0x4c6838, bonus: 0xf7d35e, gold: 0xd8a23e, cityInk: 0x22311a, postInk: 0x1b2913 },
     sky: ['#9fc6dc', '#c3dde5', '#e9f2df', '#dce8cf', '#b7cd9c'],

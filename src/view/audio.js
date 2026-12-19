@@ -24,7 +24,7 @@ export function createAudio() {
         // effects through their own fast compressor: loud and punchy without clipping
         const sfxComp = ctx.createDynamicsCompressor();
         sfxComp.threshold.value = -16; sfxComp.knee.value = 4; sfxComp.ratio.value = 6; sfxComp.attack.value = 0.002; sfxComp.release.value = 0.12;
-        const sfxMake = ctx.createGain(); sfxMake.gain.value = 1.5;
+        const sfxMake = ctx.createGain(); sfxMake.gain.value = LOOK.sfx === 'grass' ? 1.8 : 1.5;   // leaves and twigs are softer than ink: lifted to match
         sfxBus = ctx.createGain(); sfxBus.connect(sfxComp).connect(sfxMake).connect(master);
         musicDuck = ctx.createGain(); musicDuck.connect(master);
         musicBus = ctx.createGain(); musicBus.connect(musicDuck);

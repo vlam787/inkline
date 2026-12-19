@@ -175,7 +175,7 @@ body.cadenceOn #resBars{display:none!important}
 body.cadenceOn #timer,body.cadenceOn #medalLine,body.cadenceOn #ghostDelta,body.cadenceOn #ghostTag,body.cadenceOn #enemies,body.cadenceOn #ruleStrip,body.cadenceOn #hint,body.cadenceOn #inkRing{display:none!important}
 #cadence .cdHow,#cadence .cdResults{pointer-events:auto}
 .cdTop{position:absolute;left:24px;top:20px;display:flex;gap:10px;align-items:center;font:700 13px "JetBrains Mono",monospace;letter-spacing:1px;background:var(--paper);border:1.5px solid var(--ink);padding:5px 9px}
-.cdScoreBox{position:absolute;right:24px;top:18px;text-align:right;background:var(--paper);border:1.5px solid var(--ink);box-shadow:3px 3px 0 var(--red);padding:6px 12px;font-family:"Oxanium",sans-serif;font-variant-numeric:tabular-nums}
+.cdScoreBox{position:absolute;right:24px;bottom:24px;text-align:right;background:var(--paper);border:1.5px solid var(--ink);box-shadow:3px 3px 0 var(--red);padding:6px 12px;font-family:"Oxanium",sans-serif;font-variant-numeric:tabular-nums}
 .cdScoreBox b{display:block;font-size:44px;line-height:1;color:var(--ink)}.cdScoreBox span{font:700 14px "JetBrains Mono",monospace}
 .cdHp{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);width:min(420px,60vw);height:12px;border:2px solid var(--ink);background:var(--paper)}
 .cdHp i{display:block;height:100%;background:var(--red);transition:width .15s}
@@ -369,7 +369,7 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
         <li><i class="cdI ring"></i><b>Blue enemy</b><span>deflect it: <kbd data-act="deflect"></kbd></span></li>
       </ul>
       <p class="note">Two buttons only: no jumping, dashing, hook or slam here. Falling off costs health and puts you back on the road.</p>
-      <label class="cdAssistRow"><input type="checkbox" id="cdAssist"> <b>Assist</b><span>walks the road and hits every note for you. Your score is marked ASSIST on the leaderboard.</span></label>
+      <label class="cdAssistRow"><input type="checkbox" id="cdAssist"> <b>Assist</b><span>moves you along the road and turns you with it; you still slash and deflect every note. Your score is marked ASSIST on the leaderboard.</span></label>
       <button id="cdGo" class="cdGo">Start</button>
     </div></div>
     <div id="cdResults" class="cdResults"><div class="card"><h2>Cadence</h2><div id="cdGrade" class="cdGrade"></div><p id="cdStats" class="cdStats"></p><p id="cdBest" class="note"></p><div id="cdBoard"></div><div class="row"><button id="cdRetry">Again</button><button id="cdBack">Back to songs</button></div></div></div>
@@ -393,7 +393,7 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
       <button id="wDaily" class="wDaily" hidden>Daily reward</button>
       <button id="wInv">Inventory <i id="wBoxes"></i></button>
     </div>
-    <div class="seal" aria-hidden="true">v4.28</div>
+    <div class="seal" aria-hidden="true">v4.29</div>
     </div>
     <p class="presents">// SPEED · INK · KILL</p>
     <h1>INK<span>LINE</span></h1>
