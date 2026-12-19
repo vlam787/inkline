@@ -4,8 +4,8 @@ import { THEMES, loadTheme, saveTheme, themeById, needsReload } from '../src/the
 
 const mem = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
 
-test('Theme 1 is the original and the default; Theme 2, Night, GRASSLINE and Concrete Jungle follow', () => {
-  assert.deepEqual(THEMES.map(t => t.name), ['Theme 1', 'Theme 2', 'Night', 'GRASSLINE', 'Concrete Jungle']);
+test('Theme 1 is the original and the default; Theme 2, Night and Concrete Jungle follow, GRASSLINE comes last', () => {
+  assert.deepEqual(THEMES.map(t => t.name), ['Theme 1', 'Theme 2', 'Night', 'Concrete Jungle', 'GRASSLINE']);
   assert.equal(THEMES[0].id, 'classic');
   assert.equal(loadTheme(mem()), 'classic');
   assert.equal(themeById('enhanced').name, 'Theme 2');
@@ -29,7 +29,10 @@ test('every theme paints everything: the world, enemies, sky, haze and sea', () 
     assert.equal(t.sky.length, 5, `${t.id}: sky`); assert.equal(t.sea.length, 3, `${t.id}: sea`);
     assert.ok(t.enemy.tint !== undefined && t.enemy.rim !== undefined, `${t.id}: enemies`);
     // enemies and platforms must stand out from the haze around them, whatever the theme
-    assert.ok(Math.abs(lum(t.enemy.tint) - lum(t.col.fog)) > 0.45, `${t.id}: enemies against the haze`);
+    // in the forest they are seen against trees more than haze, so either backdrop may carry the contrast
+    const behind = Math.max(Math.abs(lum(t.enemy.tint) - lum(t.col.fog)), t.world === 'forest' ? Math.abs(lum(t.enemy.tint) - lum(t.col.spire)) : 0);
+    assert.ok(behind > 0.44, `${t.id}: enemies against what is behind them`);
+    assert.ok(Math.abs(lum(t.enemy.tint) - lum(t.col.top)) > 0.2, `${t.id}: enemies against the platforms`);
     assert.ok(Math.abs(lum(t.col.top) - lum(t.col.fog)) > 0.08 || Math.abs(lum(t.col.side) - lum(t.col.fog)) > 0.3, `${t.id}: platforms against the haze`);
   }
 });

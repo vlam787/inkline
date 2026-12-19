@@ -1,3 +1,4 @@
+import { LOOK } from '../theme.js';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { makeInkMaterial } from './inkmat.js';
@@ -13,8 +14,9 @@ export const BLADE_LEN = 0.78;
 /** the shared materials: the accent ones are plain colours, so the accent repaint (by matching colour) finds them */
 export function weaponMaterials() {
   return {
-    ink: makeInkMaterial({ rim: 0.35 }),
-    steel: makeInkMaterial({ rim: 0.55, tint: 0x141312 }),
+    // the hands keep the theme's ink even where the enemies take a brighter colour to stand out
+    ink: makeInkMaterial({ rim: 0.35, tint: (LOOK.hand ?? LOOK.enemy).tint, rimColor: (LOOK.hand ?? LOOK.enemy).rim }),
+    steel: makeInkMaterial({ rim: 0.55, tint: 0x141312, rimColor: (LOOK.hand ?? LOOK.enemy).rim }),
     pale: new THREE.MeshBasicMaterial({ color: 0xf3efe6, side: THREE.DoubleSide }),
     accent: new THREE.MeshBasicMaterial({ color: accent.num }),
     glow: new THREE.MeshBasicMaterial({ color: accent.num, toneMapped: false }),

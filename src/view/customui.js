@@ -111,9 +111,11 @@ export function createCustomUI({ storage, arms, onClose, onTheme }) {
   let theme = LOOK.id;   // the one this page was opened with
   const pickBox = $('themePick'), shot = $('themeShot'), cap = $('themeCap');
   // the picture beside the list: the chosen look, or the one you point at
-  const showShot = id => { const t = THEMES.find(x => x.id === id) || THEMES[0]; shot.src = `img/theme-${t.id}.jpg`; cap.textContent = `${t.name}${t.dev ? ' (in development)' : ''}: ${t.blurb}${t.palette !== LOOK.palette ? '. Picking it reloads the page.' : ''}`; };
+  const showShot = id => { const t = THEMES.find(x => x.id === id) || THEMES[0]; shot.src = `img/theme-${t.id}.jpg?v=4.8`; cap.textContent = `${t.name}${t.dev ? ' (in development)' : ''}: ${t.blurb}${t.palette !== LOOK.palette ? '. Picking it reloads the page.' : ''}`; };
   const themeBtns = THEMES.map(t => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'wpn'; b.id = `theme-${t.id}`;
+    // GRASSLINE sits apart at the bottom, under its own heading, on a button that looks like a patch of grass
+    if (t.world === 'forest') { b.classList.add('grassBtn'); pickBox.append(Object.assign(document.createElement('p'), { className: 'themeSep', textContent: 'Outdoors' })); }
     const name = document.createElement('span'); name.textContent = t.name;
     if (t.dev) name.append(Object.assign(document.createElement('em'), { className: 'themeDev', textContent: 'in development' }));
     const blurb = document.createElement('small'); blurb.textContent = t.blurb;
