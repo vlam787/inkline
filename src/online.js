@@ -16,7 +16,7 @@ export function cleanName(raw) {
   return String(raw ?? '').replace(/[^A-Za-z0-9 _-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16).trim();
 }
 
-export function createBoard(cfg, fetchImpl = globalThis.fetch) {
+export function createBoard(cfg, fetchImpl = (...a) => globalThis.fetch(...a)) {
   const url = (cfg && cfg.supabaseUrl || '').replace(/\/+$/, ''), key = cfg && cfg.supabaseKey || '';
   const enabled = !!(url && key && fetchImpl);
   const headers = { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' };

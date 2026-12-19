@@ -2,6 +2,8 @@
 // overlay with a tab per stage and your player name. Everything from the network goes in via textContent.
 import { cleanName } from '../online.js';
 import { fmt } from './hud.js';
+import { loadBest } from '../sim/run.js';
+import { loadGhost } from '../sim/ghost.js';
 
 const NAME_KEY = 'inkline.name';
 
@@ -52,6 +54,31 @@ export function createBoardUI({ board, levels, puzzles = [], puzzleLabel = (p, i
     });
   }
 
+  /** Your saved best isn't on the board (set before the board existed, or posting failed): offer to post it. */
+  function offerBest(box, level, rows, refresh) {
+    if (!board.enabled) return;
+    const best = loadBest(level.id, storage);
+    if (!best) return;
+    const mine = name && rows.find(r => r.name === name);
+    if (mine && mine.time <= best.time + 1e-3) return;
+    const row = el('div', 'nameRow'), note = el('p', 'note');
+    const input = name ? null : el('input');
+    if (input) { input.maxLength = 16; input.placeholder = 'Your name'; input.autocomplete = 'off'; input.spellcheck = false; row.append(input); }
+    const btn = el('button', '', `Post my best (${fmt(best.time)})`);
+    row.append(btn);
+    note.textContent = mine ? `Your best beats your posted ${fmt(mine.time)}.` : 'Your best isn\u2019t on this board yet.';
+    const go = async () => {
+      if (input && !saveName(input.value)) { note.textContent = 'Use letters, numbers, spaces, - or _.'; return; }
+      btn.disabled = true; note.textContent = 'Posting your best\u2026';
+      const r = await board.submit({ level: level.id, name, time: best.time, medal: best.medal, ghost: timesOnly(level.id) ? null : loadGhost(level.id, storage) });
+      if (r.ok) { row.remove(); note.textContent = `Posted as ${name}.`; refresh(); }
+      else { btn.disabled = false; note.textContent = r.reason === 'rejected' ? 'The leaderboard did not accept that time.' : 'Could not post: leaderboard offline.'; }
+    };
+    btn.addEventListener('click', go);
+    if (input) input.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+    box.append(row, note);
+  }
+
   // ---------- results card ----------
   let pending = null;   // a new best waiting for a name
   async function postAndShow(level, result) {
@@ -75,7 +102,9 @@ export function createBoardUI({ board, levels, puzzles = [], puzzleLabel = (p, i
       note.textContent = r.ok ? `Posted as ${name}.` : r.reason === 'rejected' ? 'The leaderboard did not accept that run.' : 'Could not post: leaderboard offline.';
     } else note.textContent = name ? `Only new personal bests are posted (as ${name}).` : '';
     list.replaceChildren(el('li', 'empty', 'Loading\u2026'));
-    renderList(list, await board.top(level.id, 10), name, level.id);
+    const res = await board.top(level.id, 10);
+    renderList(list, res, name, level.id);
+    if (res.ok && !(result && result.improved)) offerBest(box, level, res.rows, async () => renderList(list, await board.top(level.id, 10), name, level.id));
   }
 
   // ---------- leaderboards overlay ----------
@@ -122,8 +151,12 @@ export function createBoardUI({ board, levels, puzzles = [], puzzleLabel = (p, i
     $('levelCard').classList.add('show');
     setTimeout(() => $('lcPlay').focus(), 30);
     const list = $('lcList'); list.replaceChildren(el('li', 'empty', 'Loading\u2026'));
+    const offer = $('lcOffer'); offer.replaceChildren();
     const res = await board.top(level.id, 10);
-    if (lc && lc.level === level) renderList(list, res, name, level.id);
+    if (lc && lc.level === level) {
+      renderList(list, res, name, level.id);
+      if (res.ok) offerBest(offer, level, res.rows, async () => renderList(list, await board.top(level.id, 10), name, level.id));
+    }
   }
   const closeLevel = () => { $('levelCard').classList.remove('show'); const c = lc; lc = null; return c; };
   $('lcPlay').addEventListener('click', () => { const c = closeLevel(); c?.onPlay(); });
