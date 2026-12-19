@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { TRACKS } from '../src/tracks.js';
 import { makeChart, createRun, stepRun, laneX, JUDGE, gradeOf, loadCadenceBest, saveCadenceBest, NOTE_TYPES } from '../src/sim/cadence.js';
 
-const idle = (o = {}) => ({ move: { x: 0, z: 0 }, strikePressed: false, jumpPressed: false, dashPressed: false, slamPressed: false, deflectPressed: false, grapplePressed: false, grappleHeld: false, ...o });
+const idle = (o = {}) => ({ move: { x: 0, z: 0 }, leftPressed: false, rightPressed: false, strikeHeld: false, strikePressed: false, jumpPressed: false, dashPressed: false, slamPressed: false, deflectPressed: false, grapplePressed: false, grappleHeld: false, ...o });
 const mem = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
 
 /** play a chart with a perfect bot: in the right lane early, a jump just before a high orb, each strike exactly on time */
@@ -12,13 +12,13 @@ function autoplay(chart, { offset = 0, lanes = true, dash = false } = {}) {
   let hold = null;
   for (let t = 0; t < chart.length + 1.5 && !run.over; t += dt) {
     const next = run.notes.find(n => !n.done && n.type !== 'barrier' && n.t >= t - 0.02);
-    const want = next ? laneX(next.lane) : 0;
-    const steer = lanes ? Math.max(-1, Math.min(1, (want - run.x) * 3)) : 0;
+    const want = next ? next.lane : 0, odd = Math.round(t / dt) % 2;   // one tap per lane, on alternate frames
+    const steer = { leftPressed: lanes && odd && want < run.lane, rightPressed: lanes && odd && want > run.lane };
     const due = run.notes.filter(n => !n.done && n.type !== 'barrier' && Math.abs(n.t + offset - t) < dt / 2);
-    const i = idle({ move: { x: steer, z: 0 } });
-    for (const n of due) { if (n.type === 'hold') { i.grapplePressed = true; hold = n; } else if (n.type === 'slam') i.slamPressed = true; else i.strikePressed = true; }
-    if (hold && t < hold.t + hold.dur) i.grappleHeld = true; else hold = null;
-    if (i.grapplePressed) i.grappleHeld = true;
+    const i = idle(steer);
+    for (const n of due) { if (n.type === 'slam') i.slamPressed = true; else i.strikePressed = true; if (n.type === 'hold') hold = n; }
+    if (hold && t < hold.t + hold.dur) i.strikeHeld = true; else hold = null;
+    if (i.strikePressed) i.strikeHeld = true;
     // a high orb: jump a moment before it, then strike in the air
     if (run.notes.some(n => n.type === 'air' && !n.done && Math.abs(n.t + offset - 0.2 - t) < dt / 2)) i.jumpPressed = true;
     // a barrier: hop it, or dash through it
@@ -49,7 +49,7 @@ test('drops are busier than intros and breaks, and every kind of note turns up',
   for (const h of c.notes.filter(n => n.type === 'hold')) assert.ok(!c.notes.some(n => n !== h && n.t > h.t - 1e-6 && n.t < h.t + h.dur + 1e-6));
 });
 
-test('five kinds of note: orbs you strike, high orbs you jump and strike, rings you slam, long notes you hook and hold, walls you dash or jump through', () => {
+test('five kinds of note: orbs you strike, high orbs you jump and strike, rings you slam, long notes you click and hold, walls you dash or jump through', () => {
   assert.deepEqual(NOTE_TYPES, ['tap', 'air', 'slam', 'hold', 'barrier']);
   for (const tr of TRACKS) assert.ok(makeChart(tr).notes.every(n => NOTE_TYPES.includes(n.type)), tr.id);
 });
@@ -112,7 +112,7 @@ test('running into a barrier costs health and the combo; jumping over or steppin
   for (let t = 0; t < 3.5; t += 1 / 240) {
     const i = idle();
     if (Math.abs(t - 1.85) < 1 / 480) i.jumpPressed = true;            // hop the second
-    if (t > 2.4 && t < 3) i.move.x = 1;                                // side-step the third
+    if (Math.abs(t - 2.4) < 1 / 480) i.rightPressed = true;            // side-step the third
     evs.push(...stepRun(run, i, t, 1 / 240));
   }
   assert.equal(evs.filter(e => e.type === 'bump').length, 1);
@@ -122,9 +122,35 @@ test('running into a barrier costs health and the combo; jumping over or steppin
 
 test('a hold has to be held to its end', () => {
   const c = { bpm: 120, length: 4, notes: [{ t: 1, type: 'hold', lane: 0, dur: 1 }] };
-  const play = until => { const run = createRun(c), evs = []; for (let t = 0; t < 3; t += 1 / 240) evs.push(...stepRun(run, idle({ grapplePressed: Math.abs(t - 1) < 1 / 480, grappleHeld: t >= 1 - 1 / 480 && t < until }), t, 1 / 240)); return evs; };
+  const play = (until, key = 'strike') => { const run = createRun(c), evs = []; for (let t = 0; t < 3; t += 1 / 240) evs.push(...stepRun(run, idle({ [`${key}Pressed`]: Math.abs(t - 1) < 1 / 480, [`${key}Held`]: t >= 1 - 1 / 480 && t < until }), t, 1 / 240)); return evs; };
   assert.ok(play(2.1).some(e => e.type === 'holdDone'));
   assert.ok(play(1.4).some(e => e.type === 'holdDrop'));
+  // the hook no longer plays any part
+  assert.ok(!play(2.1, 'grapple').some(e => e.type === 'judge' || e.type === 'holdDone'));
+});
+
+test('three fixed lanes: each press moves exactly one lane, never off the road', () => {
+  const run = createRun({ bpm: 60, length: 9, notes: [] }), dt = 1 / 120;
+  const press = k => stepRun(run, idle({ [k]: true }), 0, dt);
+  assert.equal(run.lane, 0);
+  press('rightPressed'); assert.equal(run.lane, 1);
+  press('rightPressed'); assert.equal(run.lane, 1);
+  press('leftPressed'); press('leftPressed'); press('leftPressed'); assert.equal(run.lane, -1);
+  for (let k = 0; k < 60; k++) stepRun(run, idle(), 0, dt);
+  assert.ok(Math.abs(run.x - laneX(-1)) < 0.01, 'slides into the lane');
+});
+
+test('a note counts as soon as you are in its lane, mid-slide included', () => {
+  const run = createRun({ bpm: 60, length: 3, notes: [{ t: 1, type: 'tap', lane: 1 }] });
+  stepRun(run, idle(), 0.9, 1 / 120);
+  stepRun(run, idle({ rightPressed: true, strikePressed: true }), 1, 1 / 120);
+  assert.equal(run.counts.perfect, 1);
+});
+
+test('a press is judged at the moment it was made, not when the frame came round', () => {
+  const run = createRun({ bpm: 60, length: 3, notes: [{ t: 1, type: 'tap', lane: 0 }] });
+  stepRun(run, idle({ strikePressed: true, at: { strike: 1.005 } }), 1.04, 1 / 25);   // a slow frame, 35 ms late
+  assert.equal(run.counts.perfect, 1);
 });
 
 test('grades and bests', () => {

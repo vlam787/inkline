@@ -7,7 +7,7 @@ const FIXED = { KeyN: 'next', Enter: 'enter' };   // results-screen keys, not re
  *  binds(): the current key bindings (see keybinds.js), read on every event so rebinding applies at once. */
 export function createInput(canvas, settings = { sensitivity: 1, invertY: false, smoothing: 0 }, binds = () => DEFAULT_BINDS) {
   const held = new Set();
-  let pressed = {};
+  let pressed = {}, pressedAt = {};   // pressedAt: when each press happened (ms), for the rhythm run's timing
   let capture = null;   // while set, the next key or mouse button goes to it (rebinding) instead of the game
   const isHeld = a => binds()[a].some(c => held.has(c));
   const down = code => {
@@ -21,7 +21,7 @@ export function createInput(canvas, settings = { sensitivity: 1, invertY: false,
   const active = () => st.locked || st.free;
   let escFn = null;
   const aim = { yaw: Math.PI, pitch: -0.08 }; // where the mouse has put the view; st follows it (smoothing)
-  const press = k => { pressed[k] = true; };
+  const press = k => { pressed[k] = true; pressedAt[k] ??= performance.now(); };
 
   const typing = e => e.target instanceof HTMLElement && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT' || e.target.isContentEditable);
   addEventListener('keydown', e => {
@@ -99,12 +99,13 @@ export function createInput(canvas, settings = { sensitivity: 1, invertY: false,
       const out = {
         move: { x: mx, z: mz },
         jumpPressed: !!pressed.jump, jumpHeld: isHeld('jump'),
-        strikePressed: !!pressed.strike, dashPressed: !!pressed.dash, slamPressed: !!pressed.slam,
+        strikePressed: !!pressed.strike, strikeHeld: isHeld('strike'), leftPressed: !!pressed.left, rightPressed: !!pressed.right, pressedAt,
+        dashPressed: !!pressed.dash, slamPressed: !!pressed.slam,
         grapplePressed: !!pressed.grapple, grappleHeld: isHeld('grapple'), deflectPressed: !!pressed.deflect,
         forward: { x: Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: Math.cos(yaw) * Math.cos(pitch) },
         restart: !!pressed.restart, next: !!pressed.next, enter: !!pressed.enter, inspect: !!pressed.inspect,
       };
-      pressed = {};
+      pressed = {}; pressedAt = {};
       return out;
     },
   };

@@ -3,19 +3,18 @@
 //   tap     an orb: strike it (click)
 //   air     a high orb: jump, and strike it while you are in the air
 //   slam    a ground ring: slam onto it (C or right-click), straight from the road, no jump needed
-//   hold    a long note: catch it with the hook and keep holding to its end
+//   hold    a long note: strike it and keep the button held to its end
 //   barrier an ink wall: dash through it, jump over it, or be out of its lane when it reaches you
-// Steer between lanes with left/right. Pure: no audio, no three.js. The chart comes from the song itself (its
+// Three fixed lanes: each left/right press moves you exactly one. Pure: no audio, no three.js. The chart comes from the song itself (its
 // tempo and its sections), so drops are busy and intros and breaks are light, and it is the same every time.
 
 export const NOTE_TYPES = ['tap', 'air', 'slam', 'hold', 'barrier'];
 export const LANE_W = 3;
 export const laneX = lane => lane * LANE_W;
-export const LANE_HIT = 1.5;      // m from a lane's centre that still counts as in it
-export const LANE_SPEED = 18;     // m/s sideways
+export const LANE_SLIDE = 28;     // how fast you slide across into a new lane (1/s)
 export const AIR = 0.55;          // s a jump keeps you off the road
 export const DASH = 0.3;          // s a dash carries you through walls
-export const JUDGE = { perfect: 0.05, great: 0.1, good: 0.15 };
+export const JUDGE = { perfect: 0.06, great: 0.11, good: 0.17 };
 const POINTS = { perfect: 300, great: 200, good: 100 };
 const HURT = { miss: 6, bump: 15, drop: 3 };
 const BARS = 8;
@@ -70,18 +69,20 @@ export function makeChart(track) {
 }
 
 export function createRun(chart) {
-  return { chart, notes: chart.notes.map(n => ({ ...n, done: false })), length: chart.length, x: 0, airT: 0, dashT: 0, hp: 100, score: 0,
+  return { chart, notes: chart.notes.map(n => ({ ...n, done: false })), length: chart.length, lane: 0, x: 0, airT: 0, dashT: 0, hp: 100, score: 0,
     combo: 0, maxCombo: 0, counts: { perfect: 0, great: 0, good: 0, miss: 0 }, holding: null, over: false, finished: false, failed: false };
 }
 
-const inLane = (run, n) => Math.abs(run.x - laneX(n.lane)) < LANE_HIT;
+// you are in a lane the moment you press for it; the slide across is only for show
+const inLane = (run, n) => n.lane === run.lane;
 
 /** Advance to song time t (s). Returns events: judge {grade}, miss, bump, dodge, holdDone, holdDrop, fail, finish. */
 export function stepRun(run, input, t, dt) {
   const out = [];
   if (run.over) return out;
-  const mx = Math.max(-1, Math.min(1, input.move?.x || 0));
-  run.x = Math.max(-LANE_W * 1.4, Math.min(LANE_W * 1.4, run.x + mx * LANE_SPEED * dt));
+  if (input.leftPressed) run.lane = Math.max(-1, run.lane - 1);
+  if (input.rightPressed) run.lane = Math.min(1, run.lane + 1);
+  run.x += (laneX(run.lane) - run.x) * Math.min(1, dt * LANE_SLIDE);
   run.airT = Math.max(0, run.airT - dt);
   run.dashT = Math.max(0, run.dashT - dt);
   if (input.jumpPressed) run.airT = AIR;
@@ -93,27 +94,27 @@ export function stepRun(run, input, t, dt) {
     out.push({ type: 'judge', grade, note: n });
   };
   // each press goes to the nearest note it can take, in reach and in your lane
-  const take = ok => {
+  // a press is judged at the moment it was made (input.at, in song time), not when the frame came round
+  const take = (ok, kind) => {
+    const tp = input.at?.[kind] ?? t;
     let best = null, bd = JUDGE.good + 1e-9;
     for (const n of run.notes) {
-      if (n.t > t + JUDGE.good) break;
+      if (n.t > tp + JUDGE.good) break;
       if (n.done || !ok(n)) continue;
-      const d = Math.abs(t - n.t);
+      const d = Math.abs(tp - n.t);
       if (d <= bd && inLane(run, n)) { best = n; bd = d; }
     }
     if (best) hit(best, bd <= JUDGE.perfect ? 'perfect' : bd <= JUDGE.great ? 'great' : 'good');
     return best;
   };
-  // a strike: an orb, or a high orb while you are in the air
-  if (input.strikePressed) take(n => n.type === 'tap' || (n.type === 'air' && run.airT > 0));
+  // a strike: an orb, a long note (then keep holding), or a high orb while you are in the air
+  if (input.strikePressed) { const n = take(n => n.type === 'tap' || n.type === 'hold' || (n.type === 'air' && run.airT > 0), 'strike'); if (n?.type === 'hold') run.holding = n; }
   // a slam (C, or right-click): a ground ring, straight from the road
-  if (input.slamPressed || input.deflectPressed) take(n => n.type === 'slam');
-  // the hook catches a long note, which then has to stay held to its end
-  if (input.grapplePressed) { const h = take(n => n.type === 'hold'); if (h) run.holding = h; }
+  if (input.slamPressed || input.deflectPressed) take(n => n.type === 'slam', input.slamPressed ? 'slam' : 'deflect');
   const H = run.holding;
   if (H) {
     if (t >= H.t + H.dur - 0.04) { run.holding = null; run.score += 150; out.push({ type: 'holdDone', note: H }); }
-    else if (!input.grappleHeld && t > H.t + 0.05) { run.holding = null; run.combo = 0; hurt('drop'); out.push({ type: 'holdDrop', note: H }); }
+    else if (!input.strikeHeld && t > H.t + 0.08) { run.holding = null; run.combo = 0; hurt('drop'); out.push({ type: 'holdDrop', note: H }); }
   }
   // notes gone by: misses; barriers reaching you: a bump, or a dodge
   for (const n of run.notes) {

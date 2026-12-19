@@ -2,7 +2,7 @@
 // three lanes running away from you, beat lines across it, buildings sliding past, and the notes coming at you
 // in time with the song. Keeps time by the music's own clock, so what you see matches what you hear.
 import * as THREE from 'three';
-import { makeChart, createRun, stepRun, laneX, LANE_W, accuracyOf, gradeOf, loadCadenceBest, saveCadenceBest } from '../sim/cadence.js';
+import { makeChart, createRun, stepRun, laneX, LANE_W, JUDGE, accuracyOf, gradeOf, loadCadenceBest, saveCadenceBest } from '../sim/cadence.js';
 import { trackById } from '../tracks.js';
 import { accent, onAccent } from '../accent.js';
 import { LOOK } from '../theme.js';
@@ -16,7 +16,7 @@ const NAMES = { perfect: 'PERFECT', great: 'GREAT', good: 'GOOD' };
 export function createCadence({ input, music, audio, storage, onExit }) {
   const $ = id => document.getElementById(id);
   const root = $('cadence'), canvas = $('cadenceCanvas');
-  let renderer = null, scene, camera, mats, road, beats = [], city = [], pools = {}, burstPool = [];
+  let renderer = null, scene, camera, mats, road, hitLine, pads = [], beats = [], city = [], pools = {}, burstPool = [];
   let run = null, track = null, chart = null, clock = 0, active = false, waiting = false, lastBeat = -1, shake = 0, flash = 0, jumpT = 0, dashT = 0, best = null;
 
   function setup() {
@@ -28,6 +28,8 @@ export function createCadence({ input, music, audio, storage, onExit }) {
     mats = {
       ink: new THREE.MeshBasicMaterial({ color: INK }),
       road: new THREE.MeshBasicMaterial({ color: LOOK.col.top }),
+      road2: new THREE.MeshBasicMaterial({ color: new THREE.Color(LOOK.col.top).lerp(new THREE.Color(LOOK.col.ink), 0.1) }),
+      pad: new THREE.MeshBasicMaterial({ color: accent.num, transparent: true, opacity: 0.15, depthWrite: false }),
       side: new THREE.MeshBasicMaterial({ color: LOOK.world === 'forest' ? 0x5f9438 : LOOK.col.side }),
       red: new THREE.MeshBasicMaterial({ color: accent.num }),
       redGlow: new THREE.MeshBasicMaterial({ color: accent.num, transparent: true, opacity: 0.35, depthWrite: false }),
@@ -39,8 +41,20 @@ export function createCadence({ input, music, audio, storage, onExit }) {
     // the road: a long strip with lane lines, moved along with you
     road = new THREE.Group(); scene.add(road);
     const W = LANE_W * 3 + 1.2, L = SPEED * AHEAD + 40;
-    const strip = new THREE.Mesh(new THREE.PlaneGeometry(W, L).rotateX(-Math.PI / 2), mats.road); strip.position.z = -L / 2 + 10; road.add(strip);
-    for (const x of [-1.5, -0.5, 0.5, 1.5].map(k => k * LANE_W)) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.02, L), mats.ink); l.position.set(x, 0.01, -L / 2 + 10); road.add(l); }
+    // three separate lanes with dark gutters between, the middle one a shade apart, so each lane reads on its own
+    const under = new THREE.Mesh(new THREE.PlaneGeometry(W, L).rotateX(-Math.PI / 2), mats.ink); under.position.set(0, -0.01, -L / 2 + 10); road.add(under);
+    for (const k of [-1, 0, 1]) {
+      const strip = new THREE.Mesh(new THREE.PlaneGeometry(LANE_W - 0.36, L).rotateX(-Math.PI / 2), k ? mats.road : mats.road2);
+      strip.position.set(laneX(k), 0, -L / 2 + 10); road.add(strip);
+    }
+    // the hit line: where a note is when it is time to hit it, a pad in each lane that lights up when its note is in reach
+    hitLine = new THREE.Group(); scene.add(hitLine);
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(W, 0.05, 0.16), mats.red); bar.position.y = 0.03; hitLine.add(bar);
+    for (const k of [-1, 0, 1]) {
+      const pad = new THREE.Mesh(new THREE.PlaneGeometry(LANE_W - 0.5, 0.9).rotateX(-Math.PI / 2), mats.pad.clone()); pad.position.set(laneX(k), 0.02, 0);
+      const you = new THREE.Mesh(new THREE.CircleGeometry(0.32, 3).rotateZ(Math.PI / 2).scale(1, 1.3, 1).rotateX(-Math.PI / 2), mats.ink); you.position.set(laneX(k), 0.03, 0.95); you.name = 'you';
+      hitLine.add(pad, you); pads.push({ pad, you });
+    }
     for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.5, L), mats.ink); e.position.set(s * (W / 2 + 0.15), 0.25, -L / 2 + 10); road.add(e); }
     for (let i = 0; i < 24; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(W, 0.025, 0.12), mats.ink); scene.add(b); beats.push(b); }
     // buildings either side, recycled as you pass
@@ -116,7 +130,7 @@ export function createCadence({ input, music, audio, storage, onExit }) {
     waiting = false; hudEls.cdHow.classList.remove('show'); hudEls.cdHint.classList.add('show');
     clock = -0.3; music.setTrack(track.id, true); music.setMode('menu'); music.setMode('play');
   }
-  const moved = inp => Math.abs(inp.move?.x || 0) > 0.1 || inp.strikePressed || inp.jumpPressed || inp.dashPressed || inp.slamPressed || inp.deflectPressed || inp.grapplePressed;
+  const moved = inp => inp.leftPressed || inp.rightPressed || Math.abs(inp.move?.x || 0) > 0.1 || inp.strikePressed || inp.jumpPressed || inp.dashPressed || inp.slamPressed || inp.deflectPressed;
   function exit() {
     active = false; waiting = false; hudEls.cdHow.classList.remove('show'); root.classList.remove('show'); hudEls.cdResults.classList.remove('show');
     if (run) for (const n of run.notes) freeNote(n);
@@ -147,7 +161,10 @@ export function createCadence({ input, music, audio, storage, onExit }) {
     const st = waiting ? null : music.songTime();
     clock = waiting ? -0.3 : st !== null && st > -1 ? st : clock + dt;
     if (!run.over && !waiting) {
-      const evs = stepRun(run, inp, clock, dt);
+      // each press in song time, from when it actually happened rather than when this frame came round
+      const now = performance.now(), at = {};
+      for (const [k, ms] of Object.entries(inp.pressedAt || {})) at[k] = clock - Math.max(0, Math.min(0.1, (now - ms) / 1000));
+      const evs = stepRun(run, { ...inp, at }, clock, dt);
       if (inp.jumpPressed) jumpT = 0.55;
       if (inp.dashPressed) dashT = 0.3;
       for (const e of evs) {
@@ -183,6 +200,17 @@ export function createCadence({ input, music, audio, storage, onExit }) {
     camera.fov = 70 + lunge * 8; camera.updateProjectionMatrix();
     camera.rotation.set(-0.12 - hop * 0.03, 0, -(inp.move?.x || 0) * 0.05);
     road.position.z = zNow;
+    // the hit line sits where notes are due; a lane's pad glows as its note comes into reach, brightest right on time
+    hitLine.position.z = zNow;
+    for (const [k, { pad, you }] of pads.entries()) {
+      const lane = k - 1;
+      let near = 1;
+      for (const n of run.notes) { if (n.t > clock + 0.5) break; if (!n.done && n.lane === lane && n.type !== 'barrier') near = Math.min(near, Math.abs(n.t - clock) / 0.5); }
+      const ready = near < JUDGE.good / 0.5;
+      pad.material.opacity = 0.12 + (1 - near) * 0.45 + (ready ? 0.25 : 0);
+      pad.material.color.set(accent.hex);
+      you.visible = run.lane === lane;
+    }
     // beat lines, the one under you flashing on each beat
     const beat = 60 / track.bpm, b0 = Math.floor(clock / beat);
     beats.forEach((m, k) => { const bt = (b0 + k) * beat; m.position.set(0, 0.015, -bt * SPEED); m.scale.y = (b0 + k) % 4 === 0 ? 3 : 1; });
