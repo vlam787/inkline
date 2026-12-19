@@ -3,15 +3,16 @@ import assert from 'node:assert/strict';
 import { LEVELS, validateLevel, TUTORIAL_COUNT } from '../src/sim/levels.js';
 
 test('all levels validate', () => {
-  assert.equal(LEVELS.length, 21);
+  assert.equal(LEVELS.length, 22);   // 6 tutorials, 15 stages, the One Line race
   assert.deepEqual(LEVELS.slice(0, 6).map(l => l.id), ['first-line', 'ink-well', 'full-page', 'hook-and-eye', 'hard-cover', 'return-address']);
   assert.equal(TUTORIAL_COUNT, 6);
-  assert.equal(new Set(LEVELS.map(l => l.id)).size, 21, 'ids unique');
+  assert.equal(new Set(LEVELS.map(l => l.id)).size, 22, 'ids unique');
   for (const l of LEVELS) assert.deepEqual(validateLevel(l), [], l.id);
 });
 test('the first six are tutorials, the other fifteen are stages that get longer and harder', () => {
-  assert.deepEqual(LEVELS.map(l => !!l.tutorial), [...Array(6).fill(true), ...Array(15).fill(false)]);
-  const stages = LEVELS.slice(TUTORIAL_COUNT);
+  assert.deepEqual(LEVELS.map(l => !!l.tutorial), [...Array(6).fill(true), ...Array(16).fill(false)]);
+  const stages = LEVELS.slice(TUTORIAL_COUNT).filter(l => !l.race);
+  assert.equal(stages.length, 15);
   for (const l of stages) assert.ok(l.medals.gold >= LEVELS[0].medals.gold * 0.9, `${l.id} gold ${l.medals.gold}`);
   // the back half is clearly longer than the front half
   const avg = a => a.reduce((s, l) => s + l.medals.gold, 0) / a.length;
@@ -31,7 +32,7 @@ test('no enemy is buried inside a block, and every level has some bonus targets'
       const inside = l.blocks.find(b => b.kind !== 'kill' && x > b.min[0] && x < b.max[0] && y > b.min[1] && y < b.max[1] && z > b.min[2] && z < b.max[2]);
       assert.equal(inside, undefined, `${l.id}: enemy at ${e.pos} inside ${inside && inside.id}`);
     }
-    assert.ok(l.enemies.filter(e => e.bonus).length >= 3, `${l.id} bonus count`);
+    if (!l.race) assert.ok(l.enemies.filter(e => e.bonus).length >= 3, `${l.id} bonus count`);   // the race has no enemies at all
   }
 });
 

@@ -110,7 +110,7 @@ export function createHud() {
       $('medalLine').textContent = nextTarget(world.level, world.best);
       blobs.forEach((b, i) => b.classList.toggle('on', i < world.player.ink));
       // a puzzle is about reaching the gate, so it never counts enemies: just the pulsing EXIT sign
-      const puzzle = !!world.level.puzzle;
+      const puzzle = !!world.level.puzzle || !!world.level.race;   // no enemies to count: just the pulsing EXIT
       const left = puzzle ? 0 : world.enemies.filter(e => e.alive && !e.bonus).length;
       const dial = $('enemies'), total = puzzle ? 0 : world.enemies.filter(e => !e.bonus).length;
       dial.style.display = world.surv || world.storm || (!total && !puzzle) ? 'none' : '';
@@ -139,17 +139,23 @@ export function createHud() {
     show(id, on) { $(id).classList.toggle('show', on); },
     showLevelSelect(levels, bests, onPick) {
       const list = $('levelList'); list.replaceChildren();
-      levels.forEach((l, i) => {
-        if (i === 0 && l.tutorial) list.append(el('div', 'lvgroup', 'Tutorial'));
-        if (!l.tutorial && (i === 0 || levels[i - 1].tutorial)) list.append(el('div', 'lvgroup', 'Stages'));
-        const b = el('button', l.tutorial ? 'lv tut' : 'lv'); b.id = `lv-${l.id}`;
-        const stageNo = levels.slice(0, i + 1).filter(x => !x.tutorial).length;
-        b.append(el('span', 'n', l.tutorial ? `T${i + 1}. ${l.name}` : `${stageNo}. ${l.name}`));
+      const button = (l, i, label) => {
+        const b = el('button', l.tutorial ? 'lv tut' : l.race ? 'lv race' : 'lv'); b.id = `lv-${l.id}`;
+        b.append(el('span', 'n', label));
         const best = bests[i], line = el('span', 'b', best ? `best ${fmt(best.time)} ` : 'not cleared yet');
         if (best && best.medal) line.append(medalTag(best.medal));
         b.append(line);
         b.addEventListener('click', () => onPick(i));
-        list.append(b);
+        return b;
+      };
+      // the race comes first, under its own heading, though it sits last in the level list
+      levels.forEach((l, i) => { if (l.race) list.append(el('div', 'lvgroup', 'Race'), button(l, i, l.name)); });
+      levels.forEach((l, i) => {
+        if (l.race) return;
+        if (i === 0 && l.tutorial) list.append(el('div', 'lvgroup', 'Tutorial'));
+        if (!l.tutorial && (i === 0 || levels[i - 1].tutorial)) list.append(el('div', 'lvgroup', 'Stages'));
+        const stageNo = levels.slice(0, i + 1).filter(x => !x.tutorial && !x.race).length;
+        list.append(button(l, i, l.tutorial ? `T${i + 1}. ${l.name}` : `${stageNo}. ${l.name}`));
       });
       $('menu').classList.add('show');
     },

@@ -118,7 +118,10 @@ export function createBoardUI({ board, levels, puzzles = [], puzzleLabel = (p, i
   }
   function open() {
     const tabs = $('boardTabs'); tabs.replaceChildren();
+    const race = levels.filter(l => l.race);
+    if (race.length) { tabs.append(el('span', 'tabgroup', 'Race')); for (const l of race) { const b = el('button', '', l.name); b.dataset.id = l.id; b.addEventListener('click', () => showTab(l.id)); tabs.append(b); } tabs.append(el('span', 'tabgroup', 'Stages')); }
     levels.forEach((l, i) => {
+      if (l.race) return;
       const b = el('button', l.tutorial ? 'tut' : '', `${l.tutorial ? 'T' : ''}${l.tutorial ? i + 1 : i - 2}. ${l.name}`);
       b.dataset.id = l.id; b.addEventListener('click', () => showTab(l.id)); tabs.append(b);
     });

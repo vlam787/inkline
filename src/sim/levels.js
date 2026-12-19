@@ -270,9 +270,45 @@ const LESSONS = [
       .gate()),
 ];
 
+const RACE_CLEAN = 23.25;   // the route bot's time, no tricks: medals ask for better
+// ---- One Line: a pure race. No enemies, so no refills: 3 Ink, the gate open from the start, and every trick you know ----
+const RACE = (() => {
+  const B = course('one-line-')
+    .pad(24)
+    .ramp(16, -3)                       // downhill: free speed
+    .pad(14)
+    .turn('right')
+    .pad(14)
+    .crack(16)                          // a Dash smashes it (or arrive at crack speed)
+    .pad(12)
+    .turn('left')
+    .pad(10).via(-2)
+    .ramp(18, 3).via(-12, 0, -2).via(-6, 0, -1)   // uphill bleeds speed unless you Dash up it
+    .pad(16).via(-3)
+    .ledge(2.5, 18)                     // jump and mantle (or Up Stroke over)
+    .pad(10)
+    .rings(2, 16, 7, 18)                // swing across
+    .turn('left')
+    .uturn('right', { width: 10, leg: 20 })   // or Dash straight across the gap between the legs
+    .turn('right')
+    .pad(14)
+    .dashGap(14, 16)                    // too wide to jump: jump and Dash
+    .ramp(16, -3)
+    .pad(28)
+    .turn('left')
+    .pad(24)
+    .gate()
+    .done();
+  const tops = B.blocks.map(b => b.max[1]);
+  const l = { id: 'one-line', name: 'One Line', startInk: 3, killY: Math.floor(Math.min(...tops)) - 18, spawn: [0, HY, 0],
+    hint: 'No enemies, no refills: 3 Ink and the open road. Get to the gate as fast as you can, any way you can.', ...B, medals: medalsFrom(RACE_CLEAN), race: true };
+  l.shortcuts = [];   // the Dash across the U-turn is there for players, but with 3 Ink it costs you elsewhere: no bot shortcut
+  recentre(l); return l;
+})();
+
 /** how many levels at the front of the list are tutorials */
 export const TUTORIAL_COUNT = TUTORIALS.length + LESSONS.length;
-const ALL = [...TUTORIALS, ...LESSONS, ...STAGES];
+const ALL = [...TUTORIALS, ...LESSONS, ...STAGES, RACE];   // the race is shown first, under its own heading, but kept last here so stage numbers never move
 export const LEVELS = ALL;
 
 const H = TUNE.bodyHalf;
@@ -284,7 +320,7 @@ export function validateLevel(l) {
     if (sx + H.x > b.min[0] && sx - H.x < b.max[0] && sy + H.y > b.min[1] + 1e-6 && sy - H.y < b.max[1] - 1e-6 &&
         sz + H.z > b.min[2] && sz - H.z < b.max[2]) probs.push(`spawn inside block ${b.id}`);
   }
-  if (!l.enemies || l.enemies.length < 1) probs.push('no enemies');
+  if (!l.race && (!l.enemies || l.enemies.length < 1)) probs.push('no enemies');
   const g = l.gate;
   if (!g || [0, 1, 2].some(i => !(g.max[i] > g.min[i]))) probs.push('empty gate');
   const m = l.medals;

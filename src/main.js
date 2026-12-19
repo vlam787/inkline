@@ -307,7 +307,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     // a stage opens its card: Play (no ghost), Race my best, and the leaderboard with Race / Watch
     const card = i => {
       const l = ALL[i], best = loadBest(l.id, storage), own = loadGhost(l.id, storage);
-      const label = l.tutorial ? `T${i + 1}. ${l.name}` : `${LEVELS.slice(0, i + 1).filter(x => !x.tutorial).length}. ${l.name}`;
+      const label = l.tutorial ? `T${i + 1}. ${l.name}` : l.race ? l.name : `${LEVELS.slice(0, i + 1).filter(x => !x.tutorial && !x.race).length}. ${l.name}`;
       hud.show('menu', false);
       boardUI.openLevel(l, label, best, {
         onPlay: () => { rival = null; ghostless = l.id; if (world && i === world.index) load(i); begin(i); },
@@ -335,7 +335,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     mode = 'results';
     music.setMode('menu');
     try { document.exitPointerLock(); } catch { /* not locked */ }
-    const hasNext = isPuzzle(world.index) ? world.index < LEVELS.length + PUZZLES.length - 1 : world.index < LEVELS.length - 1;
+    const hasNext = isPuzzle(world.index) ? world.index < LEVELS.length + PUZZLES.length - 1 : world.index < LEVELS.length - 1 && !ALL[world.index + 1].race && !world.level.race;
     $('resWatch').style.display = timesOnly(world.index) ? 'none' : '';
     hud.showResults(world.result, world.level, world.best, hasNext);
     boardUI.onFinish(world.level, { ...world.result, rank: RANKS[world.result.topRank]?.letter });
@@ -363,7 +363,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   $('menuCustom').addEventListener('click', () => { audio.unlock(); hud.show('menu', false); customUI.open(); });
   $('menuBoards').addEventListener('click', () => { hud.show('menu', false); boardUI.open(); });
   $('resRetry').addEventListener('click', () => begin(world.index));
-  const nextIndex = () => isArena(world.index) || isStorm(world.index) ? world.index : Math.min((isPuzzle(world.index) ? LEVELS.length + PUZZLES.length : LEVELS.length) - 1, world.index + 1);
+  const nextIndex = () => isArena(world.index) || isStorm(world.index) || world.level.race ? world.index : Math.min((isPuzzle(world.index) ? LEVELS.length + PUZZLES.length : LEVELS.findIndex(l => l.race)) - 1, world.index + 1);   // the race is never 'next'
   $('resNext').addEventListener('click', () => begin(nextIndex()));
   $('resMenu').addEventListener('click', openMenu);
   $('resWatch').addEventListener('click', () => { if (world.result?.ghost && !timesOnly(world.index)) watch(world.index, world.result.ghost, 'your run'); });

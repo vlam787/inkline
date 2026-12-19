@@ -37,7 +37,7 @@ function build(world) {
   world.rec = createRecorder();
   world.style = createStyle();
   world.ghostIdx = 0;
-  world.gateOpen = !!world.level.puzzle;   // a puzzle's gate is open from the start: reaching it is the goal
+  world.gateOpen = !!world.level.puzzle || !!world.level.race;   // a puzzle's or race's gate is open from the start: reaching it is the goal
   world.uses = {};
   world.surv = null; world.storm = null;
   if (world.level.survival) initSurvival(world);

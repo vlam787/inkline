@@ -37,6 +37,7 @@ alter table public.runs add constraint runs_level_time_ok check (
       when 'leading' then 8
       when 'bleedthrough' then 9.2
       when 'last-proof' then 15.5
+      when 'one-line' then 10.7
       else null end
 );
 
