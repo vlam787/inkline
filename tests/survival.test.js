@@ -43,7 +43,7 @@ test('waves ramp up slowly: more, faster and new kinds, but never all at once', 
   const a = waveSpec(1), b = waveSpec(5), c = waveSpec(20), z = waveSpec(200);
   assert.ok(a.quota < b.quota && b.quota < c.quota);
   assert.ok(a.speedMul === 1 && b.speedMul > a.speedMul && b.speedMul < 1.25, `speed ${b.speedMul}`);
-  assert.ok(z.speedMul <= 1.7 && z.cap <= 40 && z.interval >= 0.45, 'capped');
+  assert.ok(z.speedMul <= 1.7 && z.cap <= 40 && z.interval >= 0.4, 'capped');
   assert.equal(a.mix.spitter || 0, 0); assert.equal(a.mix.charger || 0, 0);
   assert.ok(!waveSpec(5).mix.hunter && waveSpec(6).mix.hunter > 0);
   assert.ok(waveSpec(3).mix.charger > 0 && waveSpec(4).mix.splitter > 0);

@@ -30,14 +30,14 @@ export const SURV = {
   campBoost: 1.5,        // how much faster they get while you camp
   eventEvery: 60,        // s between events
   eventTime: 12,         // s an event lasts
-  crackWarn: 2.5,        // s a tile shakes before it falls
-  crackFirst: 20,        // s before the first tile cracks
-  keepTiles: 20,         // never fewer floor tiles than this
-  mite: { speed0: 6.8, speedMax: 12.5, sep: 1.6 },
-  spitter: { keep: 20, speed: 5, period: 2.4, shot: 18 },
-  charger: { speed: 5, range: 13, wind: 0.8, dash: 24, dashTime: 0.7, tired: 1.2 },
+  crackWarn: 1.8,        // s a tile shakes before it falls
+  crackFirst: 8,         // s before the first tile cracks
+  keepTiles: 14,         // never fewer floor tiles than this
+  mite: { speed0: 8.6, speedMax: 13.4, sep: 1.6 },
+  spitter: { keep: 20, speed: 6.5, period: 1.9, shot: 21 },
+  charger: { speed: 7, range: 15, wind: 0.6, dash: 28, dashTime: 0.7, tired: 0.9 },
   splitter: { speed: 0.7, touch: 1.5 },
-  hunter: { speed: 1.2, lead: 0.9, hover: 1.5 },
+  hunter: { speed: 1.3, lead: 0.9, hover: 1.5 },
 };
 export const EVENTS = ['blackout', 'lowGravity', 'hunt'];
 
@@ -48,9 +48,9 @@ export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79
 export function waveSpec(n) {
   return {
     quota: 5 + 3 * n + Math.floor(n * n / 6),
-    interval: Math.max(0.45, 1.8 - 0.07 * (n - 1)),
+    interval: Math.max(0.4, 1.4 - 0.07 * (n - 1)),
     cap: Math.min(40, 6 + 2 * n),
-    speedMul: Math.min(1.7, 1 + 0.035 * (n - 1)),
+    speedMul: Math.min(1.6, 1 + 0.05 * (n - 1)),
     long: 40 + 4 * n,   // s: if a wave drags on this long, the next starts anyway
     mix: {
       mite: 1,
@@ -215,7 +215,7 @@ export function survivalAfter(world, evs, h) {
   }
   S.crackT -= h;
   if (S.crackT <= 0) {
-    S.crackT = Math.max(2.5, 9 - S.t / 30);
+    S.crackT = Math.max(1.2, 5 - S.t / 20);   // a tile every 5 s at first, every 1.2 s by about 75 s in
     const can = world.blocks.filter(x => x.crumble && !x.broken && !x.crack);
     const tilesLeft = can.filter(x => x.id.startsWith('tile')).length;
     const pool = tilesLeft > SURV.keepTiles ? can : can.filter(x => !x.id.startsWith('tile'));
