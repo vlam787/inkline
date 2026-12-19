@@ -155,8 +155,8 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   const cadHud = createCadenceHud({ storage,
     onStart: () => { audio.unlock(); if (world.cad) world.cad.assist = cadHud.assist; cadHud.started(); setPaused(world, !input.active); requestLock(); },
     onRetry: () => playCadence(world.cad.C.track),
-    onBack: () => { cadHud.hide(); music.setFocus(1); mode = 'menu'; openMenu(); } });
-  const CADENCE_LOUD = 1.8;
+    onBack: () => { cadHud.hide(); music.setFocus(1); audio.setSfxScale(1); mode = 'menu'; openMenu(); } });
+  const CADENCE_LOUD = 1.8, CADENCE_SFX = 0.35;
   function playCadence(id) {
     const track = trackById(id); if (!track) return;
     audio.unlock(); document.getElementById('blackout')?.classList.remove('on');
@@ -165,7 +165,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     view.build(world); resetView(); cadSync = null;
     mode = 'play'; rival = null;
     music.setTrack(track.id, true); music.setMode('menu');   // quiet until you start: the song starts from the top on your first move
-    music.setFocus(CADENCE_LOUD);   // the song is the game here: up front, over the hits
+    music.setFocus(CADENCE_LOUD); audio.setSfxScale(CADENCE_SFX);   // the song is the game here: up front, the blades and hits under it
     settingsUI.close();
     for (const o of ['menu', 'results', 'pause', 'boards']) hud.show(o, false);
     film.iris('in', 0.5);
@@ -267,7 +267,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     cam.reset(); arms.reset(); fx.clear(); deadT = 0;
   }
   function load(i) {
-    cadHud.hide(); music.setFocus(1);
+    cadHud.hide(); music.setFocus(1); audio.setSfxScale(1);
     world = createWorld(ALL[i], storage);
     world.index = i;
     world.aim = aimFor(settings.aimAssist);
@@ -329,7 +329,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   }
   input.onEscape(() => { if (mode === 'play' && !world.storm?.picking && !cadHud.howOpen) showPause(); });
   function openMenu() {
-    cadHud.hide(); music.setFocus(1);
+    cadHud.hide(); music.setFocus(1); audio.setSfxScale(1);
     walletUI.menuOpened();
     mode = 'menu'; introFor = -1; hidePuzzleIntro(); hidePick();
     music.setMode('menu');

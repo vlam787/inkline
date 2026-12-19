@@ -4,12 +4,15 @@ import { LOOK } from '../theme.js';
 export function createAudio() {
   let ctx = null, focusGate = null, away = false, master = null, sfxBus = null, musicBus = null, musicDuck = null, noise = null, windF = null, windG = null, lastNoInk = 0;
   const vol = { master: 0.8, sfx: 0.9, music: 0.7 };
+  let sfxScale = 1, sfxMake = null;   // Cadence turns the effects down so the song comes through
+  const SFX_MAKE = LOOK.sfx === 'grass' ? 1.8 : 1.5;   // leaves and twigs are softer than ink: lifted to match
   const listeners = [];
   function applyVolumes() {
     if (!ctx) return;
     const t = ctx.currentTime;
     master.gain.setTargetAtTime(vol.master * 0.9, t, 0.03);
     sfxBus.gain.setTargetAtTime(vol.sfx * 0.95, t, 0.03);
+    sfxMake.gain.setTargetAtTime(SFX_MAKE * sfxScale, t, 0.05);   // after the compressor, so turning down really turns down
     musicBus.gain.setTargetAtTime(vol.music * 0.55, t, 0.03);
   }
 
@@ -24,7 +27,7 @@ export function createAudio() {
         // effects through their own fast compressor: loud and punchy without clipping
         const sfxComp = ctx.createDynamicsCompressor();
         sfxComp.threshold.value = -16; sfxComp.knee.value = 4; sfxComp.ratio.value = 6; sfxComp.attack.value = 0.002; sfxComp.release.value = 0.12;
-        const sfxMake = ctx.createGain(); sfxMake.gain.value = LOOK.sfx === 'grass' ? 1.8 : 1.5;   // leaves and twigs are softer than ink: lifted to match
+        sfxMake = ctx.createGain(); sfxMake.gain.value = SFX_MAKE * sfxScale;
         sfxBus = ctx.createGain(); sfxBus.connect(sfxComp).connect(sfxMake).connect(master);
         musicDuck = ctx.createGain(); musicDuck.connect(master);
         musicBus = ctx.createGain(); musicBus.connect(musicDuck);
@@ -336,6 +339,8 @@ export function createAudio() {
     },
     /** true: fade all sound out (window or tab not focused); false: fade back in */
     setAway(on) { away = !!on; if (!ctx) return; focusGate.gain.cancelScheduledValues(ctx.currentTime); focusGate.gain.setTargetAtTime(away ? 0 : 1, ctx.currentTime, away ? 0.05 : 0.12); },
+    /** k: the effects' level against the usual (1); Cadence keeps them under the song */
+    setSfxScale(k) { sfxScale = k; applyVolumes(); },
     setVolumes(v) { vol.master = v.masterVolume; vol.sfx = v.sfxVolume; vol.music = v.musicVolume; applyVolumes(); },
     /** for checking in the console: play every effect, return the ones that throw */
     selfTest() { if (!ctx) return ['no audio yet']; const bad = []; for (const k of Object.keys(SFX)) { try { SFX[k](); } catch (e) { bad.push(`${k}: ${e.message}`); } }
