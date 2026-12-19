@@ -12,14 +12,11 @@ const LOW = { p: v(0.36, -0.48, -0.5), tip: v(0.1, 0.05, -1), edge: v(-1, 0.3, 0
 const K = (t, pose, x = {}) => ({ t, p: pose.p, tip: pose.tip, edge: pose.edge, ...x });
 const P = (p, tip, edge) => ({ p, tip, edge });
 
-// one full turn in the screen plane, as tip/edge keyframes every quarter turn (counter-clockwise for the right hand)
-function twirl(p, t0, quarter, turns, z = -0.25) {
-  const out = [];
-  for (let i = 0; i <= turns * 4; i++) {
-    const a = Math.PI / 2 + i * Math.PI / 2;
-    out.push(K(t0 + i * quarter, P(p, v(Math.cos(a), Math.sin(a), z), v(-Math.sin(a), Math.cos(a), 0)), i ? { lin: true } : {}));
-  }
-  return out;
+// twirls in the screen plane, `turns` times, a quarter turn every `quarter` seconds: the hand holds still, blade
+// plane flat to you, and the weapon turns in the loosened fingers (spin), so the wrist never has to wind round
+function twirl(p, t0, quarter, turns) {
+  const H = P(p, v(-0.1, 1, -0.25), v(-1, 0, 0));
+  return [K(t0, H, { spin: 0 }), K(t0 + turns * 4 * quarter, H, { spin: turns * TAU, lin: true })];
 }
 
 // ---------------- one hand ----------------
@@ -126,8 +123,8 @@ const PAIR = {
   })(),
   scythe: {
     dur: 2.7,
-    R: [K(0, REST), ...twirl(v(0.16, -0.16, -0.5), 0.35, 0.15, 2), K(1.85, P(v(0.1, -0.02, -0.5), v(-0.55, 0.8, -0.2), v(0, 0.3, -1))),
-      K(2.2, P(v(0.1, -0.02, -0.5), v(-0.55, 0.8, -0.2), v(0, 0.3, -1))), K(2.7, REST)],
+    R: [K(0, REST), ...twirl(v(0.16, -0.16, -0.5), 0.35, 0.15, 2), K(1.85, P(v(0.15, -0.1, -0.5), v(-0.55, 0.8, -0.2), v(0, 0.3, -1))),
+      K(2.2, P(v(0.15, -0.1, -0.5), v(-0.55, 0.8, -0.2), v(0, 0.3, -1))), K(2.7, REST)],
     cues: [[0.4, 'spinWhoosh'], [0.7, 'spinWhoosh'], [1.0, 'spinWhoosh'], [1.3, 'spinWhoosh'], [1.85, 'clang']],
   },
   karambit: (() => {
@@ -195,21 +192,60 @@ export function inspectPlan(L, R) {
 const smooth = u => u * u * (3 - 2 * u);
 const lerp3 = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
 const norm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
-/** a track at time t: { p, tip, edge, spin, lift, ext }; tip and edge are unit length */
+// The hand turns between keyframes as one rotation (a quaternion slerp), never by blending the tip and the edge
+// apart: blended apart they can line up part-way and flip the hand over in a single frame.
+/** a keyframe's hand rotation as a quaternion [x, y, z, w]: the tip along -z, the edge along +y */
+function quatOf(tip, edge) {
+  const z = norm(tip).map(c => -c), e = norm(edge), d = dot(e, z);
+  let y = [e[0] - z[0] * d, e[1] - z[1] * d, e[2] - z[2] * d];
+  if (Math.hypot(...y) < 1e-6) y = Math.abs(z[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+  y = norm(y); const x = cross(y, z);
+  const m00 = x[0], m11 = y[1], m22 = z[2], tr = m00 + m11 + m22;
+  let q;
+  if (tr > 0) { const S = Math.sqrt(tr + 1) * 2; q = [(y[2] - z[1]) / S, (z[0] - x[2]) / S, (x[1] - y[0]) / S, 0.25 * S]; }
+  else if (m00 > m11 && m00 > m22) { const S = Math.sqrt(1 + m00 - m11 - m22) * 2; q = [0.25 * S, (y[0] + x[1]) / S, (z[0] + x[2]) / S, (y[2] - z[1]) / S]; }
+  else if (m11 > m22) { const S = Math.sqrt(1 + m11 - m00 - m22) * 2; q = [(y[0] + x[1]) / S, 0.25 * S, (z[1] + y[2]) / S, (z[0] - x[2]) / S]; }
+  else { const S = Math.sqrt(1 + m22 - m00 - m11) * 2; q = [(z[0] + x[2]) / S, (z[1] + y[2]) / S, 0.25 * S, (x[1] - y[0]) / S]; }
+  return q;
+}
+function slerp(a, b, u) {
+  let d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+  if (d < 0) { b = b.map(c => -c); d = -d; }
+  if (d > 0.9995) { const q = a.map((c, i) => c + (b[i] - c) * u), l = Math.hypot(...q); return q.map(c => c / l); }
+  const th = Math.acos(d), s = Math.sin(th), wa = Math.sin((1 - u) * th) / s, wb = Math.sin(u * th) / s;
+  return a.map((c, i) => c * wa + b[i] * wb);
+}
+/** rotate vector v by quaternion q */
+function turn(q, v) {
+  const [x, y, z, w] = q, t = [2 * (y * v[2] - z * v[1]), 2 * (z * v[0] - x * v[2]), 2 * (x * v[1] - y * v[0])];
+  return [v[0] + w * t[0] + (y * t[2] - z * t[1]), v[1] + w * t[1] + (z * t[0] - x * t[2]), v[2] + w * t[2] + (x * t[1] - y * t[0])];
+}
+
+/** a track at time t: { p, tip, edge, spin, lift, ext }; tip and edge are unit length and square to each other */
 export function sampleTrack(track, t) {
   let i = 0;
   while (i < track.length - 2 && track[i + 1].t <= t) i++;
   const a = track[i], b = track[Math.min(i + 1, track.length - 1)];
   const raw = b.t > a.t ? Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t))) : 1, u = b.lin ? raw : smooth(raw);
-  let tip = lerp3(norm(a.tip), norm(b.tip), u), edge = lerp3(norm(a.edge), norm(b.edge), u);
-  if (Math.hypot(...tip) < 1e-3) tip = b.tip;
-  if (Math.hypot(...edge) < 1e-3) edge = b.edge;
+  const q = slerp(quatOf(a.tip, a.edge), quatOf(b.tip, b.edge), u);
   const num = (k, d) => (k ?? d);
   return {
-    p: lerp3(a.p, b.p, u), tip: norm(tip), edge: norm(edge),
+    p: lerp3(a.p, b.p, u), tip: norm(turn(q, [0, 0, -1])), edge: norm(turn(q, [0, 1, 0])),
     spin: num(a.spin, 0) + (num(b.spin, num(a.spin, 0)) - num(a.spin, 0)) * u,
     lift: num(a.lift, 0) + (num(b.lift, 0) - num(a.lift, 0)) * u,
     ext: num(a.ext, 1) + (num(b.ext, num(a.ext, 1)) - num(a.ext, 1)) * u,
   };
+}
+
+/**
+ * Should the hand be loose (fingers open, the weapon out at the palm) at time t: is the weapon turning in it, or
+ * tossed out of it, within `ahead` seconds either side? Letting go a little early and closing a little late keeps
+ * a twirling weapon from ever passing through closed fingers.
+ */
+export function looseAt(track, t, ahead = 0.14) {
+  const a = sampleTrack(track, t - ahead), b = sampleTrack(track, t + ahead), c = sampleTrack(track, t);
+  return Math.abs(b.spin - a.spin) > 0.05 || Math.abs(c.spin - a.spin) > 0.05 || Math.abs(b.spin - c.spin) > 0.05 || a.lift > 0.001 || b.lift > 0.001 || c.lift > 0.001;
 }

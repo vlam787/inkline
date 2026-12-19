@@ -63,3 +63,19 @@ test('Inspect is a rebindable action on I by default', () => {
   assert.deepEqual(DEFAULT_BINDS.inspect, ['KeyI']);
   assert.deepEqual(loadBinds(null).inspect, ['KeyI']);
 });
+
+test('the hand turns smoothly through every inspect: no flips between frames', () => {
+  const ang = (a, b) => Math.acos(Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])) * 180 / Math.PI;
+  for (const L of ids) for (const R of ids) {
+    const plan = inspectPlan(L, R);
+    for (const s of ['L', 'R']) {
+      let last = sampleTrack(plan[s], 0);
+      for (let t = 1 / 120; t <= plan.dur; t += 1 / 120) {
+        const k = sampleTrack(plan[s], t);
+        assert.ok(ang(k.tip, last.tip) < 8 && ang(k.edge, last.edge) < 8, `${L}/${R} ${s} at ${t.toFixed(3)}: turned ${ang(k.tip, last.tip).toFixed(1)}/${ang(k.edge, last.edge).toFixed(1)} degrees in one frame`);
+        assert.ok(Math.abs(k.tip[0] * k.edge[0] + k.tip[1] * k.edge[1] + k.tip[2] * k.edge[2]) < 1e-6, 'edge square to the tip');
+        last = k;
+      }
+    }
+  }
+});
