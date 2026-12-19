@@ -9,7 +9,7 @@ const IDS = new Set(LEVELS.map(l => l.id)), PUZZLE_IDS = new Set(PUZZLES.filter(
 const IDS_ALL = new Set([...IDS, ...PUZZLES.map(p => p.id)]);
 /** A stage whose board was started afresh (after a fix that changed what times are possible) posts under a new name;
  *  the old runs stay in the table, just no longer shown. The stage id itself never changes. */
-const BOARD_OF = { switchback: 'switchback.2' };
+const BOARD_OF = { switchback: 'switchback.2', 'one-line': 'one-line.2' };   // .2: a fresh board after the course changed
 export const boardOf = id => BOARD_OF[id] || id;
 /** Player names: letters, digits, space, _ and -, at most 16, collapsed spaces. '' = not usable. */
 export function cleanName(raw) {

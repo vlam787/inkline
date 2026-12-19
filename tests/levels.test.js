@@ -46,7 +46,7 @@ test('the stages fit between the city\'s buildings and none reuses an old stage 
   }
 });
 test('the stages turn, climb and have walls to break: none is a straight line', () => {
-  for (const l of LEVELS.slice(TUTORIAL_COUNT)) {
+  for (const l of LEVELS.slice(TUTORIAL_COUNT).filter(x => !x.race)) {   // One Line is a straight on purpose
     const xs = l.blocks.flatMap(b => [b.min[0], b.max[0]]), tops = l.blocks.map(b => b.max[1]);
     assert.ok(Math.max(...xs) - Math.min(...xs) > 30, `${l.id} barely leaves the centre line`);
     assert.ok(Math.max(...tops) - Math.min(...tops) >= 6, `${l.id} is flat`);
