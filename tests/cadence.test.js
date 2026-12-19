@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { TRACKS } from '../src/tracks.js';
 import { makeChart, createRun, stepRun, laneX, JUDGE, gradeOf, loadCadenceBest, saveCadenceBest, NOTE_TYPES } from '../src/sim/cadence.js';
 
-const idle = (o = {}) => ({ move: { x: 0, z: 0 }, strikePressed: false, jumpPressed: false, slamPressed: false, grapplePressed: false, grappleHeld: false, ...o });
+const idle = (o = {}) => ({ move: { x: 0, z: 0 }, strikePressed: false, jumpPressed: false, dashPressed: false, slamPressed: false, deflectPressed: false, grapplePressed: false, grappleHeld: false, ...o });
 const mem = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
 
-/** play a chart with a perfect bot: in the right lane early, each press exactly on time */
-function autoplay(chart, { offset = 0, lanes = true } = {}) {
+/** play a chart with a perfect bot: in the right lane early, a jump just before a high orb, each strike exactly on time */
+function autoplay(chart, { offset = 0, lanes = true, dash = false } = {}) {
   const run = createRun(chart), dt = 1 / 240, evs = [];
   let hold = null;
   for (let t = 0; t < chart.length + 1.5 && !run.over; t += dt) {
@@ -16,11 +16,13 @@ function autoplay(chart, { offset = 0, lanes = true } = {}) {
     const steer = lanes ? Math.max(-1, Math.min(1, (want - run.x) * 3)) : 0;
     const due = run.notes.filter(n => !n.done && n.type !== 'barrier' && Math.abs(n.t + offset - t) < dt / 2);
     const i = idle({ move: { x: steer, z: 0 } });
-    for (const n of due) { if (n.type === 'tap') i.strikePressed = true; if (n.type === 'air') i.jumpPressed = true; if (n.type === 'slam') i.slamPressed = true; if (n.type === 'hold') { i.grapplePressed = true; hold = n; } }
+    for (const n of due) { if (n.type === 'hold') { i.grapplePressed = true; hold = n; } else if (n.type === 'slam') i.slamPressed = true; else i.strikePressed = true; }
     if (hold && t < hold.t + hold.dur) i.grappleHeld = true; else hold = null;
     if (i.grapplePressed) i.grappleHeld = true;
-    // a barrier: hop it
-    if (run.notes.some(n => n.type === 'barrier' && !n.done && Math.abs(n.t - 0.12 - t) < dt / 2)) i.jumpPressed = true;
+    // a high orb: jump a moment before it, then strike in the air
+    if (run.notes.some(n => n.type === 'air' && !n.done && Math.abs(n.t + offset - 0.2 - t) < dt / 2)) i.jumpPressed = true;
+    // a barrier: hop it, or dash through it
+    if (run.notes.some(n => n.type === 'barrier' && !n.done && Math.abs(n.t - 0.12 - t) < dt / 2)) i[dash ? 'dashPressed' : 'jumpPressed'] = true;
     evs.push(...stepRun(run, i, t + dt, dt));
   }
   return { run, evs };
@@ -45,6 +47,33 @@ test('drops are busier than intros and breaks, and every kind of note turns up',
   for (const type of NOTE_TYPES) assert.ok(c.notes.some(n => n.type === type), type);
   // a hold has nothing else on top of it
   for (const h of c.notes.filter(n => n.type === 'hold')) assert.ok(!c.notes.some(n => n !== h && n.t > h.t - 1e-6 && n.t < h.t + h.dur + 1e-6));
+});
+
+test('five kinds of note: orbs you strike, high orbs you jump and strike, rings you slam, long notes you hook and hold, walls you dash or jump through', () => {
+  assert.deepEqual(NOTE_TYPES, ['tap', 'air', 'slam', 'hold', 'barrier']);
+  for (const tr of TRACKS) assert.ok(makeChart(tr).notes.every(n => NOTE_TYPES.includes(n.type)), tr.id);
+});
+
+test('a high orb needs you in the air: striking it from the ground does nothing, jumping alone does nothing', () => {
+  const c = { bpm: 60, length: 4, notes: [{ t: 1, type: 'air', lane: 0 }, { t: 2, type: 'air', lane: 0 }, { t: 3, type: 'air', lane: 0 }] };
+  const run = createRun(c), dt = 1 / 240;
+  for (let t = 0; t < 3.6; t += dt) {
+    const near = x => Math.abs(t - x) < dt / 2;
+    stepRun(run, idle({ strikePressed: near(1) || near(3), jumpPressed: near(1.8) || near(2.8) }), t, dt);
+  }
+  assert.equal(run.counts.perfect, 1); assert.equal(run.counts.miss, 2);
+});
+
+test('a slam ring is hit straight from the ground, by the slam key or right-click, with no jump', () => {
+  const c = { bpm: 60, length: 3, notes: [{ t: 1, type: 'slam', lane: 0 }, { t: 2, type: 'slam', lane: 0 }] };
+  const run = createRun(c), dt = 1 / 240;
+  for (let t = 0; t < 2.6; t += dt) stepRun(run, idle({ slamPressed: Math.abs(t - 1) < dt / 2, deflectPressed: Math.abs(t - 2) < dt / 2 }), t, dt);
+  assert.equal(run.counts.perfect, 2); assert.equal(run.airT, 0);
+});
+
+test('a dash takes you through a wall', () => {
+  const { run, evs } = autoplay(makeChart(TRACKS[1]), { dash: true });
+  assert.ok(!evs.some(e => e.type === 'bump')); assert.ok(evs.some(e => e.type === 'dodge')); assert.equal(run.hp, 100);
 });
 
 test('a perfect player gets every note Perfect, an S, and never takes a hit', () => {

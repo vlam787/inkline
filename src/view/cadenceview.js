@@ -17,7 +17,7 @@ export function createCadence({ input, music, audio, storage, onExit }) {
   const $ = id => document.getElementById(id);
   const root = $('cadence'), canvas = $('cadenceCanvas');
   let renderer = null, scene, camera, mats, road, beats = [], city = [], pools = {}, burstPool = [];
-  let run = null, track = null, chart = null, clock = 0, active = false, lastBeat = -1, shake = 0, flash = 0, jumpT = 0, best = null;
+  let run = null, track = null, chart = null, clock = 0, active = false, waiting = false, lastBeat = -1, shake = 0, flash = 0, jumpT = 0, dashT = 0, best = null;
 
   function setup() {
     if (renderer) return true;
@@ -93,7 +93,7 @@ export function createCadence({ input, music, audio, storage, onExit }) {
 
   // ---- the HUD ----
   const hudEls = {};
-  for (const k of ['cdSong', 'cdScore', 'cdCombo', 'cdAcc', 'cdJudge', 'cdHpFill', 'cdHint', 'cdResults', 'cdGrade', 'cdStats', 'cdBest', 'cdRetry', 'cdBack']) hudEls[k] = $(k);
+  for (const k of ['cdSong', 'cdScore', 'cdCombo', 'cdAcc', 'cdJudge', 'cdHpFill', 'cdHint', 'cdHow', 'cdResults', 'cdGrade', 'cdStats', 'cdBest', 'cdRetry', 'cdBack']) hudEls[k] = $(k);
   hudEls.cdRetry.addEventListener('click', () => { start(track.id); input.lock(); });
   hudEls.cdBack.addEventListener('click', () => exit());
   let judgeT = 0;
@@ -104,15 +104,21 @@ export function createCadence({ input, music, audio, storage, onExit }) {
     chart = makeChart(track); run = createRun(chart); clock = -0.3; lastBeat = -1; shake = 0; flash = 0; jumpT = 0;
     for (const p of Object.values(pools)) for (const g of p) g.visible = false;
     best = loadCadenceBest(track.id, storage);
-    music.setTrack(track.id, true); music.setMode('menu'); music.setMode('play');
     root.classList.add('show'); hudEls.cdResults.classList.remove('show');
     hudEls.cdSong.textContent = `\u266a ${track.name} \u00b7 ${track.bpm} BPM`;
-    hudEls.cdHint.classList.add('show'); setTimeout(() => hudEls.cdHint.classList.remove('show'), 6000);
+    // nothing moves until you do: read the card, then the song starts on your first move or key
+    waiting = true; hudEls.cdHow.classList.add('show'); hudEls.cdHint.classList.remove('show');
     active = true; resize();
     return true;
   }
+  /** your first move: the card goes and the song starts from the top */
+  function go() {
+    waiting = false; hudEls.cdHow.classList.remove('show'); hudEls.cdHint.classList.add('show');
+    clock = -0.3; music.setTrack(track.id, true); music.setMode('menu'); music.setMode('play');
+  }
+  const moved = inp => Math.abs(inp.move?.x || 0) > 0.1 || inp.strikePressed || inp.jumpPressed || inp.dashPressed || inp.slamPressed || inp.deflectPressed || inp.grapplePressed;
   function exit() {
-    active = false; root.classList.remove('show'); hudEls.cdResults.classList.remove('show');
+    active = false; waiting = false; hudEls.cdHow.classList.remove('show'); root.classList.remove('show'); hudEls.cdResults.classList.remove('show');
     if (run) for (const n of run.notes) freeNote(n);
     try { document.exitPointerLock(); } catch { /* not locked */ }
     onExit?.();
@@ -136,15 +142,17 @@ export function createCadence({ input, music, audio, storage, onExit }) {
 
   function frame(dt, inp) {
     if (!active) return;
-    // the song's clock; without sound (or before it starts) keep our own
-    const st = music.songTime();
-    clock = st !== null && st > -1 ? st : clock + dt;
-    if (!run.over) {
+    if (waiting && moved(inp)) go();
+    // the song's clock; without sound (or before it starts) keep our own. Held still while the card is up
+    const st = waiting ? null : music.songTime();
+    clock = waiting ? -0.3 : st !== null && st > -1 ? st : clock + dt;
+    if (!run.over && !waiting) {
       const evs = stepRun(run, inp, clock, dt);
       if (inp.jumpPressed) jumpT = 0.55;
+      if (inp.dashPressed) dashT = 0.3;
       for (const e of evs) {
         const n = e.note, z = n ? -n.t * SPEED : 0, x = n ? laneX(n.lane) : 0, y = n?.mesh?.position.y ?? 1.1;
-        if (e.type === 'judge') { judge(NAMES[e.grade], e.grade); burst(x, y, z, e.grade === 'perfect'); if (n.type !== 'hold') freeNote(n); audio.play(e.grade === 'good' ? 'cadGood' : 'cadHit'); }
+        if (e.type === 'judge') { judge(NAMES[e.grade], e.grade); burst(x, y, z, e.grade === 'perfect'); if (n.type !== 'hold') freeNote(n); audio.play(n.type === 'slam' ? 'cadSlam' : e.grade === 'good' ? 'cadGood' : 'cadHit'); if (n.type === 'slam') shake = 0.18; }
         if (e.type === 'miss') { judge('MISS', 'miss'); freeNote(n); flash = 0.35; audio.play('cadMiss'); }
         if (e.type === 'bump') { judge('BUMP', 'miss'); shake = 0.35; flash = 0.5; audio.play('cadBump'); freeNote(n); }
         if (e.type === 'dodge') freeNote(n);
@@ -169,7 +177,10 @@ export function createCadence({ input, music, audio, storage, onExit }) {
     const hop = jumpT > 0 ? Math.sin((1 - jumpT / 0.55) * Math.PI) * 1.4 : 0;
     shake = Math.max(0, shake - dt);
     const sx = shake ? (Math.random() - 0.5) * shake * 0.6 : 0, sy = shake ? (Math.random() - 0.5) * shake * 0.4 : 0;
-    camera.position.set(run.x * 0.92 + sx, EYE + hop + sy, zNow + 4);
+    dashT = Math.max(0, dashT - dt);
+    const lunge = dashT > 0 ? Math.sin((1 - dashT / 0.3) * Math.PI) * 1.2 : 0;   // a dash lurches you forward through the wall
+    camera.position.set(run.x * 0.92 + sx, EYE + hop + sy, zNow + 4 - lunge);
+    camera.fov = 70 + lunge * 8; camera.updateProjectionMatrix();
     camera.rotation.set(-0.12 - hop * 0.03, 0, -(inp.move?.x || 0) * 0.05);
     road.position.z = zNow;
     // beat lines, the one under you flashing on each beat

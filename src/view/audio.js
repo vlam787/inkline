@@ -262,8 +262,10 @@ export function createAudio() {
     hookSnap: () => { click(0.5, 3200); sweep('highpass', 4000, 1200, 0.12, 0.3, 4); tone('square', 900, 300, 0.08, 0.05); },
     hookWait: () => { click(0.25, 700); },
     // Cadence: a crisp tick for a hit, softer for a Good, a dull thud for a miss, a crunch for a wall
-    cadHit: () => { click(0.45, R(3200, 3600)); tone('triangle', 1320, 1320, 0.05, 0.08); },
-    cadGood: () => { click(0.3, R(2200, 2500)); tone('triangle', 880, 880, 0.04, 0.05); },
+    // a hit lands like a drum: a kick with a short bass under it, so you hear yourself playing along
+    cadHit: () => { thump(R(150, 160), 48, 0.17, 0.95); tone('sine', 62, 55, 0.2, 0.32); click(0.35, R(3000, 3400)); },
+    cadGood: () => { thump(R(135, 145), 50, 0.13, 0.65); tone('sine', 62, 55, 0.14, 0.2); click(0.25, R(2200, 2500)); },
+    cadSlam: () => { duck(0.4, 0.2); thump(115, 30, 0.34, 1.15); tone('sawtooth', 55, 41, 0.26, 0.14); tone('sine', 55, 41, 0.3, 0.4); crunchBurst(R(500, 700), 0.06, 0.35); },
     cadMiss: () => { thump(R(90, 110), 60, 0.08, 0.3); },
     cadBump: () => { crunchBurst(R(700, 900), 0.1, 0.7); thump(80, 40, 0.2, 0.6); },
     tileCrack: () => { crackle(0.6, 0.22); thump(R(70, 90), 40, 0.3, 0.35); sweep('lowpass', 900, 200, 0.5, 0.12, 2, 0, true); },   // a floor tile giving way
