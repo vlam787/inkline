@@ -122,3 +122,21 @@ test('Switchback starts a fresh board after its wall fix: runs post to and read 
   await b.submit({ level: 'switchback', name: 'Kai', time: 20 });
   assert.equal(JSON.parse(f.calls[2].opts.body).level, 'switchback.2');
 });
+
+test('puzzles have online boards like stages: a puzzle time posts, without a replay', async () => {
+  const f = fakeFetch(() => ({ status: 201, body: null }));
+  const b = createBoard(CFG, f);
+  const ghost = { v: 3, time: 2, f: Array.from({ length: 16 }, (_, i) => i / 10) };
+  const r = await b.submit({ level: 'pz-undercroft', name: 'Kai', time: 31.5, ghost });
+  assert.equal(r.ok, true);
+  const body = JSON.parse(f.calls[0].opts.body);
+  assert.equal(body.level, 'pz-undercroft'); assert.equal(body.ghost, undefined, 'puzzles never post a replay');
+});
+
+test('Practice levels post their replay like a stage, so others can race and watch it', async () => {
+  const f = fakeFetch(() => ({ status: 201, body: null }));
+  const b = createBoard(CFG, f);
+  const ghost = { v: 3, time: 2, f: Array.from({ length: 16 }, (_, i) => i / 10) };
+  assert.equal((await b.submit({ level: 'pz-grounded', name: 'Kai', time: 12, ghost })).ok, true);
+  assert.ok(JSON.parse(f.calls[0].opts.body).ghost, 'practice replay posted');
+});

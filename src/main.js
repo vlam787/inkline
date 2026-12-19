@@ -37,10 +37,12 @@ import { PUZZLES, MOVE_LABEL } from './sim/puzzles.js';
 import { ARENAS, SURV, loadSurvivalBest, saveSurvivalBest } from './sim/survival.js';
 import { STORMS, UPGRADES, pickUpgrade, loadStormBest, saveStormBest, xpFor } from './sim/inkstorm.js';
 import { showStormList, showStormIntro, updateStormStrip, showPick, hidePick, showOverrun } from './view/stormui.js';
-import { showPuzzleList, showPuzzleIntro, hidePuzzleIntro, updateRuleStrip, showArenaList, showArenaIntro, updateSurvivalStrip, showSurvived } from './view/puzzleui.js';
+import { showPuzzleList, puzzleLabel, showPuzzleIntro, hidePuzzleIntro, updateRuleStrip, showArenaList, showArenaIntro, updateSurvivalStrip, showSurvived } from './view/puzzleui.js';
 // every playable level: the tutorials and stages, then the puzzles
 const ALL = [...LEVELS, ...PUZZLES, ...ARENAS, ...STORMS];
 const isPuzzle = i => i >= LEVELS.length && i < LEVELS.length + PUZZLES.length;
+// a real puzzle has no ghost, replay or Watch (times only); Practice levels have them like stages
+const timesOnly = i => isPuzzle(i) && !ALL[i].puzzle.practice;
 const isArena = i => i >= LEVELS.length + PUZZLES.length && i < LEVELS.length + PUZZLES.length + ARENAS.length;
 const isStorm = i => i >= LEVELS.length + PUZZLES.length + ARENAS.length;
 import { loadBest } from './sim/run.js';
@@ -135,9 +137,9 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     if (ghostless && ghostless !== world.level.id) ghostless = null;
     if (rival) { world.ghost = rival.ghost; world.ghostIdx = 0; }
     else if (ghostless) { world.ghost = null; world.ghostIdx = 0; }
-    if (world.level.puzzle) { world.ghost = null; world.ghostIdx = 0; }   // puzzles have no ghost, replay or board
+    if (world.level.puzzle && !world.level.puzzle.practice) { world.ghost = null; world.ghostIdx = 0; }   // real puzzles race no ghost
   }
-  const boardUI = createBoardUI({ board: createBoard(ONLINE), levels: LEVELS, storage, onClose: () => openMenu(),
+  const boardUI = createBoardUI({ board: createBoard(ONLINE), levels: LEVELS, puzzles: PUZZLES, puzzleLabel, storage, onClose: () => openMenu(),
     onRace: (levelId, ghost) => { const i = ALL.findIndex(l => l.id === levelId); if (i < 0) return; rival = { level: levelId, ghost }; ghostless = null; begin(i); },
     onWatch: (levelId, ghost, label) => { const i = ALL.findIndex(l => l.id === levelId); if (i >= 0) watch(i, ghost, label); } });
   let binds = loadBinds(storage);
@@ -157,7 +159,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   let replay = null, replayFrom = 'menu';
   const rpBar = $('replayBar');
   function watch(i, ghost, label = 'Ghost') {
-    if (!ghost || isPuzzle(i)) return;   // puzzles have no replays
+    if (!ghost || timesOnly(i)) return;   // real puzzles have no replays
     replayFrom = mode === 'results' ? 'results' : 'menu';
     rival = null; load(i);
     replay = createReplay(ghost, world.blocks, world.anchors); replay.label = label; replay.from = replayFrom;
@@ -314,7 +316,17 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
       });
     };
     hud.showLevelSelect(LEVELS, LEVELS.map(l => loadBest(l.id, storage)), card);
-    showPuzzleList(PUZZLES, PUZZLES.map(l => loadBest(l.id, storage)), k => pick(LEVELS.length + k));
+    // a puzzle opens its card too: its leaderboard and Play; Practice levels also race your best and others' ghosts
+    const puzzleCard = k => {
+      const l = PUZZLES[k], i = LEVELS.length + k, own = l.puzzle.practice && loadGhost(l.id, storage);
+      hud.show('menu', false);
+      boardUI.openLevel(l, `${puzzleLabel(PUZZLES, k)}. ${l.name}`, loadBest(l.id, storage), {
+        onPlay: () => { rival = null; ghostless = l.id; pick(i); },
+        onRaceSelf: own ? () => { rival = null; ghostless = null; pick(i); } : null,
+        onBack: () => openMenu(),
+      });
+    };
+    showPuzzleList(PUZZLES, PUZZLES.map(l => loadBest(l.id, storage)), puzzleCard);
     showArenaList(ARENAS, ARENAS.map(a => loadSurvivalBest(a.id, storage)), k => pick(LEVELS.length + PUZZLES.length + k));
     showStormList(STORMS, STORMS.map(a => loadStormBest(a.id, storage)), k => pick(LEVELS.length + PUZZLES.length + ARENAS.length + k));
     showCadenceList(TRACKS, storage, id => playCadence(id));
@@ -324,10 +336,9 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     music.setMode('menu');
     try { document.exitPointerLock(); } catch { /* not locked */ }
     const hasNext = isPuzzle(world.index) ? world.index < LEVELS.length + PUZZLES.length - 1 : world.index < LEVELS.length - 1;
-    $('resWatch').style.display = isPuzzle(world.index) ? 'none' : '';
+    $('resWatch').style.display = timesOnly(world.index) ? 'none' : '';
     hud.showResults(world.result, world.level, world.best, hasNext);
-    if (!isPuzzle(world.index)) boardUI.onFinish(world.level, { ...world.result, rank: RANKS[world.result.topRank]?.letter });
-    else $('resBoard').replaceChildren();
+    boardUI.onFinish(world.level, { ...world.result, rank: RANKS[world.result.topRank]?.letter });
   }
   function openSettings(from) {
     audio.unlock();
@@ -355,7 +366,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   const nextIndex = () => isArena(world.index) || isStorm(world.index) ? world.index : Math.min((isPuzzle(world.index) ? LEVELS.length + PUZZLES.length : LEVELS.length) - 1, world.index + 1);
   $('resNext').addEventListener('click', () => begin(nextIndex()));
   $('resMenu').addEventListener('click', openMenu);
-  $('resWatch').addEventListener('click', () => { if (world.result?.ghost && !isPuzzle(world.index)) watch(world.index, world.result.ghost, 'your run'); });
+  $('resWatch').addEventListener('click', () => { if (world.result?.ghost && !timesOnly(world.index)) watch(world.index, world.result.ghost, 'your run'); });
   // the first click anywhere starts the menu music (browsers block sound until then)
   addEventListener('pointerdown', () => { audio.unlock(); if (mode !== 'play') music.setMode('menu'); }, { once: true });
   input.onLockChange(locked => {

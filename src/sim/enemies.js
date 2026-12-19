@@ -54,7 +54,7 @@ export function updateEnemies(enemies, playerPos, blocks, h) {
 
 function insideBlock(p, blocks) {
   for (const b of blocks) {
-    if (b.broken || b.kind === 'kill') continue;
+    if (b.broken || b.kind === 'kill' || b.kind === 'barrier') continue;
     if (p.x > b.min[0] && p.x < b.max[0] && p.y > b.min[1] && p.y < b.max[1] && p.z > b.min[2] && p.z < b.max[2]) return true;
   }
   return false;

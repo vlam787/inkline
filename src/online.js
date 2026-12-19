@@ -2,8 +2,11 @@
 // Every call resolves to { ok, ... } and never throws, so the game plays the same when it is offline.
 import { LEVELS } from './sim/levels.js';
 import { parseGhost } from './sim/ghost.js';
+import { PUZZLES } from './sim/puzzles.js';
 
-const IDS = new Set(LEVELS.map(l => l.id));
+const IDS = new Set(LEVELS.map(l => l.id)), PUZZLE_IDS = new Set(PUZZLES.filter(p => !p.puzzle.practice).map(p => p.id));   // real puzzles: times only
+
+const IDS_ALL = new Set([...IDS, ...PUZZLES.map(p => p.id)]);
 /** A stage whose board was started afresh (after a fix that changed what times are possible) posts under a new name;
  *  the old runs stay in the table, just no longer shown. The stage id itself never changes. */
 const BOARD_OF = { switchback: 'switchback.2' };
@@ -40,9 +43,9 @@ export function createBoard(cfg, fetchImpl = globalThis.fetch) {
     async submit({ level, name, time, medal = null, rank = null, combo = 0, ghost = null }) {
       if (!enabled) return { ok: false, reason: 'off' };
       const n = cleanName(name);
-      if (!n || !IDS.has(level) || !(time > 0 && time < 3600)) return { ok: false, reason: 'invalid' };
+      if (!n || !IDS_ALL.has(level) || !(time > 0 && time < 3600)) return { ok: false, reason: 'invalid' };
       const row = { level: boardOf(level), name: n, time: Math.round(time * 1000) / 1000, medal, rank, combo: Math.max(0, Math.min(999, combo | 0)) };
-      const g = ghost && parseGhost(ghost);
+      const g = ghost && !PUZZLE_IDS.has(level) && parseGhost(ghost);   // real puzzles post a time, never a replay; Practice posts one like a stage
       if (g) row.ghost = { v: g.v, time: g.time, f: g.f, hooks: g.hooks };   // the replay, so others can race it
       try {
         const res = await fetchImpl(`${url}/rest/v1/runs`, { method: 'POST', headers: { ...headers, Prefer: 'return=minimal' }, body: JSON.stringify(row) });

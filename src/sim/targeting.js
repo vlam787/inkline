@@ -16,7 +16,7 @@ function segEnter(o, dir, bl) {
   }
   return [t0, t1];
 }
-const solidish = bl => !bl.broken && bl.kind !== 'kill';
+const solidish = bl => !bl.broken && bl.kind !== 'kill' && bl.kind !== 'barrier';   // an edge's barrier blocks the body, never sight or hooks
 
 /** Segment a→b against block AABBs (slab test). Kill blocks and broken blocks don't block sight. */
 export function lineOfSight(a, b, blocks) {

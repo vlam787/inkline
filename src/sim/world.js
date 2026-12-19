@@ -10,13 +10,24 @@ import { createStyle, updateStyle } from './style.js';
 
 const PRESS = ['jumpPressed', 'strikePressed', 'dashPressed', 'slamPressed', 'grapplePressed', 'deflectPressed'];
 const H = TUNE.bodyHalf;
+const EDGE_MIN_H = 2.5, EDGE_MAX_T = 0.9;   // what counts as an edge wall
+// its barrier reaches past the highest your feet get from the floor (jump + Up Stroke: about 4.6 m, plus the 0.35 m step-up),
+// and at least a little above the wall; routes that pass high over a wall (off towers and ramps) still clear it
+const BARRIER_REACH = 5.6, BARRIER_OVER = 1.6;
 
 function build(world) {
   const l = world.level;
   // keep the same block objects across restarts so anything bound to them (the view) stays valid
   if (world.blocks && world.blocksOf === l) for (const b of world.blocks) { delete b.broken; b.crack = 0; }
   else world.blocks = l.blocks.map(b => ({ id: b.id, kind: b.kind, min: [...b.min], max: [...b.max], ...(b.ramp ? { ramp: b.ramp, rampDir: b.rampDir } : {}) }));   // movers get placed by initSurvival
-  world.blocksOf = l;
+  // a thin, tall wall is a course edge: an invisible barrier above it stops every way over (jump, Up Stroke, step-up, Dash).
+  // It blocks the body only: aim, hooks, shots and the drawing all ignore it, and the level data is never changed.
+  world.blocks = world.blocks.filter(b => b.kind !== 'barrier');
+  for (const b of l.blocks) {
+    if (b.kind !== 'solid' || b.max[1] - b.min[1] < EDGE_MIN_H || Math.min(b.max[0] - b.min[0], b.max[2] - b.min[2]) >= EDGE_MAX_T) continue;
+    world.blocks.push({ id: `${b.id}^`, kind: 'barrier', min: [b.min[0], b.max[1], b.min[2]], max: [b.max[0], Math.max(b.max[1] + BARRIER_OVER, b.min[1] + BARRIER_REACH), b.max[2]] });
+  }
+  world.blocksOf = l; world.seenBlocks = null;   // the view's list of drawn blocks is rebuilt for the new layout
   world.enemies = l.enemies.map((d, i) => createEnemy(d, `e${i}`));
   world.anchors = (l.anchors || []).map(a => ({ id: a.id, pos: { x: a.pos[0], y: a.pos[1], z: a.pos[2] } }));
   world.player = createPlayer(l.spawn, l.startInk);

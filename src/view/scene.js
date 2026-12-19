@@ -506,7 +506,7 @@ export function createScene(canvas) {
   function build(world) {
     clear(); level = world.level;
     world.blocks.forEach(b => {
-      if (b.kind === 'kill' || b.ramp) return;   // a ramp's slices are drawn as one slope, below
+      if (b.kind === 'kill' || b.kind === 'barrier' || b.ramp) return;   // a ramp's slices are drawn as one slope, below
       const sz = [0, 1, 2].map(k => b.max[k] - b.min[k]);
       const geo = new THREE.BoxGeometry(...sz);
       geo.setAttribute('aTop', new THREE.Float32BufferAttribute(new Array(geo.attributes.position.count).fill(b.max[1]), 1));

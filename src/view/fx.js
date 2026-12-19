@@ -221,7 +221,7 @@ export function createFx(scene, camera = null) {
       shake = Math.min(1, Math.max(shake, SHAKE[e.type]) + (e.type === 'kill' ? 0.08 : 0));
       kickDir = Math.random() < 0.5 ? -1 : 1; shakeT = Math.random() * 100;
     }
-    const B = world.blocks, pb = world.player.body, P = new THREE.Vector3(pb.pos.x, pb.pos.y, pb.pos.z);
+    const B = world.blocks.filter(o => o.kind !== 'barrier'), pb = world.player.body, P = new THREE.Vector3(pb.pos.x, pb.pos.y, pb.pos.z);
     const feet = P.clone().add(new THREE.Vector3(0, -0.85, 0));
     const hv = new THREE.Vector3(pb.vel.x, 0, pb.vel.z), hd = hv.lengthSq() > 1e-4 ? hv.clone().normalize() : null;
     switch (e.type) {
@@ -310,7 +310,7 @@ export function createFx(scene, camera = null) {
   }
 
   function update(dt, world, now = performance.now() / 1000) {
-    const B = world.blocks, p = world.player, b = p.body;
+    const B = world.seenBlocks || (world.seenBlocks = world.blocks.filter(o => o.kind !== 'barrier')), p = world.player, b = p.body;
     // continuous ink while moving fast, dashing or lunging
     if (world.state === 'running') {
       const speed = Math.hypot(b.vel.x, b.vel.z);

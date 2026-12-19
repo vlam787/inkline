@@ -5,7 +5,9 @@ import { fmt } from './hud.js';
 
 const NAME_KEY = 'inkline.name';
 
-export function createBoardUI({ board, levels, storage, onClose, onRace, onWatch }) {
+export function createBoardUI({ board, levels, puzzles = [], puzzleLabel = (p, i) => `P${i + 1}`, storage, onClose, onRace, onWatch }) {
+  // a real puzzle shows times only; Practice levels race and watch like stages
+  const timesOnly = id => puzzles.some(p => p.id === id && !p.puzzle.practice);
   const $ = id => document.getElementById(id);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
   let name = '';
@@ -34,7 +36,7 @@ export function createBoardUI({ board, levels, storage, onClose, onRace, onWatch
       li.append(el('span', 'pos', String(i + 1)), el('span', 'who', r.name), el('span', 'tm', fmt(r.time)));
       const extra = [r.medal ? r.medal.toUpperCase() : '', r.rank || '', r.combo ? `\u00d7${r.combo}` : ''].filter(Boolean).join(' \u00b7 ');
       li.append(el('span', 'ex', extra));
-      if (r.hasGhost && levelId && onRace) {
+      if (r.hasGhost && levelId && !timesOnly(levelId) && onRace) {
         const b = el('button', 'race', 'Race');
         b.title = `Race ${r.name}'s ghost`;
         b.addEventListener('click', () => race(levelId, r, b));
@@ -69,7 +71,7 @@ export function createBoardUI({ board, levels, storage, onClose, onRace, onWatch
       setTimeout(() => input.focus(), 50);
     } else if (result && result.improved) {
       note.textContent = 'Posting your new best\u2026';
-      const r = await board.submit({ level: level.id, name, time: result.time, medal: result.medal, rank: result.rank, combo: result.bestCombo, ghost: result.ghost });
+      const r = await board.submit({ level: level.id, name, time: result.time, medal: result.medal, rank: result.rank, combo: result.bestCombo, ghost: timesOnly(level.id) ? null : result.ghost });
       note.textContent = r.ok ? `Posted as ${name}.` : r.reason === 'rejected' ? 'The leaderboard did not accept that run.' : 'Could not post: leaderboard offline.';
     } else note.textContent = name ? `Only new personal bests are posted (as ${name}).` : '';
     list.replaceChildren(el('li', 'empty', 'Loading\u2026'));
@@ -90,6 +92,12 @@ export function createBoardUI({ board, levels, storage, onClose, onRace, onWatch
     levels.forEach((l, i) => {
       const b = el('button', l.tutorial ? 'tut' : '', `${l.tutorial ? 'T' : ''}${l.tutorial ? i + 1 : i - 2}. ${l.name}`);
       b.dataset.id = l.id; b.addEventListener('click', () => showTab(l.id)); tabs.append(b);
+    });
+    // the puzzles after the stages, each with its own board
+    if (puzzles.length) tabs.append(el('span', 'tabgroup', 'Puzzles'));
+    puzzles.forEach((p, i) => {
+      const b = el('button', p.puzzle.practice ? 'tut' : '', `${puzzleLabel(puzzles, i)}. ${p.name}`);
+      b.dataset.id = p.id; b.addEventListener('click', () => showTab(p.id)); tabs.append(b);
     });
     $('boardName').value = name;
     $('boardNote').textContent = board.enabled ? '' : 'The online leaderboard is not set up for this copy of the game.';
