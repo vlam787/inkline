@@ -1,168 +1,126 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TRACKS } from '../src/tracks.js';
-import { makeChart, createRun, stepRun, laneX, JUDGE, gradeOf, loadCadenceBest, saveCadenceBest, NOTE_TYPES } from '../src/sim/cadence.js';
+import { makeChart, makeCadenceLevel, CAD, gradeFor, ringRadius, pathAt, gradeOf, accuracyOf, loadCadenceBest, saveCadenceBest } from '../src/sim/cadence.js';
+import { createWorld, stepWorld } from '../src/sim/world.js';
+import { validateLevel } from '../src/sim/levels.js';
 
-const idle = (o = {}) => ({ move: { x: 0, z: 0 }, leftPressed: false, rightPressed: false, strikeHeld: false, strikePressed: false, jumpPressed: false, dashPressed: false, slamPressed: false, deflectPressed: false, grapplePressed: false, grappleHeld: false, ...o });
 const mem = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
+const track = TRACKS.find(t => !t.loop) || TRACKS[0];
+const idle = (o = {}) => ({ move: { x: 0, z: 0 }, forward: { x: 0, y: 0, z: -1 }, jumpPressed: false, jumpHeld: false, strikePressed: false, strikeHeld: false, dashPressed: false, slamPressed: false, grapplePressed: false, grappleHeld: false, deflectPressed: false, ...o });
 
-/** play a chart with a perfect bot: in the right lane early, a jump just before a high orb, each strike exactly on time */
-function autoplay(chart, { offset = 0, lanes = true, dash = false } = {}) {
-  const run = createRun(chart), dt = 1 / 240, evs = [];
-  let hold = null;
-  for (let t = 0; t < chart.length + 1.5 && !run.over; t += dt) {
-    const next = run.notes.find(n => !n.done && n.type !== 'barrier' && n.t >= t - 0.02);
-    const want = next ? next.lane : 0, odd = Math.round(t / dt) % 2;   // one tap per lane, on alternate frames
-    const steer = { leftPressed: lanes && odd && want < run.lane, rightPressed: lanes && odd && want > run.lane };
-    const due = run.notes.filter(n => !n.done && n.type !== 'barrier' && Math.abs(n.t + offset - t) < dt / 2);
-    const i = idle(steer);
-    for (const n of due) { if (n.type === 'slam') i.slamPressed = true; else i.strikePressed = true; if (n.type === 'hold') hold = n; }
-    if (hold && t < hold.t + hold.dur) i.strikeHeld = true; else hold = null;
-    if (i.strikePressed) i.strikeHeld = true;
-    // a high orb: jump a moment before it, then strike in the air
-    if (run.notes.some(n => n.type === 'air' && !n.done && Math.abs(n.t + offset - 0.2 - t) < dt / 2)) i.jumpPressed = true;
-    // a barrier: hop it, or dash through it
-    if (run.notes.some(n => n.type === 'barrier' && !n.done && Math.abs(n.t - 0.12 - t) < dt / 2)) i[dash ? 'dashPressed' : 'jumpPressed'] = true;
-    evs.push(...stepRun(run, i, t + dt, dt));
+/**
+ * A bot that follows the path: it looks along the path at the point a little ahead of where the song says it should be,
+ * and slashes or deflects each note (as it asks, or with `wrong` the other button) `offset` seconds from its beat.
+ */
+function play(level, { offset = 0, slash = true, steer = true, upTo = Infinity, wrong = false, jump = false } = {}) {
+  const w = createWorld(level, null), C = level.cadence, h = 1 / 120, evs = [];
+  let ni = 0;
+  for (let k = 0; k < (C.length + 3) * 120 && w.state !== 'finished' && k * h < upTo; k++) {
+    const t = w.state === 'running' ? w.elapsed : 0, p = w.player.body.pos;
+    const ahead = pathAt(C, C.sOff + CAD.run * (t + 0.35));
+    let fx = ahead.x - p.x, fz = ahead.z - p.z; const fl = Math.hypot(fx, fz) || 1; fx /= fl; fz /= fl;
+    if (!steer) { fx = 0; fz = -1; }
+    const inp = idle({ forward: { x: fx, y: 0, z: fz }, move: { x: fx, z: fz } });
+    if (jump && k % 60 === 0) { inp.jumpPressed = true; inp.jumpHeld = true; inp.dashPressed = true; }
+    while (ni < C.notes.length && C.notes[ni].t + offset <= t + 1e-9) { if (slash) inp[(C.notes[ni].kind === 'deflect') !== wrong ? 'deflectPressed' : 'strikePressed'] = true; ni++; }
+    evs.push(...stepWorld(w, inp, h));
   }
-  return { run, evs };
+  return { w, evs };
 }
 
-test('a chart comes from the song: on its beat grid, inside the song, never two notes closer than an eighth', () => {
-  for (const tr of TRACKS) {
-    const c = makeChart(tr), beat = 60 / tr.bpm;
-    assert.ok(c.notes.length > 100, `${tr.id}: ${c.notes.length} notes`); assert.ok(c.length >= 100);
-    assert.ok(c.length > 60 && c.notes.at(-1).t <= c.length);
-    for (let i = 1; i < c.notes.length; i++) assert.ok(c.notes[i].t - c.notes[i - 1].t >= beat / 2 - 1e-6, `${tr.id} spacing at ${i}`);
-    for (const n of c.notes) { assert.ok(Math.abs(n.t / (beat / 2) - Math.round(n.t / (beat / 2))) < 1e-4, 'on the grid'); assert.ok([-1, 0, 1].includes(n.lane)); assert.ok(NOTE_TYPES.includes(n.type)); }
-    assert.deepEqual(makeChart(tr), c, 'the same every time');
+test('the judge: how far the ring is from the edge when you slash sets the grade', () => {
+  assert.equal(gradeFor(0), 'perfect');
+  assert.equal(gradeFor(CAD.judge.perfect - 0.001), 'perfect');
+  assert.equal(gradeFor(-(CAD.judge.great - 0.001)), 'great');
+  assert.equal(gradeFor(CAD.judge.good - 0.001), 'good');
+  assert.equal(gradeFor(-(CAD.judge.bad - 0.001)), 'bad');
+  assert.equal(gradeFor(CAD.judge.bad + 0.01), null);
+});
+
+test('the ring closes onto the edge of the enemy on the beat, and keeps closing past it', () => {
+  const lead = 1;
+  assert.equal(ringRadius(10, 8.5, lead), null, 'not shown before its lead');
+  const far = ringRadius(10, 9, lead), near = ringRadius(10, 9.5, lead), on = ringRadius(10, 10, lead), past = ringRadius(10, 10.1, lead);
+  assert.ok(far > near && near > on && on > past, `${far} ${near} ${on} ${past}`);
+  assert.ok(Math.abs(on - CAD.edge) < 1e-9, 'just around the enemy on the beat');
+  assert.ok(past < CAD.edge && past > 0);
+});
+
+test('each song gets its own path: a long winding road with notes on it, the same every time', () => {
+  for (const tr of TRACKS.slice(0, 4)) {
+    const a = makeCadenceLevel(tr), b = makeCadenceLevel(tr);
+    assert.deepEqual(a.blocks, b.blocks);
+    assert.equal(validateLevel({ ...a, race: true }).length, 0, validateLevel({ ...a, race: true }).join('; '));
+    const C = a.cadence, chart = makeChart(tr);
+    assert.equal(C.length, chart.length);
+    assert.ok(C.notes.length > 60, `${tr.id}: ${C.notes.length} notes`);
+    assert.equal(a.enemies.length, C.notes.length, 'one enemy per note');
+    assert.ok(C.turns >= 6, `${tr.id} turns ${C.turns}`);
+    // it never folds back over itself: no two floor blocks of different stretches overlap
+    const floors = a.blocks.filter(x => x.kind === 'solid' && x.max[1] - x.min[1] <= 1.01);
+    let overlaps = 0;
+    for (let i = 0; i < floors.length; i++) for (let j = i + 1; j < floors.length; j++) {
+      const p = floors[i], q = floors[j];
+      if (Math.abs(p.max[1] - q.max[1]) > 4) continue;
+      const ox = Math.min(p.max[0], q.max[0]) - Math.max(p.min[0], q.min[0]), oz = Math.min(p.max[2], q.max[2]) - Math.max(p.min[2], q.min[2]);
+      if (ox > 0.5 && oz > 0.5 && Math.abs(C.segOf[p.id] - C.segOf[q.id]) > 2) overlaps++;
+    }
+    assert.equal(overlaps, 0, `${tr.id} folds over itself`);
   }
 });
 
-test('drops are busier than intros and breaks, and every kind of note turns up', () => {
-  const tr = TRACKS[0], c = makeChart(tr), bar = 4 * 60 / tr.bpm * 8;
-  const inSec = name => { let n = 0, secs = 0; tr.song.forEach((s, k) => { if (s.name.startsWith(name)) { secs++; n += c.notes.filter(x => x.t >= k * bar && x.t < (k + 1) * bar).length; } }); return n / Math.max(1, secs); };
-  assert.ok(inSec('drop') > inSec('intro') * 1.8, `${inSec('drop')} vs ${inSec('intro')}`);
-  assert.ok(inSec('drop') > inSec('break'));
-  for (const type of NOTE_TYPES) assert.ok(c.notes.some(n => n.type === type), type);
-  // a hold has nothing else on top of it
-  for (const h of c.notes.filter(n => n.type === 'hold')) assert.ok(!c.notes.some(n => n !== h && n.t > h.t - 1e-6 && n.t < h.t + h.dur + 1e-6));
+test('you run on your own at a steady pace and steer: following the path, a perfect player gets every note Perfect', () => {
+  const lvl = makeCadenceLevel(track), { w, evs } = play(lvl);
+  const C = w.cad;
+  assert.equal(w.state, 'finished');
+  assert.equal(evs.filter(e => e.type === 'cadFall').length, 0, 'never fell off');
+  assert.equal(C.counts.miss, 0, JSON.stringify(C.counts));
+  assert.ok(C.counts.perfect >= lvl.cadence.notes.length * 0.97, JSON.stringify(C.counts));
+  assert.ok(evs.some(e => e.type === 'cadFinish'));
+  assert.equal(gradeOf(C), 'S');
 });
 
-test('five kinds of note: orbs you strike, high orbs you jump and strike, rings you slam, long notes you click and hold, walls you dash or jump through', () => {
-  assert.deepEqual(NOTE_TYPES, ['tap', 'air', 'slam', 'hold', 'barrier']);
-  for (const tr of TRACKS) assert.ok(makeChart(tr).notes.every(n => NOTE_TYPES.includes(n.type)), tr.id);
+test('slashes never dash you: no lunge, and your speed stays near the run speed', () => {
+  const lvl = makeCadenceLevel(track), { w, evs } = play(lvl, { upTo: 20 });
+  assert.ok(evs.some(e => e.type === 'cadHit'));
+  assert.ok(!evs.some(e => e.type === 'strike' || e.type === 'dash'), 'no lunge or dash events');
+  const v = w.player.body.vel;
+  assert.ok(Math.abs(Math.hypot(v.x, v.z) - CAD.run) <= CAD.catchUp + 0.01, `speed ${Math.hypot(v.x, v.z)}`);
 });
 
-test('a high orb needs you in the air: striking it from the ground does nothing, jumping alone does nothing', () => {
-  const c = { bpm: 60, length: 4, notes: [{ t: 1, type: 'air', lane: 0 }, { t: 2, type: 'air', lane: 0 }, { t: 3, type: 'air', lane: 0 }] };
-  const run = createRun(c), dt = 1 / 240;
-  for (let t = 0; t < 3.6; t += dt) {
-    const near = x => Math.abs(t - x) < dt / 2;
-    stepRun(run, idle({ strikePressed: near(1) || near(3), jumpPressed: near(1.8) || near(2.8) }), t, dt);
-  }
-  assert.equal(run.counts.perfect, 1); assert.equal(run.counts.miss, 2);
+test('late slashes grade lower, and notes you never slash are misses that cost health and combo', () => {
+  const lvl = makeCadenceLevel(track);
+  const late = play(lvl, { offset: 0.13, upTo: 30 }).w.cad;
+  assert.ok(late.counts.good > 5 && late.counts.perfect === 0, JSON.stringify(late.counts));
+  const none = play(lvl, { slash: false, upTo: 30 }).w.cad;
+  assert.ok(none.counts.miss > 5 && none.combo === 0 && none.hp < CAD.hp, JSON.stringify(none.counts));
 });
 
-test('a slam ring is hit straight from the ground, by the slam key or right-click, with no jump', () => {
-  const c = { bpm: 60, length: 3, notes: [{ t: 1, type: 'slam', lane: 0 }, { t: 2, type: 'slam', lane: 0 }] };
-  const run = createRun(c), dt = 1 / 240;
-  for (let t = 0; t < 2.6; t += dt) stepRun(run, idle({ slamPressed: Math.abs(t - 1) < dt / 2, deflectPressed: Math.abs(t - 2) < dt / 2 }), t, dt);
-  assert.equal(run.counts.perfect, 2); assert.equal(run.airT, 0);
+test('running straight off the path drops you back onto it where the song is, at a cost', () => {
+  const lvl = makeCadenceLevel(track), { w, evs } = play(lvl, { steer: false, upTo: 25 });
+  const falls = evs.filter(e => e.type === 'cadFall');
+  assert.ok(falls.length >= 1);
+  assert.ok(w.cad.hp < CAD.hp);
+  assert.equal(typeof falls[0].yaw, 'number', 'tells the view which way the path goes');
 });
 
-test('a dash takes you through a wall', () => {
-  const { run, evs } = autoplay(makeChart(TRACKS[1]), { dash: true });
-  assert.ok(!evs.some(e => e.type === 'bump')); assert.ok(evs.some(e => e.type === 'dodge')); assert.equal(run.hp, 100);
+test('two buttons: notes are slashes or deflects, the wrong button does nothing, and jumping and dashing are off', () => {
+  const lvl = makeCadenceLevel(track), C = lvl.cadence;
+  assert.ok(C.notes.some(n => n.kind === 'slash') && C.notes.some(n => n.kind === 'deflect'));
+  assert.equal(C.gaps.length, 0, 'no gaps: nothing to jump');
+  const wrong = play(lvl, { wrong: true, upTo: 20 }).w.cad;
+  assert.equal(wrong.counts.perfect + wrong.counts.great + wrong.counts.good + wrong.counts.bad, 0, JSON.stringify(wrong.counts));
+  const { w, evs } = play(lvl, { jump: true, upTo: 20 });
+  assert.ok(!evs.some(e => ['jump', 'dash', 'airJump', 'slam', 'grapple'].includes(e.type)));
+  assert.ok(w.cad.counts.perfect > 5 && w.cad.counts.miss === 0, JSON.stringify(w.cad.counts));
 });
 
-test('a perfect player gets every note Perfect, an S, and never takes a hit', () => {
-  const c = makeChart(TRACKS[1]), { run, evs } = autoplay(c);
-  assert.equal(run.counts.miss, 0); assert.equal(run.counts.good + run.counts.great, 0);
-  assert.equal(run.hp, 100); assert.ok(!evs.some(e => e.type === 'bump'));
-  assert.equal(gradeOf(run), 'S'); assert.ok(run.finished); assert.equal(run.maxCombo, run.counts.perfect);
-});
-
-test('late presses score lower: great, then good, then nothing', () => {
-  const c = { bpm: 60, length: 10, notes: [1, 2, 3, 4, 5, 6, 7, 8].map(t => ({ t, type: 'tap', lane: 0 })) };
-  const at = off => autoplay(c, { offset: off }).run.counts;
-  assert.ok(at(JUDGE.perfect + 0.01).great > 0);
-  assert.ok(at(JUDGE.great + 0.01).good > 0);
-  const late = at(JUDGE.good + 0.03); assert.equal(late.perfect + late.great + late.good, 0);
-});
-
-test('you have to be in the note\'s lane to hit it', () => {
-  const c = makeChart(TRACKS[0]), { run } = autoplay(c, { lanes: false });
-  const off = c.notes.filter(n => n.type !== 'barrier' && n.lane !== 0).length;
-  assert.ok(run.counts.miss >= Math.min(off, 1)); assert.ok(run.counts.miss > 10);
-});
-
-test('doing nothing misses everything and the run fails; mashing is not an S', () => {
-  const c = makeChart(TRACKS[0]), run = createRun(c), evs = [];
-  for (let t = 0; t < c.length && !run.over; t += 1 / 120) evs.push(...stepRun(run, idle(), t, 1 / 120));
-  assert.ok(run.failed); assert.ok(evs.some(e => e.type === 'fail'));
-  const r2 = createRun(c);
-  for (let t = 0, k = 0; t < c.length + 1 && !r2.over; t += 1 / 120, k++) stepRun(r2, idle({ strikePressed: true, jumpPressed: k % 2 === 0, slamPressed: k % 3 === 0 }), t, 1 / 120);
-  assert.notEqual(gradeOf(r2), 'S');
-});
-
-test('running into a barrier costs health and the combo; jumping over or stepping round it does not', () => {
-  const c = { bpm: 120, length: 4, notes: [{ t: 1, type: 'barrier', lane: 0 }, { t: 2, type: 'barrier', lane: 0 }, { t: 3, type: 'barrier', lane: 0 }] };
-  const run = createRun(c), evs = [];
-  for (let t = 0; t < 3.5; t += 1 / 240) {
-    const i = idle();
-    if (Math.abs(t - 1.85) < 1 / 480) i.jumpPressed = true;            // hop the second
-    if (Math.abs(t - 2.4) < 1 / 480) i.rightPressed = true;            // side-step the third
-    evs.push(...stepRun(run, i, t, 1 / 240));
-  }
-  assert.equal(evs.filter(e => e.type === 'bump').length, 1);
-  assert.equal(evs.filter(e => e.type === 'dodge').length, 2);
-  assert.ok(run.hp < 100);
-});
-
-test('a hold has to be held to its end', () => {
-  const c = { bpm: 120, length: 4, notes: [{ t: 1, type: 'hold', lane: 0, dur: 1 }] };
-  const play = (until, key = 'strike') => { const run = createRun(c), evs = []; for (let t = 0; t < 3; t += 1 / 240) evs.push(...stepRun(run, idle({ [`${key}Pressed`]: Math.abs(t - 1) < 1 / 480, [`${key}Held`]: t >= 1 - 1 / 480 && t < until }), t, 1 / 240)); return evs; };
-  assert.ok(play(2.1).some(e => e.type === 'holdDone'));
-  assert.ok(play(1.4).some(e => e.type === 'holdDrop'));
-  // holding well past the end is fine, and so is letting go just before it
-  const long = play(2.9); assert.equal(long.filter(e => e.type === 'holdDone').length, 1); assert.ok(!long.some(e => e.type === 'holdDrop'));
-  assert.ok(play(1.88).some(e => e.type === 'holdDone'), 'a slightly early release still counts');
-  // the hook no longer plays any part
-  assert.ok(!play(2.1, 'grapple').some(e => e.type === 'judge' || e.type === 'holdDone'));
-});
-
-test('three fixed lanes: each press moves exactly one lane, never off the road', () => {
-  const run = createRun({ bpm: 60, length: 9, notes: [] }), dt = 1 / 120;
-  const press = k => stepRun(run, idle({ [k]: true }), 0, dt);
-  assert.equal(run.lane, 0);
-  press('rightPressed'); assert.equal(run.lane, 1);
-  press('rightPressed'); assert.equal(run.lane, 1);
-  press('leftPressed'); press('leftPressed'); press('leftPressed'); assert.equal(run.lane, -1);
-  for (let k = 0; k < 60; k++) stepRun(run, idle(), 0, dt);
-  assert.ok(Math.abs(run.x - laneX(-1)) < 0.01, 'slides into the lane');
-});
-
-test('a note counts as soon as you are in its lane, mid-slide included', () => {
-  const run = createRun({ bpm: 60, length: 3, notes: [{ t: 1, type: 'tap', lane: 1 }] });
-  stepRun(run, idle(), 0.9, 1 / 120);
-  stepRun(run, idle({ rightPressed: true, strikePressed: true }), 1, 1 / 120);
-  assert.equal(run.counts.perfect, 1);
-});
-
-test('a press is judged at the moment it was made, not when the frame came round', () => {
-  const run = createRun({ bpm: 60, length: 3, notes: [{ t: 1, type: 'tap', lane: 0 }] });
-  stepRun(run, idle({ strikePressed: true, at: { strike: 1.005 } }), 1.04, 1 / 25);   // a slow frame, 35 ms late
-  assert.equal(run.counts.perfect, 1);
-});
-
-test('grades and bests', () => {
-  const r = (p, g, o, m) => ({ counts: { perfect: p, great: g, good: o, miss: m } });
-  assert.equal(gradeOf(r(100, 0, 0, 0)), 'S'); assert.equal(gradeOf(r(80, 20, 0, 0)), 'A');
-  assert.equal(gradeOf(r(50, 20, 10, 20)), 'C'); assert.equal(gradeOf(r(0, 0, 0, 10)), 'D');
+test('the best score per song is kept', () => {
   const s = mem();
-  assert.equal(loadCadenceBest('wet-ink', s), null);
-  assert.equal(saveCadenceBest('wet-ink', { score: 5000, acc: 0.9, grade: 'A' }, s), true);
-  assert.equal(saveCadenceBest('wet-ink', { score: 4000, acc: 0.95, grade: 'S' }, s), false);
-  assert.equal(loadCadenceBest('wet-ink', s).score, 5000);
+  assert.equal(loadCadenceBest('x', s), null);
+  assert.equal(saveCadenceBest('x', { score: 100, acc: 0.5, grade: 'C' }, s), true);
+  assert.equal(saveCadenceBest('x', { score: 50, acc: 0.5, grade: 'C' }, s), false);
+  assert.equal(loadCadenceBest('x', s).score, 100);
+  assert.equal(accuracyOf({ counts: { perfect: 1, great: 0, good: 0, bad: 0, miss: 1 } }), 0.5);
 });

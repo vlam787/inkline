@@ -46,6 +46,28 @@ test('an older replay (no pitch saved) looks a little up when rising and down wh
   assert.ok(Math.abs(up) < 0.6 && Math.abs(down) < 0.6);
 });
 
+// an older replay: runs flat, then at 1 s strikes an enemy 6 m up and 8 m ahead (a lunge straight at it)
+function oldStrikeUp() {
+  const rec = createRecorder();
+  for (let k = 0; k <= 2 * GHOST_HZ; k++) {
+    const t = k / GHOST_HZ; let y = 0.9, z = -10 * t, f = GF.ground;
+    if (t >= 1 && t <= 1.25) { const a = (t - 1) / 0.25; y = 0.9 + 6 * a; z = -10 - 8 * a; f = GF.lunge | (t > 1.24 ? GF.kill : 0); }
+    if (t > 1.25) { y = 6.9; z = -18 - 2 * (t - 1.25); f = 0; }
+    recordGhost(rec, t, t, { x: 0, y, z }, Math.PI, f);
+  }
+  const g = finishGhost(rec, 2);
+  return { ...g, v: 2, stride: 7, f: g.f.filter((_, i) => i % 8 !== 7) };
+}
+test('an older replay looks up at an enemy it is about to strike, before the strike starts, and along the strike', () => {
+  const rp = createReplay(oldStrikeUp());
+  run(rp, 0.3); const flat = stepReplay(rp, 1 / 60).pitch;
+  run(rp, 0.6); const before = stepReplay(rp, 1 / 60).pitch;   // ~0.92 s: the strike is 0.08 s off
+  run(rp, 0.1); const during = stepReplay(rp, 1 / 60).pitch;
+  assert.ok(Math.abs(flat) < 0.1, `running flat looks ahead: ${flat}`);
+  assert.ok(before > 0.3, `already looking up at the target: ${before}`);
+  assert.ok(during > 0.45, `looking along the strike (about 0.64 rad up): ${during}`);
+});
+
 test('playback speed can be slowed, sped up and paused', () => {
   assert.deepEqual(REPLAY_SPEEDS, [0, 0.25, 0.5, 1, 2]);
   const rp = createReplay(ghost()); rp.speed = 0.5;

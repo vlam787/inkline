@@ -6,7 +6,7 @@ export const MODES = [
   { id: 'puzzle', name: 'Puzzle', blurb: 'Set rules, set resources: no Dash here, no jumping there. Reach the gate.' },
   { id: 'survival', name: 'Survival', blurb: 'One big arena and waves that never stop. Cut them down, dodge, and last.' },
   { id: 'swarm', name: 'Inkstorm', blurb: 'Cut through the horde, level up, find chests, face the bosses.', dev: true },
-  { id: 'cadence', name: 'Cadence', blurb: 'A rhythm run: hit the notes on the beat, in their lane, with your moves.', dev: true },
+  { id: 'cadence', name: 'Cadence', blurb: 'A rhythm run down a winding road: slash or deflect each note as its ring closes.', dev: true },
 ];
 export const MODE_DEFAULT = MODES[0].id;
 export const modeById = id => MODES.find(m => m.id === id) || null;

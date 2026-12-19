@@ -163,7 +163,8 @@ button.small{font:600 12px "JetBrains Mono",monospace;padding:4px 10px;min-heigh
 #cadence{position:fixed;inset:0;z-index:30;display:none;pointer-events:none;--flash:0}
 #cadence.show{display:block}
 #cadence::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 160px rgba(var(--red-rgb),calc(var(--flash)*1.6))}
-#cadenceCanvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+body.cadenceOn #timer,body.cadenceOn #medalLine,body.cadenceOn #ghostDelta,body.cadenceOn #ghostTag,body.cadenceOn #enemies,body.cadenceOn #ruleStrip,body.cadenceOn #hint,body.cadenceOn #inkRing{display:none!important}
+#cadence .cdHow,#cadence .cdResults{pointer-events:auto}
 .cdTop{position:absolute;left:24px;top:20px;display:flex;gap:10px;align-items:center;font:700 13px "JetBrains Mono",monospace;letter-spacing:1px;background:var(--paper);border:1.5px solid var(--ink);padding:5px 9px}
 .cdScoreBox{position:absolute;right:24px;top:18px;text-align:right;background:var(--paper);border:1.5px solid var(--ink);box-shadow:3px 3px 0 var(--red);padding:6px 12px;font-family:"Oxanium",sans-serif;font-variant-numeric:tabular-nums}
 .cdScoreBox b{display:block;font-size:44px;line-height:1;color:var(--ink)}.cdScoreBox span{font:700 14px "JetBrains Mono",monospace}
@@ -181,12 +182,12 @@ button.small{font:600 12px "JetBrains Mono",monospace;padding:4px 10px;min-heigh
 .cdRules{list-style:none;margin:14px 0;padding:0;display:grid;gap:9px;font:500 14px/1.4 "JetBrains Mono",monospace}
 .cdRules li{display:grid;grid-template-columns:44px 110px 1fr;align-items:center;gap:10px}.cdRules b{font-family:"Oxanium",sans-serif}.cdRules .cdI{justify-self:center}
 .cdI{flex:none;width:22px;height:22px;display:inline-block}
-.cdI.orb{border-radius:50%;background:var(--red);box-shadow:0 0 0 2px var(--ink)}
+.cdI.orb{border-radius:50%;border:4px solid var(--red);box-sizing:border-box}
 .cdI.high{border-radius:50%;background:var(--red);box-shadow:0 0 0 2px var(--ink);transform:translateY(-5px)}
-.cdI.ring{border-radius:50%;border:4px solid var(--red);width:26px;height:12px;box-sizing:border-box;transform:translateY(5px)}
+.cdI.ring{border-radius:50%;border:4px solid #2f7be0;box-sizing:border-box}
 .cdI.long{border-radius:11px;background:linear-gradient(90deg,var(--red) 40%,rgba(var(--red-rgb),.35) 40%);width:44px;box-shadow:0 0 0 2px var(--ink)}
 .cdI.wall{background:repeating-linear-gradient(60deg,var(--ink) 0 6px,var(--red) 6px 9px)}
-.cdGo{margin:12px 0 0;font:700 15px "Oxanium",sans-serif;letter-spacing:2px;text-transform:uppercase;color:var(--red);animation:cdPulse 1.2s ease-in-out infinite}
+.cdGo{margin:12px 0 0;cursor:pointer;border:2px solid var(--red);background:var(--paper);padding:8px 22px;font:700 15px "Oxanium",sans-serif;letter-spacing:2px;text-transform:uppercase;color:var(--red);animation:cdPulse 1.2s ease-in-out infinite}
 @keyframes cdPulse{50%{opacity:.45}}
 .cdResults{position:absolute;inset:0;display:none;place-items:center;background:rgba(232,230,225,.6);pointer-events:auto}
 .cdResults.show{display:grid}
@@ -320,24 +321,21 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
   <div id="ruleStrip" class="rules" hidden></div>
   <div id="blackout" aria-hidden="true"></div>
   <div id="cadence">
-    <canvas id="cadenceCanvas" aria-label="Cadence: the rhythm run"></canvas>
     <div class="cdTop"><span id="cdSong"></span><span class="devTag">in development</span></div>
     <div class="cdScoreBox"><b id="cdScore">0</b><span id="cdAcc">100.0%</span></div>
     <div class="cdHp"><i id="cdHpFill"></i></div>
     <div id="cdCombo" class="cdCombo"></div>
     <div id="cdJudge" class="cdJudge"></div>
-    <div id="cdHint" class="cdHint"><kbd data-act="left"></kbd>/<kbd data-act="right"></kbd> lane &middot; R restart &middot; Esc leave</div>
+    <div id="cdHint" class="cdHint">Steer with the mouse &middot; <kbd data-act="strike"></kbd> slash &middot; <kbd data-act="deflect"></kbd> deflect &middot; R restart &middot; Esc pause</div>
     <div id="cdHow" class="cdHow"><div class="card">
       <h2>How to play</h2>
-      <p class="note">Notes come down three lanes on the beat. Tap <kbd data-act="left"></kbd> / <kbd data-act="right"></kbd> to hop one lane, and hit each note as it crosses the red line; its lane's pad lights up when it is ready.</p>
+      <p class="note">You run the song's road on your own: steer with the mouse to stay on it (<kbd data-act="left"></kbd> / <kbd data-act="right"></kbd> shift you across). Notes wait along the way, each with a ring closing in on it. Hit each one as its ring meets the fine outline round it: the closer, the better (Perfect, Great, Good, Bad). Let one go by and it is a Miss.</p>
       <ul class="cdRules">
-        <li><i class="cdI orb"></i><b>Orb</b><span>strike it: <kbd data-act="strike"></kbd></span></li>
-        <li><i class="cdI high"></i><b>High orb</b><span>jump, then strike in the air: <kbd data-act="jump"></kbd> then <kbd data-act="strike"></kbd></span></li>
-        <li><i class="cdI ring"></i><b>Ground ring</b><span>slam it from the road, no jump: <kbd data-act="slam"></kbd> or right-click</span></li>
-        <li><i class="cdI long"></i><b>Long note</b><span>strike it and keep holding to its end: hold <kbd data-act="strike"></kbd></span></li>
-        <li><i class="cdI wall"></i><b>Wall</b><span>dash through it or jump over it: <kbd data-act="dash"></kbd> or <kbd data-act="jump"></kbd></span></li>
+        <li><i class="cdI orb"></i><b>Red ring</b><span>slash it: <kbd data-act="strike"></kbd></span></li>
+        <li><i class="cdI ring"></i><b>Blue ring</b><span>deflect it: <kbd data-act="deflect"></kbd></span></li>
       </ul>
-      <p class="cdGo">Move or press any key to start</p>
+      <p class="note">Two buttons only: no jumping, dashing, hook or slam here. Falling off costs health and puts you back on the road.</p>
+      <button id="cdGo" class="cdGo">Start</button>
     </div></div>
     <div id="cdResults" class="cdResults"><div class="card"><h2>Cadence</h2><div id="cdGrade" class="cdGrade"></div><p id="cdStats" class="cdStats"></p><p id="cdBest" class="note"></p><div class="row"><button id="cdRetry">Again</button><button id="cdBack">Back to songs</button></div></div></div>
   </div>
@@ -353,7 +351,7 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
 <div id="iris"></div>
 <div id="menu" class="overlay">
   <div class="card">
-    <div class="seal" aria-hidden="true">v4.19</div>
+    <div class="seal" aria-hidden="true">v4.20</div>
     <p class="presents">// SPEED · INK · KILL</p>
     <h1>INK<span>LINE</span></h1>
     <p class="sub">Kill to move. Move to kill. Every second counts.</p>

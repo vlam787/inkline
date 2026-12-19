@@ -5,6 +5,7 @@ import { createEnemy, canStrike, updateEnemies, updateProjectiles } from './enem
 import { medalFor, loadBest, saveBest } from './run.js';
 import { SURV, initSurvival, survivalBefore, survivalAfter } from './survival.js';
 import { STORM, initStorm, stormBefore, stormAfter } from './inkstorm.js';
+import { initCadence, cadenceBefore, cadenceAfter } from './cadence.js';
 import { GF, createRecorder, recordGhost, finishGhost, loadGhost, saveGhost } from './ghost.js';
 import { createStyle, updateStyle } from './style.js';
 
@@ -39,9 +40,10 @@ function build(world) {
   world.ghostIdx = 0;
   world.gateOpen = !!world.level.puzzle || !!world.level.race;   // a puzzle's or race's gate is open from the start: reaching it is the goal
   world.uses = {};
-  world.surv = null; world.storm = null;
+  world.surv = null; world.storm = null; world.cad = null;
   if (world.level.survival) initSurvival(world);
   if (world.level.inkstorm) initStorm(world);
+  if (world.level.cadence) initCadence(world);
   world.state = 'ready';
   world.hitStop = 0;
   world.result = null;
@@ -110,8 +112,8 @@ export function stepWorld(world, input, frameDt) {
     world.pending = {};
     const forbidden = [];
     if (rulesOf(world)) for (const [move, key] of Object.entries(PRESS_OF)) if (stepIn[key] && usesLeft(world, move) <= 0) { stepIn[key] = false; forbidden.push({ type: 'forbidden', move }); }
-    const pre = world.surv ? survivalBefore(world, stepIn, h) : world.storm ? stormBefore(world, stepIn, h) : [];
-    const ctx = { blocks: world.blocks, enemies: world.enemies, anchors: world.anchors, canStrike, aim: world.aim,
+    const pre = world.surv ? survivalBefore(world, stepIn, h) : world.storm ? stormBefore(world, stepIn, h) : world.cad ? cadenceBefore(world, stepIn, h) : [];
+    const ctx = { blocks: world.blocks, enemies: world.cad ? [] : world.enemies, anchors: world.anchors,   /* Cadence slashes its notes by its own rules: nothing to lock onto */ canStrike, aim: world.aim,
       dashScale: world.surv ? SURV.dashScale : world.storm ? STORM.dashScale : 1 };
     const evs = updatePlayer(world.player, stepIn, ctx, h);
     // deflect: a short window to catch shots, then a cooldown
@@ -123,6 +125,7 @@ export function stepWorld(world, input, frameDt) {
     const stormEvs = world.storm ? [...pre, ...stormAfter(world, [...evs, ...pre], h)] : null;
     if (evs.some(e => e.type === 'kill' || (e.type === 'slamLand' && e.kills.length))) world.hitStop = TUNE.hitStop;
     if (stormEvs) evs.push(...stormEvs);   // after the hit stop check: a horde mode can't freeze on every kill
+    if (world.cad) { evs.push(...pre, ...cadenceAfter(world, h)); if (world.cad.done) { world.state = 'finished'; world.result = { cadence: true }; } }   // nor can a rhythm run
     // bonus kills: optional risky targets that take time off the clock
     const bonusKills = evs.filter(e => e.type === 'kill' && e.enemy.bonus).length + evs.filter(e => e.type === 'slamLand').reduce((n, e) => n + e.kills.filter(k => k.bonus).length, 0);
     if (bonusKills) { world.time = Math.max(0, world.time - TUNE.bonusTime * bonusKills); evs.push({ type: 'bonus', count: bonusKills }); }
@@ -155,7 +158,7 @@ export function stepWorld(world, input, frameDt) {
     if (world.player.dead) die(world, world.surv ? 'caught' : world.storm ? 'overrun' : 'hazard', evs);
     else if (hitPlayer) die(world, 'shot', evs);
     else if (pos.y < world.level.killY) die(world, 'fall', evs);
-    if (world.state === 'running' && !world.surv && !world.storm) {
+    if (world.state === 'running' && !world.surv && !world.storm && !world.cad) {
       if (!world.gateOpen && world.enemies.every(e => !e.alive || e.bonus)) { world.gateOpen = true; evs.push({ type: 'gateOpen' }); }
       if (world.gateOpen && inGate(pos, world.level.gate)) {
         const medal = medalFor(world.time, world.level.medals);

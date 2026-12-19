@@ -1,25 +1,37 @@
-// Cadence (in development): a rhythm run. You run forward on your own down a three-lane ink road, in time with
-// one of the game's songs. Notes come at you on the beat, and each wants a move, made on time and in its lane:
-//   tap     an orb: strike it (click)
-//   air     a high orb: jump, and strike it while you are in the air
-//   slam    a ground ring: slam onto it (C or right-click), straight from the road, no jump needed
-//   hold    a long note: strike it and keep the button held to its end
-//   barrier an ink wall: dash through it, jump over it, or be out of its lane when it reaches you
-// Three fixed lanes: each left/right press moves you exactly one. Pure: no audio, no three.js. The chart comes from the song itself (its
-// tempo and its sections), so drops are busy and intros and breaks are light, and it is the same every time.
+// Cadence (in development): a two-button rhythm run along a path, in first person. Each song lays its own winding road
+// through the sky (straights, corners and ramps, from the song's own tempo and sections), and you run it on your own at
+// a steady pace: you only steer. Notes wait along the road, one per note of the song, each with a ring closing in on it:
+// a blot you slash (left-click), or an ink orb you deflect (right-click). Hit when the ring is just around it: how close
+// it is to the edge (before or past) says Perfect, Great, Good or Bad, and one you let go by is a Miss. The wrong button
+// does nothing. No jumping, dashing, hooking or slamming here, and slashes never dash you. Pure: no audio, no three.js.
+import { TUNE } from './config.js';
+import { course } from './course.js';
 
-export const NOTE_TYPES = ['tap', 'air', 'slam', 'hold', 'barrier'];
-export const LANE_W = 3;
-export const laneX = lane => lane * LANE_W;
-export const LANE_SLIDE = 28;     // how fast you slide across into a new lane (1/s)
-export const AIR = 0.55;          // s a jump keeps you off the road
-export const DASH = 0.3;          // s a dash carries you through walls
-export const JUDGE = { perfect: 0.06, great: 0.11, good: 0.17 };
-const POINTS = { perfect: 300, great: 200, good: 100 };
-const HURT = { miss: 6, bump: 15, drop: 3 };
+const HY = TUNE.bodyHalf.y;
+const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];   // N E S W, as the course builder has them
+
+export const CAD = {
+  run: TUNE.groundSpeed,       // m/s: the pace you run at, always
+  half: 2.6,                   // m: half the road's width
+  corner: 6,                   // m: a corner pad's side
+  edge: 0.62,                  // m: an enemy's edge (its ink body and outline)
+  open: 4,                     // the ring starts this many times the edge
+  leadBeats: 2, leadMin: 0.9,  // the ring takes 2 beats to close (at least 0.9 s)
+  reach: 7, reachY: 2.4,       // how far a slash reaches (and how far up or down)
+  cone: 80,                    // degrees either side of where you look (anything within 4 m counts)
+  judge: { perfect: 0.05, great: 0.1, good: 0.16, bad: 0.24 },
+  hp: 100, hurt: { miss: 6, bad: 1, fall: 15 },
+  low: 1.3,                    // m above the road: a slash note
+  orb: 1.8,                    // m above the road: a deflect note
+  gap: 5,
+  sOff: 6,                     // m of road behind where you start
+  catchUp: 4,                  // m/s at most that keeping to the song adds or takes off
+};
+const POINTS = { perfect: 300, great: 200, good: 100, bad: 30 };
 const BARS = 8;
 const MIN_LENGTH = 100;   // s: a short looping song goes round until at least this long
 const ENERGY = { intro: 0.2, build: 0.5, dropA: 1, dropA2: 1, break: 0.3, dropB: 1, groove: 0.7, groove2: 0.75, bridge: 0.4, final: 1, final2: 1, strip: 0.25 };
+const ACC = { perfect: 1, great: 0.7, good: 0.4, bad: 0.15, miss: 0 };
 
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
@@ -64,85 +76,200 @@ export function makeChart(track) {
     const free = [-1, 0, 1].filter(l => !near.includes(l));
     if (free.length) n.lane = free[Math.floor(r() * free.length)]; else n.type = 'tap';
   }
-  const length = r3(plan.length * BARS * barT);
-  return { bpm: track.bpm, length, notes: notes.filter(n => n.t + (n.dur || 0) <= length) };
+  const length = r3(Math.min(plan.length * BARS * barT, track.duration ?? Infinity));
+  return { bpm: track.bpm, length, energies: plan.map(sec => ENERGY[sec.name] ?? 0.5), notes: notes.filter(n => n.t + (n.dur || 0) <= length) };
 }
 
-export function createRun(chart) {
-  return { chart, notes: chart.notes.map(n => ({ ...n, done: false })), length: chart.length, lane: 0, x: 0, airT: 0, dashT: 0, hp: 100, score: 0,
-    combo: 0, maxCombo: 0, counts: { perfect: 0, great: 0, good: 0, miss: 0 }, holding: null, over: false, finished: false, failed: false };
+
+/** the grade for a slash `d` seconds off the beat (early or late), or null when it is too far off to count */
+export function gradeFor(d) {
+  const a = Math.abs(d), J = CAD.judge;
+  return a <= J.perfect ? 'perfect' : a <= J.great ? 'great' : a <= J.good ? 'good' : a <= J.bad ? 'bad' : null;
+}
+/** the ring's radius at time `now` for a note on beat `t`: wide at first, on the enemy's edge on the beat, inside it after; null when not shown */
+export function ringRadius(t, now, lead) {
+  if (now < t - lead || now > t + CAD.judge.bad) return null;
+  const r = CAD.edge * (1 + (CAD.open - 1) * (t - now) / lead);
+  return Math.max(CAD.edge * 0.15, r);
 }
 
-// you are in a lane the moment you press for it; the slide across is only for show
-const inLane = (run, n) => n.lane === run.lane;
+/** the point `s` metres along the road (its centre line): { x, z, top, d } */
+export function pathAt(C, s) {
+  const segs = C.segs;
+  let lo = 0, hi = segs.length - 1;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (segs[m].s0 <= s) lo = m; else hi = m - 1; }
+  const g = segs[lo], u = Math.max(0, Math.min(g.len, s - g.s0)), [dx, dz] = DIRS[g.d];
+  return { x: g.x + dx * u, z: g.z + dz * u, top: g.top0 + (g.top1 - g.top0) * (g.len ? u / g.len : 0), d: g.d };
+}
 
-/** Advance to song time t (s). Returns events: judge {grade}, miss, bump, dodge, holdDone, holdDrop, fail, finish. */
-export function stepRun(run, input, t, dt) {
-  const out = [];
-  if (run.over) return out;
-  if (input.leftPressed) run.lane = Math.max(-1, run.lane - 1);
-  if (input.rightPressed) run.lane = Math.min(1, run.lane + 1);
-  run.x += (laneX(run.lane) - run.x) * Math.min(1, dt * LANE_SLIDE);
-  run.airT = Math.max(0, run.airT - dt);
-  run.dashT = Math.max(0, run.dashT - dt);
-  if (input.jumpPressed) run.airT = AIR;
-  if (input.dashPressed) run.dashT = DASH;
-  const hurt = k => { run.hp = Math.max(0, run.hp - HURT[k]); };
-  const hit = (n, grade) => {
-    n.done = true; run.counts[grade]++; run.combo++; run.maxCombo = Math.max(run.maxCombo, run.combo);
-    run.score += Math.round(POINTS[grade] * (1 + Math.min(run.combo, 100) / 100));
-    out.push({ type: 'judge', grade, note: n });
-  };
-  // each press goes to the nearest note it can take, in reach and in your lane
-  // a press is judged at the moment it was made (input.at, in song time), not when the frame came round
-  const take = (ok, kind) => {
-    const tp = input.at?.[kind] ?? t;
-    let best = null, bd = JUDGE.good + 1e-9;
-    for (const n of run.notes) {
-      if (n.t > tp + JUDGE.good) break;
-      if (n.done || !ok(n)) continue;
-      const d = Math.abs(tp - n.t);
-      if (d <= bd && inLane(run, n)) { best = n; bd = d; }
-    }
-    if (best) hit(best, bd <= JUDGE.perfect ? 'perfect' : bd <= JUDGE.great ? 'great' : 'good');
-    return best;
-  };
-  // a strike: an orb, a long note (then keep holding), or a high orb while you are in the air
-  if (input.strikePressed) { const n = take(n => n.type === 'tap' || n.type === 'hold' || (n.type === 'air' && run.airT > 0), 'strike'); if (n?.type === 'hold') run.holding = n; }
-  // a slam (C, or right-click): a ground ring, straight from the road
-  if (input.slamPressed || input.deflectPressed) take(n => n.type === 'slam', input.slamPressed ? 'slam' : 'deflect');
-  const H = run.holding;
-  if (H) {
-    // done at its end however long you keep holding after; letting go in the last stretch counts too
-    const end = H.t + H.dur, grace = Math.max(0.15, H.dur * 0.25);
-    const done = () => { run.holding = null; run.score += 150; out.push({ type: 'holdDone', note: H }); };
-    if (t >= end) done();
-    else if (!input.strikeHeld && t > H.t + 0.08) {
-      if (t >= end - grace) done();
-      else { run.holding = null; run.combo = 0; hurt('drop'); out.push({ type: 'holdDrop', note: H }); }
-    }
+/** how far along the road a point is: the nearest point of the road within `win` metres of `near` */
+export function progressOf(C, pos, near, win = 18) {
+  let best = near, bd = Infinity;
+  for (const g of C.segs) {
+    if (g.s0 > near + win || g.s0 + g.len < near - win) continue;
+    const [dx, dz] = DIRS[g.d], u = Math.max(0, Math.min(g.len, (pos.x - g.x) * dx + (pos.z - g.z) * dz));
+    const px = g.x + dx * u, pz = g.z + dz * u, d = Math.hypot(pos.x - px, pos.z - pz);
+    if (d < bd) { bd = d; best = g.s0 + u; }
   }
-  // notes gone by: misses; barriers reaching you: a bump, or a dodge
-  for (const n of run.notes) {
-    if (n.done) continue;
-    if (n.t > t + 0.001) break;
-    if (n.type === 'barrier') {
-      n.done = true;
-      if (inLane(run, n) && run.airT <= 0 && run.dashT <= 0) { run.combo = 0; hurt('bump'); out.push({ type: 'bump', note: n }); }
-      else { run.score += 50; out.push({ type: 'dodge', note: n }); }
-    } else if (t > n.t + JUDGE.good) { n.done = true; run.counts.miss++; run.combo = 0; hurt('miss'); out.push({ type: 'miss', note: n }); }
+  return best;
+}
+
+/** The road for a song, as a level the game world can run. */
+export function makeCadenceLevel(track) {
+  const chart = makeChart(track), r = rng(hash(`${track.id}/road`)), beat = 60 / track.bpm, barT = beat * 4, R = CAD.run;
+  const lead = Math.max(CAD.leadMin, CAD.leadBeats * beat);
+  const B = course(`cd-${track.id}-`), segs = [], segOf = {}, gaps = [];
+  let s = 0, turns = 0;
+  const cur = () => B.cursor;
+  const mark = (len, top1) => { const c = cur(); segs.push({ s0: s, len, x: c.x, z: c.z, d: c.d, top0: c.top, top1: top1 ?? c.top }); s += len; };
+  const tag = from => { for (let i = from; i < B.done().blocks.length; i++) segOf[B.done().blocks[i].id] = segs.length; };
+  const piece = (len, fn, top1) => { const n0 = B.done().blocks.length; tag(n0); mark(len, top1); fn(); tag(n0); };
+  // a gap goes where a wall note is: on the flat, clear of corners and the start
+  const sOfT = t => CAD.sOff + R * t;
+  const walls = [];   // no gaps: there is no jumping in Cadence
+  const flat = (len, w0) => {
+    // a straight stretch from s to s+len, cut by any wall notes that fall in it
+    let a = 0;
+    for (const wl of walls) {
+      const at = wl.s - s;
+      if (wl.used || at < a + 4 || at > len - 4) continue;
+      if (at - CAD.gap / 2 - a > 0.01) piece(at - CAD.gap / 2 - a, () => B.pad(at - CAD.gap / 2 - a, { w: w0 }));
+      piece(CAD.gap, () => B.gap(CAD.gap));
+      wl.used = true; gaps.push({ t: wl.t, s: wl.s }); a = at + CAD.gap / 2;
+    }
+    if (len - a > 0.01) piece(len - a, () => B.pad(len - a, { w: w0 }));
+  };
+  const total = sOfT(chart.length) + 2;
+  piece(CAD.sOff, () => B.pad(CAD.sOff, { w: CAD.half }));
+  let bar = 0, lastTurnS = -99;
+  const energyAt = t => { return chart.energies[Math.floor(t / (barT * 8))] ?? 0.5; };
+  while (s < total) {
+    const t = (s - CAD.sOff) / R, e = energyAt(t), len = Math.min(R * barT, total - s + 0.01), c = cur();
+    const canTurn = bar >= 2 && s - lastTurnS >= 12 && len > CAD.corner + 4;
+    const x = r();
+    if (canTurn && (c.d !== 0 || x < 0.35 + 0.35 * e)) {
+      // a corner: from north, off east or west; from east or west, always back north (so the road never folds over itself)
+      const side = c.d === 1 ? 'left' : c.d === 3 ? 'right' : r() < 0.5 ? 'left' : 'right';
+      const half = CAD.corner / 2;
+      const n0 = B.done().blocks.length; tag(n0);
+      mark(half); B.turn(side, { size: CAD.corner, far: false });
+      // the turn moved the cursor to the far side: the second half of the corner runs along the new heading
+      const after = cur(); s -= 0; segs.push({ s0: s, len: half, x: after.x - DIRS[after.d][0] * half, z: after.z - DIRS[after.d][1] * half, d: after.d, top0: after.top, top1: after.top }); s += half;
+      tag(n0); turns++; lastTurnS = s;
+      flat(len - CAD.corner, CAD.half);
+    } else if (bar >= 2 && x > 0.72 && len >= R * barT * 0.99) {
+      // a ramp over the bar, up or down, keeping the road within a band of heights
+      const rise = c.top > 8 ? -3 : c.top < -4 ? 3 : r() < 0.5 ? 3 : -3;
+      piece(len, () => B.ramp(len, rise, { w: CAD.half }), c.top + rise);
+    } else flat(len, CAD.half);
+    bar++;
   }
-  if (run.hp <= 0) { run.over = true; run.failed = true; out.push({ type: 'fail' }); }
-  else if (t >= run.length + 0.5 || (run.notes.every(n => n.done) && !run.holding && t > (run.notes.at(-1)?.t ?? 0) + 1)) {
-    run.over = true; run.finished = true; out.push({ type: 'finish' });
+  const gateAt = cur();
+  B.gate(16);
+  const L = B.done();
+  // the notes: one each, along the road where you will be on its beat. Orbs, slams and walls in the song are deflects; the rest are slashes
+  const notes = [], enemies = [];
+  let side = 1;
+  for (const n of chart.notes) {
+    const kind = n.type === 'air' || n.type === 'slam' || n.type === 'barrier' ? 'deflect' : 'slash';
+    const at = pathAt({ segs }, sOfT(n.t));
+    side = -side;
+    const [rx, rz] = DIRS[(at.d + 1) % 4], off = kind === 'deflect' ? 0 : side * 0.9;
+    const pos = [at.x + rx * off, at.top + (kind === 'deflect' ? CAD.orb : CAD.low), at.z + rz * off];
+    notes.push({ t: n.t, kind }); enemies.push({ type: kind === 'deflect' ? 'floater' : 'blot', pos });
+  }
+  const lowTop = Math.min(...segs.map(g => Math.min(g.top0, g.top1)));
+  const start = pathAt({ segs }, CAD.sOff);
+  return {
+    id: `cadence-${track.id}`, name: track.name, startInk: 0, killY: lowTop - 30,
+    spawn: [start.x, start.top + HY, start.z], hint: '',
+    blocks: L.blocks, ramps: L.ramps, enemies, anchors: [], route: [], shortcuts: [],
+    gate: L.gate, medals: { bronze: 9999, silver: 9998, gold: 9997, ace: 9996 },
+    cadence: { track: track.id, bpm: track.bpm, length: chart.length, lead, segs, segOf, gaps, notes, turns, sOff: CAD.sOff, end: gateAt },
+  };
+}
+
+// ---- the run: hooks the world calls around each step ----
+export function initCadence(world) {
+  const C = world.level.cadence;
+  world.cad = { C, t: 0, started: false, hp: CAD.hp, score: 0, combo: 0, maxCombo: 0, counts: { perfect: 0, great: 0, good: 0, bad: 0, miss: 0 },
+    next: 0, failed: false, done: false };
+  world.player.ink = 0;
+  world.gateOpen = true;
+}
+
+/** Before the player moves: you run on your own and steer; a slash is judged here and never lunges. Strips what it handles. */
+export function cadenceBefore(world, stepIn, h) {
+  const K = world.cad, P = world.player, b = P.body, out = [];
+  if (!K.started) { K.started = true; out.push({ type: 'cadStart' }); }
+  const t = world.elapsed;
+  // the way you look is the way you run; strafing nudges you across the road
+  const f = stepIn.forward, fl = Math.hypot(f.x, f.z) || 1, fx = f.x / fl, fz = f.z / fl;
+  const m = stepIn.move || { x: 0, z: 0 }, side = Math.max(-1, Math.min(1, m.x * -fz + m.z * fx));
+  let mx = fx + -fz * side * 0.45, mz = fz + fx * side * 0.45; const ml = Math.hypot(mx, mz); mx /= ml; mz /= ml;
+  stepIn.move = { x: mx, z: mz };
+  // you keep to the song: a touch slower when you are ahead of where it says (say, after cutting a corner), faster when behind
+  const want = K.C.sOff + CAD.run * t, at = progressOf(K.C, b.pos, want);
+  const sp = CAD.run + Math.max(-CAD.catchUp, Math.min(CAD.catchUp, (want - at) * 3));
+  b.vel.x = mx * sp; b.vel.z = mz * sp;
+  const press = stepIn.strikePressed ? 'slash' : stepIn.deflectPressed ? 'deflect' : null;
+  for (const k of ['jumpPressed', 'dashPressed', 'slamPressed', 'grapplePressed', 'deflectPressed', 'strikePressed']) stepIn[k] = false;
+  stepIn.grappleHeld = false; stepIn.jumpHeld = false;
+  if (press) {
+    const cos = Math.cos(CAD.cone * Math.PI / 180), J = CAD.judge.bad;
+    let best = null, bd = Infinity;
+    for (let i = K.next; i < K.C.notes.length; i++) {
+      const n = K.C.notes[i], e = world.enemies[i];
+      if (n.t > t + J) break;
+      if (!e.alive || n.kind !== press) continue;
+      const d = t - n.t; if (Math.abs(d) > J) continue;
+      const dx = e.pos.x - b.pos.x, dy = e.pos.y - b.pos.y, dz = e.pos.z - b.pos.z, hd = Math.hypot(dx, dz);
+      if (hd > CAD.reach || Math.abs(dy) > CAD.reachY) continue;
+      if (hd > 4 && (dx * fx + dz * fz) / hd < cos) continue;
+      if (Math.abs(d) < bd) { bd = Math.abs(d); best = { i, d, e }; }
+    }
+    if (best) {
+      const grade = gradeFor(best.d);
+      best.e.alive = false; K.counts[grade]++;
+      if (grade === 'bad') { K.combo = 0; K.hp = Math.max(0, K.hp - CAD.hurt.bad); } else { K.combo++; K.maxCombo = Math.max(K.maxCombo, K.combo); }
+      K.score += Math.round(POINTS[grade] * (1 + Math.min(K.combo, 100) / 100));
+      out.push({ type: 'cadHit', grade, off: best.d, enemy: best.e });
+      if (press === 'deflect') out.push({ type: 'deflectSwing' });
+      out.push({ type: 'kill', enemy: best.e, via: press === 'deflect' ? 'deflect' : 'cadence', quiet: true });
+    } else out.push({ type: press === 'deflect' ? 'deflectSwing' : 'whiff' });
   }
   return out;
 }
 
-/** how well you played, 0..1: Perfect counts in full, Great 0.7, Good 0.4, a miss nothing */
+/** After the player moves: misses, falling off (back onto the road where the song is), the end of the song. */
+export function cadenceAfter(world, h) {
+  const K = world.cad, C = K.C, P = world.player, b = P.body, t = world.elapsed, out = [];
+  while (K.next < C.notes.length) {
+    const n = C.notes[K.next], e = world.enemies[K.next];
+    if (e.alive && t <= n.t + CAD.judge.bad) break;
+    if (e.alive) { e.alive = false; K.counts.miss++; K.combo = 0; K.hp = Math.max(0, K.hp - CAD.hurt.miss); out.push({ type: 'cadMiss', enemy: e }); }
+    K.next++;
+  }
+  const here = pathAt(C, C.sOff + CAD.run * t);
+  if (b.pos.y < here.top - 9 || b.pos.y < world.level.killY) {
+    // back on the road where you should be by now (past any gap), facing along it
+    let s = C.sOff + CAD.run * t + 2;
+    for (const g of C.gaps) if (Math.abs(g.s - s) < CAD.gap) s = g.s + CAD.gap;
+    const at = pathAt(C, s), [dx, dz] = DIRS[at.d];
+    b.pos.x = at.x; b.pos.y = at.top + HY + 0.05; b.pos.z = at.z; b.vel.y = 0; b.onGround = false;
+    world.prevPos = { ...b.pos };
+    K.combo = 0; K.hp = Math.max(0, K.hp - CAD.hurt.fall);
+    out.push({ type: 'cadFall', yaw: Math.atan2(dx, dz) });
+  }
+  if (K.hp <= 0 && !K.done) { K.done = true; K.failed = true; out.push({ type: 'cadFinish', failed: true }); }
+  else if (!K.done && t >= C.length + 1) { K.done = true; out.push({ type: 'cadFinish', failed: false }); }
+  return out;
+}
+
+/** how well you played, 0..1: Perfect counts in full, Great 0.7, Good 0.4, Bad 0.15, a miss nothing */
 export function accuracyOf(run) {
-  const c = run.counts, n = c.perfect + c.great + c.good + c.miss;
-  return n ? (c.perfect + 0.7 * c.great + 0.4 * c.good) / n : 0;
+  const c = run.counts, n = c.perfect + c.great + c.good + (c.bad || 0) + c.miss;
+  return n ? (c.perfect * ACC.perfect + c.great * ACC.great + c.good * ACC.good + (c.bad || 0) * ACC.bad) / n : 0;
 }
 export function gradeOf(run) {
   const a = accuracyOf(run);
