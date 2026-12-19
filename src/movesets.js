@@ -1,4 +1,4 @@
-// How each weapon swings and sounds. Pure data: the poses for each cut live in view/viewmodel.js.
+// How each weapon swings and sounds. Pure data: the poses for each cut live in view/armrig.js.
 //   cuts:  the single-hand cuts it picks between (never the same one twice running)
 //   pair:  the cut both hands swing together (a dash kill, sometimes a kill)
 //   guard: the swipe for a deflect
