@@ -5,7 +5,7 @@
 // ornaments so it never repeats exactly.
 // Modes: 'menu' (the intro, filtered), 'play' (full song), 'pause' (muffled). setIntensity(0..1) opens
 // the bass filter, adds 16th hats and pushes the lead brighter as the player speeds up. setTrack(id) switches.
-import { TRACKS, chordsOf, trackById, kitOf as baseKit } from '../tracks.js';
+import { TRACKS, chordsOf, trackById, kitOf as baseKit, voiceOf } from '../tracks.js';
 import { LOOK } from '../theme.js';
 
 // GRASSLINE plays every track on acoustic-sounding instruments instead: a soft round kick, brushes, a shaker,
@@ -14,7 +14,11 @@ import { LOOK } from '../theme.js';
 const ORG = LOOK.music === 'organic';
 const kitOf = t => {
   const k = baseKit(t);
-  return ORG ? { ...k, kick: 'soft', bass: 'wood', pad: 'warm', snare: 'brush', hat: 'shaker', arpWave: 'triangle', perc: 'shaker', braam: false, space: Math.max(0.24, k.space), swing: Math.max(0.08, k.swing) } : k;
+  // the forest swaps the electronic drums and bass for soft acoustic ones, but keeps what makes each song its own:
+  // its pad (or none), its arpeggio pattern, its percussion, swing and echo, with gentler waves
+  return ORG ? { ...k, kick: 'soft', bass: 'wood', pad: k.pad === 'drone' ? 'warm' : k.pad, snare: 'brush', hat: 'shaker',
+    arpWave: k.arpWave === 'sawtooth' ? 'triangle' : k.arpWave === 'square' ? 'sine' : k.arpWave, perc: k.perc === 'none' ? 'none' : 'shaker',
+    braam: false, space: Math.max(0.24, k.space), swing: Math.max(0.08, k.swing) } : k;
 };
 
 const LOOKAHEAD = 0.15, BARS = 8;
@@ -46,7 +50,7 @@ export function createMusic(audio) {
   let lift = null, focus = 1;   // focus: how much louder than usual (Cadence, where the song is the game)
   let ctx = null, drums = null, synth = null, pump = null, verbIn = null, muffle = null, out = null, noise = null, drive = null, bassF = null, delayIn = null;
   let mode = 'off', intensity = 0, step = 0, nextT = 0, timer = 0, errors = 0, seed = Math.floor(Math.random() * 1e6);
-  let T = TRACKS[0], K = kitOf(T), CHS = chordsOf(T), STEP = 60 / T.bpm / 4, echo = null, startAt = null;
+  let T = TRACKS[0], K = kitOf(T), V = voiceOf(T, ORG), lastLeadF = 0, CHS = chordsOf(T), STEP = 60 / T.bpm / 4, echo = null, startAt = null;
   let ARP = ARPS.updown;
 
   audio.onReady((c, bus) => {
@@ -267,6 +271,60 @@ export function createMusic(audio) {
     f.connect(g); g.connect(synth); g.connect(verbIn);
   }
   function lead(m, t, dur, v, oct, echo = false) {
+    const send = (g, wet = true) => { g.connect(synth); if (wet) g.connect(verbIn); if (echo) g.connect(delayIn); };
+    // ---- the forest's other voices ----
+    if (ORG && V === 'kalimba') {   // a thumb piano: a sine and a bright, out-of-tune overtone that dies at once
+      const g = env(t, 0.002, v * 1.3, 0, 0.7 + Math.min(0.5, dur));
+      osc('sine', mtof(m + 12), t, t + 1.4).connect(g);
+      osc('sine', mtof(m + 12) * 5.4, t, t + 0.12).connect(env(t, 0.001, v * 0.3, 0, 0.08)).connect(synth);
+      send(g); return;
+    }
+    if (ORG && V === 'guitar') {    // a nylon string: a plucked triangle and saw, the brightness falling away
+      const f = filt('lowpass', 3000, 1.2), g = env(t, 0.002, v * 1.1, 0, 0.35 + Math.min(0.6, dur));
+      f.frequency.setValueAtTime(3000, t); f.frequency.exponentialRampToValueAtTime(600, t + 0.4);
+      osc('triangle', mtof(m), t, t + 1.2).connect(f); osc('sawtooth', mtof(m), t, t + 1.2, 4).connect(filt('lowpass', 1800, 0.7)).connect(f);
+      f.connect(g); send(g); return;
+    }
+    if (ORG && V === 'ocarina') {   // a clay whistle: a pure sine an octave up, soft in, a little wobble
+      const g = env(t, 0.03, v * 0.95, Math.max(0, dur - 0.06), 0.1), o = osc('sine', mtof(m + 12), t, t + dur + 0.2);
+      const lfo = osc('sine', 4.6, t, t + dur + 0.2), lg = ctx.createGain(); lg.gain.value = 5; lfo.connect(lg).connect(o.detune);
+      o.connect(g); osc('sine', mtof(m + 24), t, t + dur + 0.2).connect(env(t, 0.03, v * 0.08, Math.max(0, dur - 0.06), 0.1)).connect(g);
+      send(g); return;
+    }
+    if (ORG && V === 'harp') {      // a harp: a long-ringing triangle with a soft octave
+      const g = env(t, 0.003, v * 1.1, 0, 1.1);
+      osc('triangle', mtof(m), t, t + 1.4).connect(g); osc('sine', mtof(m + 12), t, t + 1.4).connect(env(t, 0.003, v * 0.25, 0, 0.6)).connect(g);
+      send(g); return;
+    }
+    // ---- the synth voices beyond saw, pluck and acid ----
+    if (!ORG && V === 'bell') {     // glassy FM bells, ringing on
+      const f0 = mtof(m + 12), car = osc('sine', f0, t, t + dur + 0.9), mod = osc('sine', f0 * 3.5, t, t + dur + 0.9), mg = ctx.createGain();
+      mg.gain.setValueAtTime(f0 * 2.2, t); mg.gain.exponentialRampToValueAtTime(1, t + 0.5); mod.connect(mg).connect(car.frequency);
+      const g = env(t, 0.002, v * 1.2, 0, 0.6 + Math.min(0.6, dur)); car.connect(g); send(g); return;
+    }
+    if (!ORG && V === 'brass') {    // a synth horn: two saws swelling open, with a late vibrato
+      const f = filt('lowpass', 500, 1.5), g = env(t, 0.05, v * 1.05, Math.max(0, dur - 0.08), 0.12);
+      f.frequency.setValueAtTime(500, t); f.frequency.linearRampToValueAtTime(2200 + 1200 * intensity, t + 0.12);
+      for (const d of [-9, 9]) { const o = osc('sawtooth', mtof(m), t, t + dur + 0.2, d); const lfo = osc('sine', 5.5, t, t + dur + 0.2), lg = ctx.createGain(); lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(8, t + Math.min(0.4, dur)); lfo.connect(lg).connect(o.detune); o.connect(f); }
+      f.connect(g); send(g); return;
+    }
+    if (!ORG && V === 'chip') {     // an 8-bit square, dry and bouncy, with a quick trill on held notes
+      const g = env(t, 0.001, v * 0.7, Math.max(0, dur - 0.02), 0.03), o = osc('square', mtof(m + 12), t, t + dur + 0.05);
+      if (dur > 0.25) { const lfo = osc('square', 14, t + 0.12, t + dur + 0.05), lg = ctx.createGain(); lg.gain.value = 40; lfo.connect(lg).connect(o.detune); }
+      o.connect(g); send(g, false); return;
+    }
+    if (!ORG && V === 'organ') {    // drawbars: stacked sines with a gentle tremolo
+      const g = env(t, 0.006, v * 0.6, Math.max(0, dur - 0.03), 0.06), trem = ctx.createGain(); trem.gain.value = 0.85;
+      const lfo = osc('sine', 6.2, t, t + dur + 0.1), lg = ctx.createGain(); lg.gain.value = 0.15; lfo.connect(lg).connect(trem.gain);
+      for (const [h, a] of [[1, 1], [2, 0.6], [3, 0.4], [4, 0.25], [8, 0.1]]) osc('sine', mtof(m) * h, t, t + dur + 0.1).connect(env(t, 0.006, a, Math.max(0, dur - 0.03), 0.06)).connect(trem);
+      trem.connect(g); send(g); return;
+    }
+    if (!ORG && V === 'glide') {    // a smooth lead that slides from the last note into the next
+      const f1 = mtof(m), o = osc('triangle', lastLeadF || f1, t, t + dur + 0.15), o2 = osc('sine', (lastLeadF || f1) * 2, t, t + dur + 0.15);
+      o.frequency.exponentialRampToValueAtTime(f1, t + 0.06); o2.frequency.exponentialRampToValueAtTime(f1 * 2, t + 0.06); lastLeadF = f1;
+      const g = env(t, 0.01, v * 1.1, Math.max(0, dur - 0.04), 0.1); o.connect(g); o2.connect(env(t, 0.01, v * 0.3, Math.max(0, dur - 0.04), 0.1)).connect(g);
+      send(g); return;
+    }
     if (ORG) {
       if (dur < 0.3) {   // marimba: a struck wooden bar, the bright overtone gone almost at once
         const g = env(t, 0.002, v * 1.2, 0, 0.45);
@@ -281,7 +339,7 @@ export function createMusic(audio) {
       o.connect(g); noiseSrc(t, t + dur + 0.1).connect(filt('bandpass', mtof(m + 12) * 2, 6)).connect(env(t, 0.03, v * 0.12, Math.max(0, dur - 0.1), 0.1)).connect(g);
       g.connect(synth); g.connect(verbIn); if (echo) g.connect(delayIn); return;
     }
-    if (T.lead === 'pluck') {   // short, bright, glassy: a fast filter snap over two detuned squares
+    if (V === 'pluck') {   // short, bright, glassy: a fast filter snap over two detuned squares
       const top = 3200 + 2400 * intensity, f = filt('lowpass', top, 4), g = env(t, 0.002, v * 1.1, 0, Math.min(0.35, dur * 0.9 + 0.05));
       f.frequency.setValueAtTime(top, t); f.frequency.exponentialRampToValueAtTime(700, t + Math.min(0.3, dur + 0.05));
       for (const d of [-6, 6]) osc('square', mtof(m), t, t + dur + 0.4, d).connect(f);
@@ -289,7 +347,7 @@ export function createMusic(audio) {
       f.connect(g); g.connect(synth); g.connect(verbIn); g.connect(delayIn);
       return;
     }
-    if (T.lead === 'acid') {    // one saw through a screaming resonant filter that squelches on every note
+    if (V === 'acid') {    // one saw through a screaming resonant filter that squelches on every note
       const peak = 1400 + 3200 * intensity, f = filt('lowpass', 300, 14), g = env(t, 0.003, v * 0.9, Math.max(0, dur - 0.04), 0.05);
       f.frequency.setValueAtTime(260, t); f.frequency.exponentialRampToValueAtTime(peak, t + 0.03); f.frequency.exponentialRampToValueAtTime(380, t + Math.max(0.08, dur));
       osc('sawtooth', mtof(m - 12), t, t + dur + 0.1).connect(f);
@@ -517,7 +575,7 @@ export function createMusic(audio) {
     setTrack(id, restart = false) {
       const t = trackById(id);
       if (!t || t === T) return;
-      T = t; K = kitOf(T); ARP = ARPS[K.arp] || ARPS.updown; CHS = chordsOf(T); STEP = 60 / T.bpm / 4;
+      T = t; K = kitOf(T); V = voiceOf(T, ORG); ARP = ARPS[K.arp] || ARPS.updown; CHS = chordsOf(T); STEP = 60 / T.bpm / 4;
       if (echo && ctx) echo.delayTime.setValueAtTime(STEP * K.echo, ctx.currentTime);
       if (verbIn && ctx) verbIn.gain.setTargetAtTime(K.space, ctx.currentTime, 0.1);
       if (restart) { step = 0; startAt = null; seed = Math.floor(Math.random() * 1e6); if (ctx) nextT = ctx.currentTime + 0.05; }

@@ -127,3 +127,14 @@ test('each track has its own sound: no two share a kick, bass, pad and snare, an
   assert.equal(sig.size, TRACKS.length);
   assert.deepEqual(kitOf(TRACKS[0]), kitOf({}), 'the original track keeps the original sounds');
 });
+
+test('songs sound different: every lead voice is used, no two songs side by side share one, in either theme', async () => {
+  const { TRACKS, VOICES, FOREST_VOICES, voiceOf } = await import('../src/tracks.js');
+  for (const forest of [false, true]) {
+    const vs = TRACKS.map(t => voiceOf(t, forest)), all = forest ? FOREST_VOICES : VOICES;
+    for (const v of all) assert.ok(vs.includes(v), `${forest ? 'forest' : 'synth'} voice ${v} unused`);
+    for (let i = 1; i < vs.length; i++) assert.notEqual(vs[i], vs[i - 1], `${TRACKS[i - 1].id} and ${TRACKS[i].id} share ${vs[i]}`);
+  }
+  // the six full tracks keep the lead they were written for
+  for (const t of TRACKS.slice(0, 6)) assert.equal(voiceOf(t), t.lead);
+});

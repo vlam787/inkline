@@ -223,6 +223,17 @@ export function chordsOf(track) {
 
 export const trackById = id => TRACKS.find(t => t.id === id) || null;
 
+// lead voices, so songs don't share one sound: the six full tracks keep their own lead; the loops take the next voice
+// round the list in order, so no two songs side by side share one. The forest theme has its own five.
+export const VOICES = ['saw', 'pluck', 'acid', 'bell', 'brass', 'chip', 'organ', 'glide'];
+export const FOREST_VOICES = ['woodwind', 'kalimba', 'guitar', 'ocarina', 'harp'];
+/** a track's lead voice (forest: from FOREST_VOICES) */
+export function voiceOf(track, forest = false) {
+  const i = Math.max(0, TRACKS.indexOf(track));
+  if (forest) return track.forestVoice || FOREST_VOICES[i % FOREST_VOICES.length];
+  return track.voice || (i < 6 ? track.lead : VOICES[(i - 6 + 3) % VOICES.length]);
+}
+
 // stages rotate through every track (two stages each); the tutorials keep the original
 const STAGE_ORDER = ['margin-glow', 'paper-cut', 'acid-overprint', 'blackletter', 'deadline-rush', 'wet-ink'];
 /** The track that belongs to the level at this index (the first TUTORIALS are the tutorials). */
