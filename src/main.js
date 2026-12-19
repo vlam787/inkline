@@ -135,6 +135,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     if (ghostless && ghostless !== world.level.id) ghostless = null;
     if (rival) { world.ghost = rival.ghost; world.ghostIdx = 0; }
     else if (ghostless) { world.ghost = null; world.ghostIdx = 0; }
+    if (world.level.puzzle) { world.ghost = null; world.ghostIdx = 0; }   // puzzles have no ghost, replay or board
   }
   const boardUI = createBoardUI({ board: createBoard(ONLINE), levels: LEVELS, storage, onClose: () => openMenu(),
     onRace: (levelId, ghost) => { const i = ALL.findIndex(l => l.id === levelId); if (i < 0) return; rival = { level: levelId, ghost }; ghostless = null; begin(i); },
@@ -156,7 +157,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   let replay = null, replayFrom = 'menu';
   const rpBar = $('replayBar');
   function watch(i, ghost, label = 'Ghost') {
-    if (!ghost) return;
+    if (!ghost || isPuzzle(i)) return;   // puzzles have no replays
     replayFrom = mode === 'results' ? 'results' : 'menu';
     rival = null; load(i);
     replay = createReplay(ghost, world.blocks, world.anchors); replay.label = label; replay.from = replayFrom;
@@ -323,7 +324,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     music.setMode('menu');
     try { document.exitPointerLock(); } catch { /* not locked */ }
     const hasNext = isPuzzle(world.index) ? world.index < LEVELS.length + PUZZLES.length - 1 : world.index < LEVELS.length - 1;
-    $('resWatch').style.display = '';
+    $('resWatch').style.display = isPuzzle(world.index) ? 'none' : '';
     hud.showResults(world.result, world.level, world.best, hasNext);
     if (!isPuzzle(world.index)) boardUI.onFinish(world.level, { ...world.result, rank: RANKS[world.result.topRank]?.letter });
     else $('resBoard').replaceChildren();
@@ -354,7 +355,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   const nextIndex = () => isArena(world.index) || isStorm(world.index) ? world.index : Math.min((isPuzzle(world.index) ? LEVELS.length + PUZZLES.length : LEVELS.length) - 1, world.index + 1);
   $('resNext').addEventListener('click', () => begin(nextIndex()));
   $('resMenu').addEventListener('click', openMenu);
-  $('resWatch').addEventListener('click', () => { if (world.result?.ghost) watch(world.index, world.result.ghost, 'your run'); });
+  $('resWatch').addEventListener('click', () => { if (world.result?.ghost && !isPuzzle(world.index)) watch(world.index, world.result.ghost, 'your run'); });
   // the first click anywhere starts the menu music (browsers block sound until then)
   addEventListener('pointerdown', () => { audio.unlock(); if (mode !== 'play') music.setMode('menu'); }, { once: true });
   input.onLockChange(locked => {

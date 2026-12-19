@@ -109,9 +109,11 @@ export function createHud() {
       $('timer').textContent = fmt(world.time);
       $('medalLine').textContent = nextTarget(world.level, world.best);
       blobs.forEach((b, i) => b.classList.toggle('on', i < world.player.ink));
-      const left = world.enemies.filter(e => e.alive && !e.bonus).length;
-      const dial = $('enemies'), total = world.enemies.filter(e => !e.bonus).length;
-      dial.style.display = world.surv || world.storm || !total ? 'none' : '';
+      // a puzzle is about reaching the gate, so it never counts enemies: just the pulsing EXIT sign
+      const puzzle = !!world.level.puzzle;
+      const left = puzzle ? 0 : world.enemies.filter(e => e.alive && !e.bonus).length;
+      const dial = $('enemies'), total = puzzle ? 0 : world.enemies.filter(e => !e.bonus).length;
+      dial.style.display = world.surv || world.storm || (!total && !puzzle) ? 'none' : '';
       if (total !== dialTotal) buildDial(total);
       if (left !== dialLeft) {
         $('enemyCount').textContent = left ? String(left) : 'EXIT';
