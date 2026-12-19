@@ -43,6 +43,7 @@ function curve(k) {
 function hashRand(a, b) { let h = (a * 374761393 + b * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
 
 export function createMusic(audio) {
+  let lift = null, focus = 1;   // focus: how much louder than usual (Cadence, where the song is the game)
   let ctx = null, drums = null, synth = null, pump = null, verbIn = null, muffle = null, out = null, noise = null, drive = null, bassF = null, delayIn = null;
   let mode = 'off', intensity = 0, step = 0, nextT = 0, timer = 0, errors = 0, seed = Math.floor(Math.random() * 1e6);
   let T = TRACKS[0], K = kitOf(T), CHS = chordsOf(T), STEP = 60 / T.bpm / 4, echo = null, startAt = null;
@@ -52,7 +53,7 @@ export function createMusic(audio) {
     ctx = c;
     out = ctx.createGain(); out.gain.value = 0;
     // the forest music's soft instruments come out about half as loud as the synths: lift them to match
-    const lift = ctx.createGain(); lift.gain.value = ORG ? 2 : 1; out.connect(lift).connect(bus);
+    lift = ctx.createGain(); lift.gain.value = (ORG ? 2 : 1) * focus; out.connect(lift).connect(bus);
     muffle = ctx.createBiquadFilter(); muffle.type = 'lowpass'; muffle.frequency.value = 20000; muffle.connect(out);
     const dsat = ctx.createWaveShaper(); dsat.curve = ORG ? null : curve(1.8); dsat.oversample = '2x';
     drums = ctx.createGain(); drums.gain.value = 0.9; drums.connect(dsat).connect(muffle);
@@ -509,6 +510,8 @@ export function createMusic(audio) {
       if (m === 'menu' && mode !== 'menu') step = 0;
       mode = m; applyMode();
     },
+    /** k: how much louder than usual the music plays (1 = as usual) */
+    setFocus(k) { focus = k; if (lift && ctx) lift.gain.setTargetAtTime((ORG ? 2 : 1) * k, ctx.currentTime, 0.2); },
     setIntensity(k) { intensity = Math.max(0, Math.min(1, k)); },
     /** switch tracks; it starts from the top the next time play or menu begins (or now, if forced) */
     setTrack(id, restart = false) {

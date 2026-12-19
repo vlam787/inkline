@@ -21,3 +21,22 @@ export function wrapZ(z, camZ, span = CITY_SPAN) {
   const lo = camZ - span / 2;
   return lo + ((((z - lo) % span) + span) % span);
 }
+
+/**
+ * The ground a course covers, in 10 m cells with a margin: onCourse(x, z, w, d) says whether a w x d footprint centred
+ * there would stand on it. The city's towers and the forest's trees are left out where it says so, so a long or
+ * winding course (Cadence's roads, the race) passes between them instead of through them.
+ */
+export function courseGrid(blocks, margin = 8, cell = 10) {
+  const cells = new Set(), key = (cx, cz) => cx * 100003 + cz;
+  for (const b of blocks || []) {
+    if (b.kind === 'kill' || b.kind === 'barrier' || b.min[1] < -400) continue;
+    for (let cx = Math.floor((b.min[0] - margin) / cell); cx <= Math.floor((b.max[0] + margin) / cell); cx++)
+      for (let cz = Math.floor((b.min[2] - margin) / cell); cz <= Math.floor((b.max[2] + margin) / cell); cz++) cells.add(key(cx, cz));
+  }
+  return (x, z, w, d) => {
+    for (let cx = Math.floor((x - w / 2) / cell); cx <= Math.floor((x + w / 2) / cell); cx++)
+      for (let cz = Math.floor((z - d / 2) / cell); cz <= Math.floor((z + d / 2) / cell); cz++) if (cells.has(key(cx, cz))) return true;
+    return false;
+  };
+}

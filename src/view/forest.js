@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { COL } from './scene.js';
-import { cityLayout, wrapZ, CITY_SPAN } from './citylayout.js';
+import { cityLayout, wrapZ, CITY_SPAN, courseGrid } from './citylayout.js';
 
 // GRASSLINE's world around the course, in place of the city: giant trees standing where the towers would
 // (round canopies and tall pines in a few greens), bushes at their feet, and leaves drifting down past the
@@ -44,18 +44,24 @@ export function createForest(scene, { fogNear = 70, fogFar = 560 } = {}) {
   const base = new THREE.Vector3();
 
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3();
-  const place = (mesh, i, x, y, z, sx, sy, sz) => { m4.compose(v.set(x, y, z), q, sc.set(sx, sy, sz)); mesh.setMatrixAt(i, m4); };
+  // a tree that would stand on the course (its crown and bushes included) is left out (see courseGrid)
+  let onCourse = () => false, off = false;
+  const place = (mesh, i, x, y, z, sx, sy, sz) => { m4.compose(v.set(x, y, z), q, off ? sc.set(0, 0, 0) : sc.set(sx, sy, sz)); mesh.setMatrixAt(i, m4); };
+  const reach = s => s.w * 0.55 * 2.4;   // how wide a tree spreads, crown and bushes, at most
   return {
+    clearFor(blocks) { onCourse = courseGrid(blocks); },
     update(cam, t) {
       const counts = shades.map(() => 0);
       spots.forEach((s, i) => {
         const z = wrapZ(s.z, cam.z), h = s.h * 0.8, w = s.w * 0.55, foot = -50;
+        off = onCourse(s.x, z, reach(s), reach(s));
         place(trunks, i, s.x, foot, z, w * 0.35, h * 0.62, w * 0.35);
         place(bushes, i * 2, s.x + w * 0.9, foot + 46, z + w * 0.4, w * 0.6, w * 0.4, w * 0.6);
         place(bushes, i * 2 + 1, s.x - w * 0.8, foot + 46, z - w * 0.5, w * 0.5, w * 0.35, w * 0.5);
       });
       broad.forEach((s, i) => {
         const z = wrapZ(s.z, cam.z), h = s.h * 0.8, w = s.w * 0.55, top = -50 + h * 0.62;
+        off = onCourse(s.x, z, reach(s), reach(s));
         for (let k = 0; k < 3; k++) {
           const sh = (i + k) % shades.length, j = counts[sh]++;
           const ox = Math.sin(i * 3.1 + k * 2.1) * w * 0.7, oz = Math.cos(i * 1.7 + k * 2.6) * w * 0.7, r = w * (1.4 - k * 0.25);
@@ -65,8 +71,10 @@ export function createForest(scene, { fogNear = 70, fogFar = 560 } = {}) {
       shades.forEach((_, sh) => { blobs[sh].count = counts[sh]; blobs[sh].instanceMatrix.needsUpdate = true; });
       pines.forEach((s, i) => {
         const z = wrapZ(s.z, cam.z), h = s.h * 0.9, w = s.w * 0.6;
+        off = onCourse(s.x, z, reach(s), reach(s));
         for (let k = 0; k < 3; k++) place(pineMesh, i * 3 + k, s.x, -50 + h * (0.3 + k * 0.2), z, w * (1.3 - k * 0.3), h * 0.35, w * (1.3 - k * 0.3));
       });
+      off = false;
       for (const m of [trunks, pineMesh, bushes]) m.instanceMatrix.needsUpdate = true;
       // leaves: fall, sway, and wrap round the camera
       if (N) {

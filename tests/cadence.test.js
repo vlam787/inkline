@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TRACKS } from '../src/tracks.js';
-import { makeChart, makeCadenceLevel, CAD, gradeFor, ringRadius, pathAt, gradeOf, accuracyOf, loadCadenceBest, saveCadenceBest, difficultyOf } from '../src/sim/cadence.js';
+import { makeChart, makeCadenceLevel, CAD, gradeFor, ringRadius, pathAt, progressOf, gradeOf, accuracyOf, loadCadenceBest, saveCadenceBest, difficultyOf } from '../src/sim/cadence.js';
 import { createWorld, stepWorld } from '../src/sim/world.js';
 import { validateLevel } from '../src/sim/levels.js';
 
@@ -173,4 +173,31 @@ test('every song has a difficulty from its tempo: slower is easier, faster harde
   assert.equal(difficultyOf({ bpm: 150 }), 'Hard');
   assert.equal(difficultyOf({ bpm: 180 }), 'Expert');
   assert.deepEqual([...new Set(TRACKS.map(difficultyOf))].sort(), ['Easy', 'Expert', 'Hard', 'Normal']);
+});
+
+test('at the end of the song you come to rest just short of the gate: no running into it, no falling off the end', () => {
+  for (const tr of TRACKS.slice(0, 4)) {
+    const level = makeCadenceLevel(tr), C = level.cadence, h = 1 / 120;
+    for (const assist of [false, true]) {
+      const w = createWorld(level, null); w.cad.assist = assist;
+      let ni = 0, falls = 0, endSpeeds = [] /* how far along, near the end */, last = [0, -1];
+      for (let k = 0; k < (C.length + 3) * 120 && w.state !== 'finished'; k++) {
+        const t = w.state === 'running' ? w.elapsed : 0, p = w.player.body.pos;
+        // a player who follows the road and, at its end, keeps looking and pushing straight on
+        const ahead = pathAt(C, C.sOff + CAD.run * (t + 0.35));
+        let fx = ahead.x - p.x, fz = ahead.z - p.z; const fl = Math.hypot(fx, fz);
+        if (fl > 1.5) { fx /= fl; fz /= fl; last = [fx, fz]; } else [fx, fz] = last;
+        const inp = idle({ forward: { x: fx, y: 0, z: fz }, move: { x: fx, z: fz } });
+        while (ni < C.notes.length && C.notes[ni].t <= t + 1e-9) { inp[C.notes[ni].kind === 'deflect' ? 'deflectPressed' : 'strikePressed'] = true; ni++; }
+        const evs = stepWorld(w, inp, h);
+        falls += evs.filter(e => e.type === 'cadFall').length;
+        if (t > C.length - 3) endSpeeds.push(progressOf(C, w.player.body.pos, C.stop));
+      }
+      assert.equal(w.state, 'finished', `${tr.id}: finished`);
+      assert.equal(falls, 0, `${tr.id} assist ${assist}: fell ${falls} times`);
+      const g = level.gate, p = w.player.body.pos;
+      assert.ok(endSpeeds.length && Math.max(...endSpeeds) <= C.stop + 0.5, `${tr.id}: ran past the stop: ${Math.max(...endSpeeds).toFixed(1)} > ${C.stop.toFixed(1)}`);
+      assert.ok(!(p.x > g.min[0] && p.x < g.max[0] && p.z > g.min[2] && p.z < g.max[2]), `${tr.id}: ran into the gate`);
+    }
+  }
 });

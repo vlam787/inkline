@@ -169,7 +169,8 @@ export function makeCadenceLevel(track) {
     bar++;
   }
   const gateAt = cur();
-  B.gate(16);
+  mark(16); B.gate(16);   // the last stretch, through the gate, is part of the road too
+  const stop = s - 6;     // where the run comes to rest, just short of the gate's arch
   const L = B.done();
   // the notes: one each, along the road where you will be on its beat. Orbs, slams and walls in the song are deflects; the rest are slashes
   const notes = [], enemies = [];
@@ -194,7 +195,7 @@ export function makeCadenceLevel(track) {
     spawn: [start.x, start.top + HY, start.z], hint: '',
     blocks: L.blocks, ramps: L.ramps, enemies, anchors: [], route: [], shortcuts: [],
     gate: L.gate, medals: { bronze: 9999, silver: 9998, gold: 9997, ace: 9996 },
-    cadence: { track: track.id, bpm: track.bpm, length: chart.length, lead, segs, segOf, gaps, notes, turns, sOff: CAD.sOff, end: gateAt },
+    cadence: { track: track.id, bpm: track.bpm, length: chart.length, lead, segs, segOf, gaps, notes, turns, sOff: CAD.sOff, end: gateAt, stop },
   };
 }
 
@@ -213,7 +214,7 @@ export function cadenceBefore(world, stepIn, h) {
   if (!K.started) { K.started = true; out.push({ type: 'cadStart' }); }
   const t = world.elapsed;
   // the way you look is the way you run; strafing nudges you across the road
-  const want = K.C.sOff + CAD.run * t, at = progressOf(K.C, b.pos, want);
+  const want = Math.min(K.C.sOff + CAD.run * t, K.C.stop ?? Infinity), at = progressOf(K.C, b.pos, want);
   let fx, fz, mx, mz;
   if (K.assist) {
     // the assist walks you (only that: you still hit the notes): it heads for the middle of the road a few metres on
@@ -226,7 +227,9 @@ export function cadenceBefore(world, stepIn, h) {
   }
   stepIn.move = { x: mx, z: mz };
   // you keep to the song: a touch slower when you are ahead of where it says (say, after cutting a corner), faster when behind
-  const sp = CAD.run + Math.max(-CAD.catchUp, Math.min(CAD.catchUp, (want - at) * 3));
+  // at the end of the road you come to rest at the gate (and never run on into it)
+  const pace = CAD.run + Math.max(-CAD.catchUp, Math.min(CAD.catchUp, (want - at) * 3));
+  const sp = Math.min(pace, Math.max(0, ((K.C.stop ?? Infinity) - at) * 3));   // easing to a stop over the last few metres
   b.vel.x = mx * sp; b.vel.z = mz * sp;
   const press = stepIn.strikePressed ? 'slash' : stepIn.deflectPressed ? 'deflect' : null;   // hitting is always yours, assist or not
   for (const k of ['jumpPressed', 'dashPressed', 'slamPressed', 'grapplePressed', 'deflectPressed', 'strikePressed']) stepIn[k] = false;
@@ -268,10 +271,10 @@ export function cadenceAfter(world, h) {
     if (e.alive) { e.alive = false; K.counts.miss++; K.combo = 0; K.hp = Math.max(0, K.hp - (CAD.hurt.miss + CAD.hurt.missStep * K.missRun)); K.missRun++; out.push({ type: 'cadMiss', enemy: e }); }
     K.next++;
   }
-  const here = pathAt(C, C.sOff + CAD.run * t);
+  const songS = Math.min(C.sOff + CAD.run * t, C.stop ?? Infinity), here = pathAt(C, songS);
   if (b.pos.y < here.top - 9 || b.pos.y < world.level.killY) {
     // back on the road where you should be by now (past any gap), facing along it
-    let s = C.sOff + CAD.run * t + 2;
+    let s = Math.min(songS + 2, (C.stop ?? Infinity) - 1);
     for (const g of C.gaps) if (Math.abs(g.s - s) < CAD.gap) s = g.s + CAD.gap;
     const at = pathAt(C, s), [dx, dz] = DIRS[at.d];
     b.pos.x = at.x; b.pos.y = at.top + HY + 0.05; b.pos.z = at.z; b.vel.y = 0; b.onGround = false;

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { COL } from './scene.js';
-import { cityLayout, wrapZ, CITY_SPAN } from './citylayout.js';
+import { cityLayout, wrapZ, CITY_SPAN, courseGrid } from './citylayout.js';
 import { accent, onAccent } from '../accent.js';
 import { LOOK } from '../theme.js';
 
@@ -152,27 +152,12 @@ export function createCity(scene, { fogNear = 60, fogFar = 520, dense = false } 
   holo.renderOrder = -7; scene.add(holo);
 
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), yRot = new THREE.Quaternion();
-  // the course's footprint, in 10 m cells (with a margin): a tower that would stand on it is left out, so a long or
-  // winding course (Cadence's roads, the race) passes between the towers instead of through them
-  const CELL = 10, MARGIN = 8;
-  let course = null;
-  const onCourse = (x, z, w, d) => {
-    if (!course) return false;
-    for (let cx = Math.floor((x - w / 2) / CELL); cx <= Math.floor((x + w / 2) / CELL); cx++)
-      for (let cz = Math.floor((z - d / 2) / CELL); cz <= Math.floor((z + d / 2) / CELL); cz++) if (course.has(cx * 100003 + cz)) return true;
-    return false;
-  };
+  // a tower that would stand on the course is left out (see courseGrid)
+  let onCourse = () => false;
   const gone = new Uint8Array(towers.length);
   return {
     /** keep towers off this course (its blocks) */
-    clearFor(blocks) {
-      course = new Set();
-      for (const b of blocks || []) {
-        if (b.kind === 'kill' || b.kind === 'barrier' || b.min[1] < -400) continue;
-        for (let cx = Math.floor((b.min[0] - MARGIN) / CELL); cx <= Math.floor((b.max[0] + MARGIN) / CELL); cx++)
-          for (let cz = Math.floor((b.min[2] - MARGIN) / CELL); cz <= Math.floor((b.max[2] + MARGIN) / CELL); cz++) course.add(cx * 100003 + cz);
-      }
-    },
+    clearFor(blocks) { onCourse = courseGrid(blocks); },
     update(cam, t) {
       common.time.value = reduced ? 0 : t;
       towers.forEach((tw, i) => {
