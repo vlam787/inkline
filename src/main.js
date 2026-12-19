@@ -142,6 +142,8 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     if (world.level.puzzle && !world.level.puzzle.practice) { world.ghost = null; world.ghostIdx = 0; }   // real puzzles race no ghost
   }
   const boardUI = createBoardUI({ board: createBoard(ONLINE), levels: LEVELS, puzzles: PUZZLES, puzzleLabel, storage, onClose: () => openMenu(),
+    modes: [{ group: 'Survival', boards: ARENAS.map(l => ({ id: l.id, name: l.name })) }, { group: 'Inkstorm', boards: STORMS.map(l => ({ id: l.id, name: l.name })) },
+      { group: 'Cadence', boards: TRACKS.map(t => ({ id: `cadence-${t.id}`, name: t.name })) }],
     onRace: (levelId, ghost) => { const i = ALL.findIndex(l => l.id === levelId); if (i < 0) return; rival = { level: levelId, ghost }; ghostless = null; begin(i); },
     onWatch: (levelId, ghost, label) => { const i = ALL.findIndex(l => l.id === levelId); if (i >= 0) watch(i, ghost, label); } });
   let binds = loadBinds(storage);
@@ -149,9 +151,9 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   // Cadence: the rhythm run (in development). A song's road is a level of its own, run in the game world; this keeps its
   // screen (score, rings, the how-to card and results) and keeps the run in time with the music
   const cadRings = createCadenceRings(view.scene);
-  let cadSync = null;   // song time minus run time, measured once the song is playing
+  let cadSync = null, cadYaw = null;   // cadYaw: where the assist is turning the view   // song time minus run time, measured once the song is playing
   const cadHud = createCadenceHud({ storage,
-    onStart: () => { audio.unlock(); cadHud.started(); setPaused(world, !input.active); requestLock(); },
+    onStart: () => { audio.unlock(); if (world.cad) world.cad.assist = cadHud.assist; cadHud.started(); setPaused(world, !input.active); requestLock(); },
     onRetry: () => playCadence(world.cad.C.track),
     onBack: () => { cadHud.hide(); mode = 'menu'; openMenu(); } });
   function playCadence(id) {
@@ -360,7 +362,12 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     showCadenceList(TRACKS, storage, id => playCadence(id));
   }
   function finish() {
-    if (world.cad) { mode = 'results'; music.setMode('menu'); try { document.exitPointerLock(); } catch { /* not locked */ } cadHud.results(world.cad); return; }
+    if (world.cad) {
+      mode = 'results'; music.setMode('menu'); try { document.exitPointerLock(); } catch { /* not locked */ }
+      const r = cadHud.results(world.cad);
+      boardUI.onFinish(world.level, r, document.getElementById('cdBoard'));
+      return;
+    }
     mode = 'results';
     music.setMode('menu');
     try { document.exitPointerLock(); } catch { /* not locked */ }
@@ -433,11 +440,11 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     if (e.type === 'death' && world.storm) {
       const S = world.storm, run = { time: world.time, kills: S.kills, level: S.level }, was = loadStormBest(world.level.id, storage), improved = saveStormBest(world.level.id, run, storage);
       hud.flash('OVERRUN', 1);
-      setTimeout(() => { if (mode !== 'play' || !world.storm || world.state !== 'dead') return; mode = 'results'; music.setMode('menu'); try { document.exitPointerLock(); } catch { /* not locked */ } showOverrun(world.level, run, improved ? run : was, improved); }, 900);
+      setTimeout(() => { if (mode !== 'play' || !world.storm || world.state !== 'dead') return; mode = 'results'; music.setMode('menu'); try { document.exitPointerLock(); } catch { /* not locked */ } showOverrun(world.level, run, improved ? run : was, improved); boardUI.onFinish(world.level, { improved, time: run.time, kills: run.kills }); }, 900);
     } else if (e.type === 'death' && world.surv) {
       const t = world.time, best = loadSurvivalBest(world.level.id, storage), improved = saveSurvivalBest(world.level.id, t, storage);
       hud.flash(e.cause === 'fall' ? 'FELL' : 'CAUGHT', 1);
-      setTimeout(() => { if (mode !== 'play' || !world.surv || world.state !== 'dead') return; mode = 'results'; music.setMode('menu'); try { document.exitPointerLock(); } catch { /* not locked */ } showSurvived(world.level, t, improved ? t : best, improved, world.surv.wave, world.surv.kills); }, 900);
+      setTimeout(() => { if (mode !== 'play' || !world.surv || world.state !== 'dead') return; mode = 'results'; music.setMode('menu'); try { document.exitPointerLock(); } catch { /* not locked */ } showSurvived(world.level, t, improved ? t : best, improved, world.surv.wave, world.surv.kills); boardUI.onFinish(world.level, { improved, time: t, kills: world.surv.kills }); }, 900);
     } else if (e.type === 'death') { hud.flash(e.cause === 'fall' ? 'FELL' : 'HIT', 0.6); deadT = 0.5; film.iris('out', 0.4); }
     if (e.type === 'bounce') audio.play(e.big ? 'bounceBig' : 'bounce');
     if (e.type === 'hookSnap' || e.type === 'hookWait' || e.type === 'spit' || e.type === 'caught') audio.play(e.type);
@@ -476,6 +483,16 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   function frame(now) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     const t = now / 1000;
+    // Cadence's assist turns the view along the road (the way it walks you), smoothly
+    if (mode === 'play' && world.cad?.assist && world.state === 'running') {
+      const v = world.player.body.vel;
+      if (Math.hypot(v.x, v.z) > 1) {
+        const want = Math.atan2(v.x, v.z);
+        if (cadYaw === null) cadYaw = want;
+        cadYaw += Math.atan2(Math.sin(want - cadYaw), Math.cos(want - cadYaw)) * (1 - Math.exp(-6 * dt));
+        input.setView(cadYaw, -0.06);
+      }
+    } else cadYaw = null;
     const inp = input.frame(dt);
     let rp = null;
     if (mode === 'replay') rp = replayFrame(dt);

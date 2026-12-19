@@ -2,7 +2,7 @@
 // a ring round each note's enemy closing in on the beat, and a fine outline on its edge to aim for. Over it, the
 // score, accuracy, combo and health, each judgement as it lands, the how-to card and the results.
 import * as THREE from 'three';
-import { CAD, ringRadius, accuracyOf, gradeOf, loadCadenceBest, saveCadenceBest } from '../sim/cadence.js';
+import { CAD, ringRadius, accuracyOf, gradeOf, loadCadenceBest, saveCadenceBest, DIFFICULTIES, difficultyOf } from '../sim/cadence.js';
 import { accent } from '../accent.js';
 import { LOOK } from '../theme.js';
 
@@ -50,7 +50,12 @@ export function createCadenceRings(scene) {
 export function createCadenceHud({ storage, onStart, onRetry, onBack }) {
   const $ = id => document.getElementById(id);
   const root = $('cadence'), E = {};
-  for (const k of ['cdSong', 'cdScore', 'cdCombo', 'cdAcc', 'cdJudge', 'cdHpFill', 'cdHint', 'cdHow', 'cdGo', 'cdResults', 'cdGrade', 'cdStats', 'cdBest', 'cdRetry', 'cdBack']) E[k] = $(k);
+  for (const k of ['cdSong', 'cdScore', 'cdCombo', 'cdAcc', 'cdJudge', 'cdHpFill', 'cdHint', 'cdHow', 'cdGo', 'cdResults', 'cdGrade', 'cdStats', 'cdBest', 'cdRetry', 'cdBack', 'cdAssist', 'cdAssistTag']) E[k] = $(k);
+  // the assist switch on the start card: remembered between songs
+  const AKEY = 'inkline.cadenceAssist';
+  try { E.cdAssist.checked = storage?.getItem(AKEY) === '1'; } catch { /* blocked */ }
+  E.cdAssist.addEventListener('change', () => { try { storage?.setItem(AKEY, E.cdAssist.checked ? '1' : '0'); } catch { /* blocked */ } });
+  let assisted = false;
   E.cdGo.addEventListener('click', () => onStart());
   E.cdRetry.addEventListener('click', () => onRetry());
   E.cdBack.addEventListener('click', () => onBack());
@@ -60,11 +65,17 @@ export function createCadenceHud({ storage, onStart, onRetry, onBack }) {
       trackId = track.id;
       root.classList.add('show'); document.body.classList.add('cadenceOn');
       E.cdResults.classList.remove('show'); E.cdHow.classList.add('show'); E.cdHint.classList.remove('show');
-      E.cdSong.textContent = `\u266a ${track.name} \u00b7 ${track.bpm} BPM`;
+      E.cdSong.textContent = `\u266a ${track.name} \u00b7 ${track.bpm} BPM \u00b7 ${difficultyOf(track)}`;
       E.cdJudge.classList.remove('show');
     },
-    started() { E.cdHow.classList.remove('show'); E.cdHint.classList.add('show'); setTimeout(() => E.cdHint.classList.remove('show'), 6000); },
-    hide() { root.classList.remove('show'); document.body.classList.remove('cadenceOn'); E.cdHow.classList.remove('show'); E.cdResults.classList.remove('show'); },
+    started() {
+      assisted = E.cdAssist.checked; E.cdAssistTag.hidden = !assisted;
+      E.cdHow.classList.remove('show');
+      if (!assisted) { E.cdHint.classList.add('show'); setTimeout(() => E.cdHint.classList.remove('show'), 6000); }
+    },
+    /** the start card's assist switch */
+    get assist() { return E.cdAssist.checked; },
+    hide() { E.cdAssistTag.hidden = true; root.classList.remove('show'); document.body.classList.remove('cadenceOn'); E.cdHow.classList.remove('show'); E.cdResults.classList.remove('show'); },
     get howOpen() { return E.cdHow.classList.contains('show'); },
     judge(grade) {
       const j = E.cdJudge; j.textContent = NAMES[grade]; j.className = `cdJudge show ${grade}`; judgeT = 0.45; void j.offsetWidth;
@@ -82,12 +93,13 @@ export function createCadenceHud({ storage, onStart, onRetry, onBack }) {
     },
     results(K) {
       const acc = accuracyOf(K), grade = K.failed ? 'F' : gradeOf(K), c = K.counts;
-      const improved = !K.failed && saveCadenceBest(trackId, { score: K.score, acc, grade }, storage);
+      const improved = !K.failed && K.score > 0 && saveCadenceBest(trackId, { score: K.score, acc, grade, assist: !!K.assist }, storage);
       E.cdGrade.textContent = grade; E.cdGrade.className = `cdGrade g${grade}`;
-      E.cdStats.textContent = `${K.failed ? 'Ran out of health' : 'Cleared'} \u00b7 ${K.score.toLocaleString()} pts \u00b7 ${(acc * 100).toFixed(1)}% \u00b7 max combo ${K.maxCombo}\nPerfect ${c.perfect} \u00b7 Great ${c.great} \u00b7 Good ${c.good} \u00b7 Bad ${c.bad} \u00b7 Miss ${c.miss}`;
+      E.cdStats.textContent = `${K.failed ? 'Ran out of health' : 'Cleared'}${K.assist ? ' with the assist' : ''} \u00b7 ${K.score.toLocaleString()} pts \u00b7 ${(acc * 100).toFixed(1)}% \u00b7 max combo ${K.maxCombo}\nPerfect ${c.perfect} \u00b7 Great ${c.great} \u00b7 Good ${c.good} \u00b7 Bad ${c.bad} \u00b7 Miss ${c.miss}`;
       const b = loadCadenceBest(trackId, storage);
-      E.cdBest.textContent = improved ? 'A new best!' : b ? `Best: ${b.score.toLocaleString()} (${b.grade})` : '';
+      E.cdBest.textContent = improved ? 'A new best!' : b ? `Best: ${b.score.toLocaleString()} (${b.grade}${b.assist ? ', assist' : ''})` : '';
       E.cdHint.classList.remove('show'); E.cdResults.classList.add('show');
+      return { improved, score: K.score, rank: grade, bestCombo: K.maxCombo, assist: !!K.assist };
     },
   };
 }
@@ -96,13 +108,18 @@ export function createCadenceHud({ storage, onStart, onRetry, onBack }) {
 export function showCadenceList(tracks, storage, onPick) {
   const list = document.getElementById('cadenceList'); list.replaceChildren();
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-  list.append(el('div', 'lvgroup', 'Songs'));
-  for (const t of tracks) {
-    const b = el('button', 'lv'); b.id = `cd-${t.id}`;
-    b.append(el('span', 'n', t.name));
-    const best = loadCadenceBest(t.id, storage);
-    b.append(el('span', 'b', `${t.bpm} BPM \u00b7 ${best ? `best ${best.score.toLocaleString()} \u00b7 ${best.grade}` : 'not played yet'}`));
-    b.addEventListener('click', () => onPick(t.id));
-    list.append(b);
+  // the songs by difficulty, slowest first within each
+  for (const d of DIFFICULTIES) {
+    const songs = tracks.filter(t => difficultyOf(t) === d.name).sort((a, b) => a.bpm - b.bpm);
+    if (!songs.length) continue;
+    list.append(el('div', `lvgroup diff ${d.name.toLowerCase()}`, d.name));
+    for (const t of songs) {
+      const b = el('button', 'lv'); b.id = `cd-${t.id}`;
+      b.append(el('span', 'n', t.name));
+      const best = loadCadenceBest(t.id, storage);
+      b.append(el('span', 'b', `${t.bpm} BPM \u00b7 ${best ? `best ${best.score.toLocaleString()} \u00b7 ${best.grade}${best.assist ? ' \u00b7 assist' : ''}` : 'not played yet'}`));
+      b.addEventListener('click', () => onPick(t.id));
+      list.append(b);
+    }
   }
 }

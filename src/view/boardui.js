@@ -1,13 +1,14 @@
 // Leaderboard screens: the top 10 on the results card (posting your new bests), and a Leaderboards
 // overlay with a tab per stage and your player name. Everything from the network goes in via textContent.
-import { cleanName } from '../online.js';
+import { cleanName, boardKind } from '../online.js';
 import { fmt } from './hud.js';
 import { loadBest } from '../sim/run.js';
 import { loadGhost } from '../sim/ghost.js';
 
 const NAME_KEY = 'inkline.name';
 
-export function createBoardUI({ board, levels, puzzles = [], puzzleLabel = (p, i) => `P${i + 1}`, storage, onClose, onRace, onWatch }) {
+export function createBoardUI({ board, levels, puzzles = [], puzzleLabel = (p, i) => `P${i + 1}`, modes = [], storage, onClose, onRace, onWatch }) {
+  // modes: more boards after the puzzles, as [{ group, boards: [{ id, name }] }] (Survival, Inkstorm, Cadence: scores, no replays)
   // a real puzzle shows times only; Practice levels race and watch like stages
   const timesOnly = id => puzzles.some(p => p.id === id && !p.puzzle.practice);
   const $ = id => document.getElementById(id);
@@ -32,13 +33,16 @@ export function createBoardUI({ board, levels, puzzles = [], puzzleLabel = (p, i
   function renderList(list, res, highlight, levelId) {
     list.replaceChildren();
     if (!res.ok) { list.append(el('li', 'empty', res.reason === 'off' ? 'Online leaderboard not set up yet.' : 'Leaderboard offline right now.')); return; }
-    if (!res.rows.length) { list.append(el('li', 'empty', 'No times yet. Be the first.')); return; }
+    const kind = boardKind(levelId);
+    if (!res.rows.length) { list.append(el('li', 'empty', kind === 'time' ? 'No times yet. Be the first.' : 'No scores yet. Be the first.')); return; }
     res.rows.forEach((r, i) => {
       const li = el('li', r.name === highlight ? 'me' : '');
-      li.append(el('span', 'pos', String(i + 1)), el('span', 'who', r.name), el('span', 'tm', fmt(r.time)));
-      const extra = [r.medal ? r.medal.toUpperCase() : '', r.rank || '', r.combo ? `\u00d7${r.combo}` : ''].filter(Boolean).join(' \u00b7 ');
+      li.append(el('span', 'pos', String(i + 1)), el('span', 'who', r.name), el('span', 'tm', kind === 'score' ? r.score.toLocaleString() : fmt(r.time)));
+      const extra = (kind === 'survive' ? [`${r.combo} kills`]
+        : kind === 'score' ? [r.rank || '', r.combo ? `\u00d7${r.combo}` : '', r.assist ? 'ASSIST' : '']
+        : [r.medal ? r.medal.toUpperCase() : '', r.rank || '', r.combo ? `\u00d7${r.combo}` : '']).filter(Boolean).join(' \u00b7 ');
       li.append(el('span', 'ex', extra));
-      if (r.hasGhost && levelId && !timesOnly(levelId) && onRace) {
+      if (r.hasGhost && levelId && kind === 'time' && !timesOnly(levelId) && onRace) {
         const b = el('button', 'race', 'Race');
         b.title = `Race ${r.name}'s ghost`;
         b.addEventListener('click', () => race(levelId, r, b));
@@ -56,7 +60,7 @@ export function createBoardUI({ board, levels, puzzles = [], puzzleLabel = (p, i
 
   /** Your saved best isn't on the board (set before the board existed, or posting failed): offer to post it. */
   function offerBest(box, level, rows, refresh) {
-    if (!board.enabled) return;
+    if (!board.enabled || boardKind(level.id) !== 'time') return;
     const best = loadBest(level.id, storage);
     if (!best) return;
     const mine = name && rows.find(r => r.name === name);
@@ -81,8 +85,15 @@ export function createBoardUI({ board, levels, puzzles = [], puzzleLabel = (p, i
 
   // ---------- results card ----------
   let pending = null;   // a new best waiting for a name
-  async function postAndShow(level, result) {
-    const box = $('resBoard'); box.replaceChildren();
+  /** what to post for a run, by the kind of board */
+  const rowFor = (level, result) => {
+    const kind = boardKind(level.id);
+    if (kind === 'survive') return { level: level.id, name, time: result.time, combo: result.kills };
+    if (kind === 'score') return { level: level.id, name, score: result.score, rank: result.rank, combo: result.bestCombo, assist: !!result.assist };
+    return { level: level.id, name, time: result.time, medal: result.medal, rank: result.rank, combo: result.bestCombo, ghost: timesOnly(level.id) ? null : result.ghost };
+  };
+  async function postAndShow(level, result, box = $('resBoard')) {
+    box.replaceChildren();
     if (!board.enabled) return;
     const title = el('div', 'bh', 'Leaderboard'), list = el('ol', 'board'), note = el('p', 'note');
     box.append(title, list, note);
@@ -90,15 +101,15 @@ export function createBoardUI({ board, levels, puzzles = [], puzzleLabel = (p, i
       pending = { level, result };
       const form = el('div', 'nameRow');
       const input = el('input'); input.maxLength = 16; input.placeholder = 'Your name'; input.autocomplete = 'off'; input.spellcheck = false;
-      const btn = el('button', '', 'Post my time');
+      const btn = el('button', '', boardKind(level.id) === 'time' ? 'Post my time' : 'Post my score');
       form.append(input, btn); box.insertBefore(form, list);
       note.textContent = 'New best! Pick a name to post it.';
-      const go = async () => { if (!saveName(input.value)) { note.textContent = 'Use letters, numbers, spaces, - or _.'; return; } form.remove(); await postAndShow(pending.level, pending.result); pending = null; };
+      const go = async () => { if (!saveName(input.value)) { note.textContent = 'Use letters, numbers, spaces, - or _.'; return; } form.remove(); const p = pending; pending = null; await postAndShow(p.level, p.result, box); };
       btn.addEventListener('click', go); input.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
       setTimeout(() => input.focus(), 50);
     } else if (result && result.improved) {
       note.textContent = 'Posting your new best\u2026';
-      const r = await board.submit({ level: level.id, name, time: result.time, medal: result.medal, rank: result.rank, combo: result.bestCombo, ghost: timesOnly(level.id) ? null : result.ghost });
+      const r = await board.submit(rowFor(level, result));
       note.textContent = r.ok ? `Posted as ${name}.` : r.reason === 'rejected' ? 'The leaderboard did not accept that run.' : 'Could not post: leaderboard offline.';
     } else note.textContent = name ? `Only new personal bests are posted (as ${name}).` : '';
     list.replaceChildren(el('li', 'empty', 'Loading\u2026'));
@@ -131,6 +142,10 @@ export function createBoardUI({ board, levels, puzzles = [], puzzleLabel = (p, i
       const b = el('button', p.puzzle.practice ? 'tut' : '', `${puzzleLabel(puzzles, i)}. ${p.name}`);
       b.dataset.id = p.id; b.addEventListener('click', () => showTab(p.id)); tabs.append(b);
     });
+    for (const m of modes) {
+      tabs.append(el('span', 'tabgroup', m.group));
+      for (const x of m.boards) { const b = el('button', '', x.name); b.dataset.id = x.id; b.addEventListener('click', () => showTab(x.id)); tabs.append(b); }
+    }
     $('boardName').value = name;
     $('boardNote').textContent = board.enabled ? '' : 'The online leaderboard is not set up for this copy of the game.';
     $('boards').classList.add('show');
@@ -170,5 +185,5 @@ export function createBoardUI({ board, levels, puzzles = [], puzzleLabel = (p, i
     if (e.key === 'Escape') { e.preventDefault(); $('lcBack').click(); }
   });
 
-  return { open, openLevel, onFinish: (level, result) => postAndShow(level, result), get name() { return name; }, get enabled() { return board.enabled; } };
+  return { open, openLevel, onFinish: (level, result, box) => postAndShow(level, result, box || undefined), get name() { return name; }, get enabled() { return board.enabled; } };
 }

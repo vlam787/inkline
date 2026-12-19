@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanName, createBoard } from '../src/online.js';
+import { cleanName, createBoard, boardKind } from '../src/online.js';
+import { TRACKS } from '../src/tracks.js';
 
 const CFG = { supabaseUrl: 'https://abc.supabase.co', supabaseKey: 'anon-key' };
 /** a fake fetch that records calls and answers from a script */
@@ -139,4 +140,24 @@ test('Practice levels post their replay like a stage, so others can race and wat
   const ghost = { v: 3, time: 2, f: Array.from({ length: 16 }, (_, i) => i / 10) };
   assert.equal((await b.submit({ level: 'pz-grounded', name: 'Kai', time: 12, ghost })).ok, true);
   assert.ok(JSON.parse(f.calls[0].opts.body).ghost, 'practice replay posted');
+});
+
+test('Survival and Inkstorm boards rank the longest run, Cadence the highest score with the assist marked; none carries a replay', async () => {
+  const cad = `cadence-${TRACKS[0].id}`;
+  assert.equal(boardKind('sv-inkwell'), 'survive');
+  assert.equal(boardKind(cad), 'score');
+  assert.equal(boardKind('switchback'), 'time');
+  const f = fakeFetch((url, opts) => opts.method === 'POST' ? { status: 201, body: null }
+    : { status: 200, body: [{ id: 1, name: 'Kai', time: 523.4, medal: 'bronze', rank: 'S', combo: 80, gv: null }, { id: 2, name: 'Ash', time: 400, medal: null, rank: 'A', combo: 50, gv: null }] });
+  const b = createBoard(CFG, f);
+  assert.ok((await b.submit({ level: cad, name: 'Kai', score: 52340, rank: 'S', combo: 80, assist: true, ghost: { v: 1 } })).ok);
+  const posted = JSON.parse(f.calls[0].opts.body);
+  assert.equal(posted.time, 523.4); assert.equal(posted.medal, 'bronze'); assert.equal(posted.ghost, undefined);
+  const top = await b.top(cad);
+  assert.match(f.calls[1].url, /order=time\.desc/);
+  assert.equal(top.rows[0].score, 52340); assert.equal(top.rows[0].assist, true); assert.equal(top.rows[1].assist, false); assert.equal(top.rows[0].hasGhost, false);
+  assert.ok((await b.submit({ level: 'sv-inkwell', name: 'Kai', time: 95.5, combo: 31 })).ok);
+  assert.equal(JSON.parse(f.calls[2].opts.body).time, 95.5);
+  await b.top('sv-inkwell'); assert.match(f.calls[3].url, /order=time\.desc/);
+  await b.top('switchback'); assert.match(f.calls[4].url, /order=time\.asc/);
 });

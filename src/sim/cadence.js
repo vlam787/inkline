@@ -17,12 +17,14 @@ export const CAD = {
   edge: 0.62,                  // m: an enemy's edge (its ink body and outline)
   open: 4,                     // the ring starts this many times the edge
   leadBeats: 2, leadMin: 0.9,  // the ring takes 2 beats to close (at least 0.9 s)
-  reach: 15, reachY: 3,        // how far a slash reaches (and how far up or down)
+  reach: 15, reachY: 3, assistAhead: 7,        // how far a slash reaches (and how far up or down)
   ahead: 9,                    // m: on its beat a note is this far in front of you, so you hit it as you come up to it
   spacing: 1, calmSpacing: 2, minGap: 0.5,   // beats between notes (busy parts, calm parts), and never closer than this (s)
   cone: 100,                   // degrees either side of where you look: anything not behind you (round a corner too)
   judge: { perfect: 0.05, great: 0.1, good: 0.16, bad: 0.24 },
-  hp: 100, hurt: { miss: 6, bad: 1, fall: 15 },
+  // the health bar: every hit fills it back up, misses drain it, and each miss in a row drains more than the last
+  // (from full, about six misses in a row ends the run); a hit stops the streak
+  hp: 100, hurt: { miss: 8, missStep: 4, bad: 3, fall: 15 }, heal: { perfect: 5, great: 4, good: 2 },
   low: 1.3,                    // m above the road: a slash note
   orb: 1.8,                    // m above the road: a deflect note
   gap: 5,
@@ -200,7 +202,7 @@ export function makeCadenceLevel(track) {
 export function initCadence(world) {
   const C = world.level.cadence;
   world.cad = { C, t: 0, started: false, hp: CAD.hp, score: 0, combo: 0, maxCombo: 0, counts: { perfect: 0, great: 0, good: 0, bad: 0, miss: 0 },
-    next: 0, failed: false, done: false };
+    next: 0, failed: false, done: false, assist: false, missRun: 0 };   // assist: set before the song starts (the start card's switch)
   world.player.ink = 0;
   world.gateOpen = true;
 }
@@ -211,15 +213,30 @@ export function cadenceBefore(world, stepIn, h) {
   if (!K.started) { K.started = true; out.push({ type: 'cadStart' }); }
   const t = world.elapsed;
   // the way you look is the way you run; strafing nudges you across the road
-  const f = stepIn.forward, fl = Math.hypot(f.x, f.z) || 1, fx = f.x / fl, fz = f.z / fl;
-  const m = stepIn.move || { x: 0, z: 0 }, side = Math.max(-1, Math.min(1, m.x * -fz + m.z * fx));
-  let mx = fx + -fz * side * 0.45, mz = fz + fx * side * 0.45; const ml = Math.hypot(mx, mz); mx /= ml; mz /= ml;
+  const want = K.C.sOff + CAD.run * t, at = progressOf(K.C, b.pos, want);
+  let fx, fz, mx, mz;
+  if (K.assist) {
+    // the assist walks you: it heads for the middle of the road a few metres on, and faces you that way
+    const to = pathAt(K.C, at + CAD.assistAhead), dx = to.x - b.pos.x, dz = to.z - b.pos.z, dl = Math.hypot(dx, dz) || 1;
+    fx = mx = dx / dl; fz = mz = dz / dl;
+  } else {
+    const f = stepIn.forward, fl = Math.hypot(f.x, f.z) || 1; fx = f.x / fl; fz = f.z / fl;
+    const m = stepIn.move || { x: 0, z: 0 }, side = Math.max(-1, Math.min(1, m.x * -fz + m.z * fx));
+    mx = fx + -fz * side * 0.45; mz = fz + fx * side * 0.45; const ml = Math.hypot(mx, mz); mx /= ml; mz /= ml;
+  }
   stepIn.move = { x: mx, z: mz };
   // you keep to the song: a touch slower when you are ahead of where it says (say, after cutting a corner), faster when behind
-  const want = K.C.sOff + CAD.run * t, at = progressOf(K.C, b.pos, want);
   const sp = CAD.run + Math.max(-CAD.catchUp, Math.min(CAD.catchUp, (want - at) * 3));
   b.vel.x = mx * sp; b.vel.z = mz * sp;
-  const press = stepIn.strikePressed ? 'slash' : stepIn.deflectPressed ? 'deflect' : null;
+  let press = stepIn.strikePressed ? 'slash' : stepIn.deflectPressed ? 'deflect' : null;
+  if (K.assist) {
+    // ...and hits each note on its beat, with the right button
+    press = null;
+    for (let i = K.next; i < K.C.notes.length; i++) {
+      const n = K.C.notes[i]; if (n.t > t) break;
+      if (world.enemies[i].alive) { press = n.kind; break; }
+    }
+  }
   for (const k of ['jumpPressed', 'dashPressed', 'slamPressed', 'grapplePressed', 'deflectPressed', 'strikePressed']) stepIn[k] = false;
   stepIn.grappleHeld = false; stepIn.jumpHeld = false;
   if (press) {
@@ -238,7 +255,9 @@ export function cadenceBefore(world, stepIn, h) {
     if (best) {
       const grade = gradeFor(best.d);
       best.e.alive = false; K.counts[grade]++;
-      if (grade === 'bad') { K.combo = 0; K.hp = Math.max(0, K.hp - CAD.hurt.bad); } else { K.combo++; K.maxCombo = Math.max(K.maxCombo, K.combo); }
+      if (grade === 'bad') { K.combo = 0; K.hp = Math.max(0, K.hp - CAD.hurt.bad); }
+      else { K.combo++; K.maxCombo = Math.max(K.maxCombo, K.combo); K.hp = Math.min(CAD.hp, K.hp + CAD.heal[grade]); }
+      K.missRun = 0;
       K.score += Math.round(POINTS[grade] * (1 + Math.min(K.combo, 100) / 100));
       out.push({ type: 'cadHit', grade, off: best.d, enemy: best.e });
       if (press === 'deflect') out.push({ type: 'deflectSwing' });
@@ -254,7 +273,7 @@ export function cadenceAfter(world, h) {
   while (K.next < C.notes.length) {
     const n = C.notes[K.next], e = world.enemies[K.next];
     if (e.alive && t <= n.t + CAD.judge.bad) break;
-    if (e.alive) { e.alive = false; K.counts.miss++; K.combo = 0; K.hp = Math.max(0, K.hp - CAD.hurt.miss); out.push({ type: 'cadMiss', enemy: e }); }
+    if (e.alive) { e.alive = false; K.counts.miss++; K.combo = 0; K.hp = Math.max(0, K.hp - (CAD.hurt.miss + CAD.hurt.missStep * K.missRun)); K.missRun++; out.push({ type: 'cadMiss', enemy: e }); }
     K.next++;
   }
   const here = pathAt(C, C.sOff + CAD.run * t);
@@ -272,6 +291,10 @@ export function cadenceAfter(world, h) {
   else if (!K.done && t >= C.length + 1) { K.done = true; out.push({ type: 'cadFinish', failed: false }); }
   return out;
 }
+
+/** a song's difficulty, by its tempo for now (faster songs bring notes and turns sooner) */
+export const DIFFICULTIES = [{ name: 'Easy', below: 125 }, { name: 'Normal', below: 140 }, { name: 'Hard', below: 160 }, { name: 'Expert', below: Infinity }];
+export const difficultyOf = track => DIFFICULTIES.find(d => track.bpm < d.below).name;
 
 /** how well you played, 0..1: Perfect counts in full, Great 0.7, Good 0.4, Bad 0.15, a miss nothing */
 export function accuracyOf(run) {

@@ -3,10 +3,19 @@
 import { LEVELS } from './sim/levels.js';
 import { parseGhost } from './sim/ghost.js';
 import { PUZZLES } from './sim/puzzles.js';
+import { ARENAS } from './sim/survival.js';
+import { STORMS } from './sim/inkstorm.js';
+import { TRACKS } from './tracks.js';
 
 const IDS = new Set(LEVELS.map(l => l.id)), PUZZLE_IDS = new Set(PUZZLES.filter(p => !p.puzzle.practice).map(p => p.id));   // real puzzles: times only
 
-const IDS_ALL = new Set([...IDS, ...PUZZLES.map(p => p.id)]);
+// Survival and Inkstorm boards rank the longest time survived; Cadence boards rank the score (kept in the time column
+// as score / 100, so it fits the table as it is). Neither carries a replay.
+const SURVIVE_IDS = new Set([...ARENAS, ...STORMS].map(l => l.id)), SCORE_IDS = new Set(TRACKS.map(t => `cadence-${t.id}`));
+/** 'time' (fastest first), 'survive' (longest first) or 'score' (highest first) */
+export const boardKind = id => SURVIVE_IDS.has(id) ? 'survive' : SCORE_IDS.has(id) ? 'score' : 'time';
+const ASSIST = 'bronze';   // a Cadence run with the assist on is marked in the (otherwise unused) medal column
+const IDS_ALL = new Set([...IDS, ...PUZZLES.map(p => p.id), ...SURVIVE_IDS, ...SCORE_IDS]);
 /** A stage whose board was started afresh (after a fix that changed what times are possible) posts under a new name;
  *  the old runs stay in the table, just no longer shown. The stage id itself never changes. */
 const BOARD_OF = { switchback: 'switchback.2', 'one-line': 'one-line.2' };   // .2: a fresh board after the course changed
@@ -26,23 +35,29 @@ export function createBoard(cfg, fetchImpl = (...a) => globalThis.fetch(...a)) {
     /** fastest runs on a level, one row per name */
     async top(level, limit = 10) {
       if (!enabled) return { ok: false, rows: [], reason: 'off' };
-      const q = new URLSearchParams({ select: 'id,name,time,medal,rank,combo,gv:ghost->v', level: `eq.${boardOf(level)}`, order: 'time.asc', limit: String(limit * 5) });
+      const kind = boardKind(level);
+      const q = new URLSearchParams({ select: 'id,name,time,medal,rank,combo,gv:ghost->v', level: `eq.${boardOf(level)}`, order: kind === 'time' ? 'time.asc' : 'time.desc', limit: String(limit * 5) });
       try {
         const res = await fetchImpl(`${url}/rest/v1/runs?${q}`, { headers });
         if (!res.ok) return { ok: false, rows: [], reason: 'offline' };
         const seen = new Set(), rows = [];
         for (const r of (await res.json()) || []) {
           if (typeof r.time !== 'number' || seen.has(r.name)) continue;
-          seen.add(r.name); const { gv, ...row } = r; rows.push({ ...row, hasGhost: gv != null });
+          seen.add(r.name); const { gv, ...row } = r;
+          if (kind === 'score') { row.score = Math.round(row.time * 100); row.assist = row.medal === ASSIST; row.medal = null; }
+          rows.push({ ...row, hasGhost: kind === 'time' && gv != null });
           if (rows.length >= limit) break;
         }
         return { ok: true, rows };
       } catch { return { ok: false, rows: [], reason: 'offline' }; }
     },
     /** post a finished run */
-    async submit({ level, name, time, medal = null, rank = null, combo = 0, ghost = null }) {
+    async submit({ level, name, time, medal = null, rank = null, combo = 0, ghost = null, score = 0, assist = false }) {
       if (!enabled) return { ok: false, reason: 'off' };
-      const n = cleanName(name);
+      const n = cleanName(name), kind = boardKind(level);
+      if (kind === 'score') { time = score / 100; medal = assist ? ASSIST : null; }
+      if (kind === 'survive') time = Math.min(time, 3599.9);
+      if (kind !== 'time') ghost = null;
       if (!n || !IDS_ALL.has(level) || !(time > 0 && time < 3600)) return { ok: false, reason: 'invalid' };
       const row = { level: boardOf(level), name: n, time: Math.round(time * 1000) / 1000, medal, rank, combo: Math.max(0, Math.min(999, combo | 0)) };
       const g = ghost && !PUZZLE_IDS.has(level) && parseGhost(ghost);   // real puzzles post a time, never a replay; Practice posts one like a stage

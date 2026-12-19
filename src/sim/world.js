@@ -98,7 +98,7 @@ export function stepWorld(world, input, frameDt) {
   // remember edge-triggered presses until a sim step consumes them
   for (const k of PRESS) if (input[k]) world.pending[k] = true;
   if (world.state === 'ready') {
-    if (!hasAction(input)) { world.pending = {}; return out; }
+    if (!hasAction(input) && !world.cad?.assist) { world.pending = {}; return out; }   // with Cadence's assist the song starts on its own
     world.state = 'running';
   }
   const { n, h, alpha } = fixedSteps(frameDt);

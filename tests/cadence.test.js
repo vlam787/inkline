@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TRACKS } from '../src/tracks.js';
-import { makeChart, makeCadenceLevel, CAD, gradeFor, ringRadius, pathAt, gradeOf, accuracyOf, loadCadenceBest, saveCadenceBest } from '../src/sim/cadence.js';
+import { makeChart, makeCadenceLevel, CAD, gradeFor, ringRadius, pathAt, gradeOf, accuracyOf, loadCadenceBest, saveCadenceBest, difficultyOf } from '../src/sim/cadence.js';
 import { createWorld, stepWorld } from '../src/sim/world.js';
 import { validateLevel } from '../src/sim/levels.js';
 
@@ -13,7 +13,7 @@ const idle = (o = {}) => ({ move: { x: 0, z: 0 }, forward: { x: 0, y: 0, z: -1 }
  * A bot that follows the path: it looks along the path at the point a little ahead of where the song says it should be,
  * and slashes or deflects each note (as it asks, or with `wrong` the other button) `offset` seconds from its beat.
  */
-function play(level, { offset = 0, slash = true, steer = true, upTo = Infinity, wrong = false, jump = false } = {}) {
+function play(level, { offset = 0, slash = true, steer = true, upTo = Infinity, wrong = false, jump = false, skip = 0 } = {}) {
   const w = createWorld(level, null), C = level.cadence, h = 1 / 120, evs = [];
   let ni = 0;
   for (let k = 0; k < (C.length + 3) * 120 && w.state !== 'finished' && k * h < upTo; k++) {
@@ -23,7 +23,7 @@ function play(level, { offset = 0, slash = true, steer = true, upTo = Infinity, 
     if (!steer) { fx = 0; fz = -1; }
     const inp = idle({ forward: { x: fx, y: 0, z: fz }, move: { x: fx, z: fz } });
     if (jump && k % 60 === 0) { inp.jumpPressed = true; inp.jumpHeld = true; inp.dashPressed = true; }
-    while (ni < C.notes.length && C.notes[ni].t + offset <= t + 1e-9) { if (slash) inp[(C.notes[ni].kind === 'deflect') !== wrong ? 'deflectPressed' : 'strikePressed'] = true; ni++; }
+    while (ni < C.notes.length && C.notes[ni].t + offset <= t + 1e-9) { if (slash && ni >= skip) inp[(C.notes[ni].kind === 'deflect') !== wrong ? 'deflectPressed' : 'strikePressed'] = true; ni++; }
     evs.push(...stepWorld(w, inp, h));
   }
   return { w, evs };
@@ -123,4 +123,46 @@ test('the best score per song is kept', () => {
   assert.equal(saveCadenceBest('x', { score: 50, acc: 0.5, grade: 'C' }, s), false);
   assert.equal(loadCadenceBest('x', s).score, 100);
   assert.equal(accuracyOf({ counts: { perfect: 1, great: 0, good: 0, bad: 0, miss: 1 } }), 0.5);
+});
+
+test('the assist walks the road and hits every note on its own: no input at all, and the run says it was assisted', () => {
+  for (const tr of TRACKS.slice(0, 3)) {
+    const level = makeCadenceLevel(tr), w = createWorld(level, null), C = level.cadence, h = 1 / 120, evs = [];
+    w.cad.assist = true;
+    // the player looks the wrong way and presses nothing: the assist does it all
+    for (let k = 0; k < (C.length + 3) * 120 && w.state !== 'finished'; k++) evs.push(...stepWorld(w, idle({ forward: { x: 1, y: 0, z: 0 } }), h));
+    const K = w.cad;
+    assert.equal(K.counts.miss, 0, `${tr.id}: ${K.counts.miss} misses`);
+    assert.equal(K.counts.perfect, C.notes.length, `${tr.id}: ${JSON.stringify(K.counts)}`);
+    assert.ok(!evs.some(e => e.type === 'cadFall'), `${tr.id}: fell off`);
+    assert.ok(K.assist && !K.failed);
+  }
+});
+
+test('the health bar works like a life meter: misses in a row drain it faster and faster until you fail, hits fill it back', () => {
+  const level = makeCadenceLevel(track), C = level.cadence;
+  // six misses in a row from full ends the run
+  let hp = CAD.hp, run = 0, n = 0;
+  while (hp > 0) { hp -= CAD.hurt.miss + CAD.hurt.missStep * run; run++; n++; }
+  assert.ok(n >= 5 && n <= 7, `${n} misses in a row to fail`);
+  // a player who never presses fails partway through the song
+  const none = play(level, { slash: false });
+  assert.ok(none.w.cad.failed, 'never hitting fails');
+  assert.ok(none.w.elapsed < C.length * 0.6, `failed at ${none.w.elapsed.toFixed(1)} of ${C.length.toFixed(0)} s`);
+  // a perfect player ends on a full bar
+  const good = play(level);
+  assert.equal(good.w.cad.hp, CAD.hp);
+  // miss the first four, then hit everything: the bar dips, then fills back up
+  const lowAt = C.notes[3].t + CAD.judge.bad + 0.05;
+  const dip = play(level, { skip: 4, upTo: lowAt }).w.cad.hp, end = play(level, { skip: 4 }).w.cad;
+  assert.ok(dip < CAD.hp - 30, `after four misses ${dip}`);
+  assert.ok(!end.failed && end.hp === CAD.hp, `refilled to ${end.hp}`);
+});
+
+test('every song has a difficulty from its tempo: slower is easier, faster harder, and every level is used', () => {
+  assert.equal(difficultyOf({ bpm: 112 }), 'Easy');
+  assert.equal(difficultyOf({ bpm: 128 }), 'Normal');
+  assert.equal(difficultyOf({ bpm: 150 }), 'Hard');
+  assert.equal(difficultyOf({ bpm: 180 }), 'Expert');
+  assert.deepEqual([...new Set(TRACKS.map(difficultyOf))].sort(), ['Easy', 'Expert', 'Hard', 'Normal']);
 });
