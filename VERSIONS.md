@@ -73,3 +73,4 @@ and `git checkout main` to come back to the latest.
 | v4.23 | The wallet (stars, coins, Daily reward, Inventory) moved to a row above the title, beside the version, so it never overlaps the title |
 | v4.24 | One Line remade as the plainest course: a straight, one gentle ramp, a block in the sky to hook, and the gate. 3 Ink, no enemies; a fresh leaderboard for the new layout |
 | v4.25 | First-person arms hang from the shoulders: the elbow bends to reach the grip, so a swing never pulls the arm off the body. Hands close to each weapon's own grip and nothing passes through the fingers; cuts ease in, follow through and settle, inspects turn smoothly and open the hand for twirls |
+| v4.26 | Daily rewards always stick: closing the reward card collects it too, so it never asks again the same day |

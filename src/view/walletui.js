@@ -41,14 +41,21 @@ export function createWalletUI({ storage, onOpen, onClose }) {
     }
     $('inventory').classList.add('show'); onOpen?.();
   }
-  $('dyClaim').addEventListener('click', () => {
-    const got = claimDaily(w); if (!got) return;
+  // take today's reward and save it at once (reading the save first, so another open tab's claim is never doubled)
+  const take = () => {
+    w = loadWallet(storage);
+    const got = claimDaily(w); if (!got) return null;
     saveWallet(w, storage); refresh();
+    return got;
+  };
+  $('dyClaim').addEventListener('click', () => {
+    const got = take(); if (!got) return;
     $('dyClaim').disabled = true;
     showDaily();
     $('dyGot').textContent = `You got ${rewardText(got.reward)}.`;
   });
-  $('dyClose').addEventListener('click', () => { $('daily').classList.remove('show'); onClose?.(); });
+  // closing the card collects today's reward too: it is yours either way, and the card will not ask again today
+  $('dyClose').addEventListener('click', () => { take(); $('daily').classList.remove('show'); onClose?.(); });
   $('wDaily').addEventListener('click', showDaily);
   $('wInv').addEventListener('click', showInventory);
   $('invClose').addEventListener('click', () => { $('inventory').classList.remove('show'); onClose?.(); });
