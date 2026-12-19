@@ -152,18 +152,40 @@ export function createCity(scene, { fogNear = 60, fogFar = 520, dense = false } 
   holo.renderOrder = -7; scene.add(holo);
 
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), yRot = new THREE.Quaternion();
+  // the course's footprint, in 10 m cells (with a margin): a tower that would stand on it is left out, so a long or
+  // winding course (Cadence's roads, the race) passes between the towers instead of through them
+  const CELL = 10, MARGIN = 8;
+  let course = null;
+  const onCourse = (x, z, w, d) => {
+    if (!course) return false;
+    for (let cx = Math.floor((x - w / 2) / CELL); cx <= Math.floor((x + w / 2) / CELL); cx++)
+      for (let cz = Math.floor((z - d / 2) / CELL); cz <= Math.floor((z + d / 2) / CELL); cz++) if (course.has(cx * 100003 + cz)) return true;
+    return false;
+  };
+  const gone = new Uint8Array(towers.length);
   return {
+    /** keep towers off this course (its blocks) */
+    clearFor(blocks) {
+      course = new Set();
+      for (const b of blocks || []) {
+        if (b.kind === 'kill' || b.kind === 'barrier' || b.min[1] < -400) continue;
+        for (let cx = Math.floor((b.min[0] - MARGIN) / CELL); cx <= Math.floor((b.max[0] + MARGIN) / CELL); cx++)
+          for (let cz = Math.floor((b.min[2] - MARGIN) / CELL); cz <= Math.floor((b.max[2] + MARGIN) / CELL); cz++) course.add(cx * 100003 + cz);
+      }
+    },
     update(cam, t) {
       common.time.value = reduced ? 0 : t;
       towers.forEach((tw, i) => {
-        m4.compose(v.set(tw.x, -50 + tw.h / 2, wrapZ(tw.z, cam.z)), q.identity(), sc.set(tw.w, tw.h, tw.d));
+        const z = wrapZ(tw.z, cam.z); gone[i] = onCourse(tw.x, z, tw.w, tw.d) ? 1 : 0;
+        m4.compose(v.set(tw.x, -50 + tw.h / 2, z), q.identity(), gone[i] ? sc.set(0, 0, 0) : sc.set(tw.w, tw.h, tw.d));
         towerMesh.setMatrixAt(i, m4);
       });
       towerMesh.instanceMatrix.needsUpdate = true;
       signs.forEach((tw, i) => {
         const side = Math.sign(tw.x), hgt = 14 + tw.seed * 16;
         yRot.setFromAxisAngle(v.set(0, 1, 0), -side * Math.PI / 2);
-        m4.compose(v.set(tw.x - side * (tw.w / 2 + 0.4), -50 + tw.h * (0.45 + tw.seed * 0.35), wrapZ(tw.z, cam.z)), yRot, sc.set(Math.min(tw.d * 0.7, hgt * 0.8), hgt, 1));
+        const z = wrapZ(tw.z, cam.z), off = onCourse(tw.x, z, tw.w, tw.d);
+        m4.compose(v.set(tw.x - side * (tw.w / 2 + 0.4), -50 + tw.h * (0.45 + tw.seed * 0.35), z), yRot, off ? sc.set(0, 0, 0) : sc.set(Math.min(tw.d * 0.7, hgt * 0.8), hgt, 1));
         signMesh.setMatrixAt(i, m4);
       });
       signMesh.instanceMatrix.needsUpdate = true;
@@ -172,7 +194,7 @@ export function createCity(scene, { fogNear = 60, fogFar = 520, dense = false } 
         const z = wrapZ(l.ph + j * (CITY_SPAN / l.cars) + l.v * (reduced ? 0 : t), cam.z);
         pPos.set([l.x + Math.sin(j * 7.1) * 3, l.y + Math.sin(j * 3.3) * 2, z], k * 3);
       }
-      for (const tw of towers) { pPos.set([tw.x, -50 + tw.h + 1.5, wrapZ(tw.z, cam.z)], k * 3); k++; }
+      towers.forEach((tw, i) => { pPos.set([tw.x, gone[i] ? -9999 : -50 + tw.h + 1.5, wrapZ(tw.z, cam.z)], k * 3); k++; });
       pGeo.attributes.position.needsUpdate = true;
       holo.position.set(cam.x - 320, 230, cam.z - 620);
       holo.rotation.set(t * 0.05, t * 0.08, 0);

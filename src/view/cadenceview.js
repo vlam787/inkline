@@ -6,7 +6,7 @@ import { CAD, ringRadius, accuracyOf, gradeOf, loadCadenceBest, saveCadenceBest 
 import { accent } from '../accent.js';
 import { LOOK } from '../theme.js';
 
-const DEFLECT = '#2f7be0', DEFLECT_DIM = '#3d5f8f';
+const RING = '#f2b705';   // gold: stands out from red and blue bodies, and from the sky
 const NAMES = { perfect: 'PERFECT', great: 'GREAT', good: 'GOOD', bad: 'BAD', miss: 'MISS' };
 
 /** the closing rings, drawn in the game's scene */
@@ -37,7 +37,7 @@ export function createCadenceRings(scene) {
           r.ring.position.set(e.pos.x, e.pos.y, e.pos.z); r.edge.position.copy(r.ring.position);
           r.ring.lookAt(camera.position); r.edge.quaternion.copy(r.ring.quaternion);
           r.ring.scale.setScalar(rr); r.edge.scale.setScalar(CAD.edge);
-          r.ring.material.color.set(n.kind === 'deflect' ? (close ? DEFLECT : DEFLECT_DIM) : close ? accent.hex : LOOK.col.ink);   // deflects are blue, slashes red
+          r.ring.material.color.set(RING);   // one ring colour for every note: the body's colour says which button
           r.ring.material.opacity = Math.min(0.95, 0.35 + (1 - (n.t - now) / C.lead) * 0.6);
         }
       }

@@ -206,10 +206,11 @@ body.cadenceOn #timer,body.cadenceOn #medalLine,body.cadenceOn #ghostDelta,body.
 .pzText{font:500 18px/1.45 "Oxanium",sans-serif;max-width:46ch}
 .overlay{position:fixed;inset:0;display:none;grid-template-columns:minmax(0,1fr);place-items:safe center;background:rgba(232,230,225,.72);backdrop-filter:blur(6px);pointer-events:auto;padding:16px;overflow:auto}
 .overlay.show{display:grid}
-.wallet{position:absolute;top:14px;right:16px;display:flex;gap:8px;align-items:center;z-index:2;font:700 14px "JetBrains Mono",monospace}
-.wallet .wItem{background:var(--paper);border:1.5px solid var(--ink);padding:5px 10px;font-variant-numeric:tabular-nums}
-.wallet .wItem:first-child{color:#b8860b}.wallet button{padding:5px 12px}
+.wallet{position:absolute;top:46px;right:28px;display:flex;flex-wrap:wrap;justify-content:flex-end;max-width:50%;gap:6px;align-items:center;z-index:2;font:700 12px "JetBrains Mono",monospace}
+.wallet .wItem{background:var(--paper);border:1.5px solid var(--ink);padding:4px 8px;font-variant-numeric:tabular-nums}
+.wallet .wItem:first-child{color:#b8860b}.wallet button{padding:4px 10px;font-size:12px;min-height:0;line-height:1.3}
 .wallet #wBoxes:not(:empty){font-style:normal;background:var(--red);color:var(--paper);padding:0 5px;margin-left:4px}
+.wallet>.wItem,.wallet>button{height:30px;box-sizing:border-box;display:inline-flex;align-items:center;gap:4px;padding:0 10px;margin:0;border-width:1.5px;font:700 12px "JetBrains Mono",monospace;line-height:1}
 .wDaily{border-color:var(--red)!important;color:var(--red);animation:cdPulse 1.4s ease-in-out infinite}
 #daily,#inventory{z-index:40}
 .dyStrip{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin:16px 0}
@@ -376,14 +377,14 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
 <div id="film"><div id="grain"></div><div id="vignette"></div><div id="flicker"></div><div class="scratch"></div><div class="scratch"></div></div>
 <div id="iris"></div>
 <div id="menu" class="overlay">
-  <div id="wallet" class="wallet" aria-label="Your wallet">
-    <span class="wItem" title="Stars">★ <b id="wStars">0</b></span>
-    <span class="wItem" title="Coins">● <b id="wCoins">0</b></span>
-    <button id="wDaily" class="wDaily" hidden>Daily reward</button>
-    <button id="wInv">Inventory <i id="wBoxes"></i></button>
-  </div>
   <div class="card">
-    <div class="seal" aria-hidden="true">v4.21</div>
+    <div class="seal" aria-hidden="true">v4.22</div>
+    <div id="wallet" class="wallet" aria-label="Your wallet">
+      <span class="wItem" title="Stars">★ <b id="wStars">0</b></span>
+      <span class="wItem" title="Coins">● <b id="wCoins">0</b></span>
+      <button id="wDaily" class="wDaily" hidden>Daily reward</button>
+      <button id="wInv">Inventory <i id="wBoxes"></i></button>
+    </div>
     <p class="presents">// SPEED · INK · KILL</p>
     <h1>INK<span>LINE</span></h1>
     <p class="sub">Kill to move. Move to kill. Every second counts.</p>

@@ -419,6 +419,7 @@ export function createScene(canvas) {
     line: new LineMaterial({ color: COL.ink, linewidth: 2.6 }),
     red: makeGlow(COL.red), glow: makeGlow(COL.red),
     liquid: makeInkMaterial({ wobble: 0.06, freq: 2.2 }), solid: makeInkMaterial({ rim: 0.6 }),
+    inkSlash: makeInkMaterial({ wobble: 0.06, freq: 2.2, tint: '#d9342b', rimColor: '#ffd9cf' }), inkDeflect: makeInkMaterial({ wobble: 0.06, freq: 2.2, tint: '#2f7be0', rimColor: '#d6e8ff' }),
     outline: new THREE.MeshBasicMaterial({ color: COL.red, side: THREE.BackSide, fog: false }),
     bonus: new THREE.MeshBasicMaterial({ color: COL.bonus, fog: false }),
     plate: new THREE.MeshBasicMaterial({ color: COL.white, side: THREE.DoubleSide }),
@@ -517,8 +518,11 @@ export function createScene(canvas) {
       blockViews.push({ b, mesh, lines, c0: mesh.position.clone() });
     });
     for (const r of level.ramps || []) { const { mesh, lines } = rampMesh(r, M); dyn.add(mesh, lines); }
+    city.clearFor?.(world.blocks);
     world.enemies.forEach(e => {
       const g = makeEnemy(e.type, M); dyn.add(g); enemyViews.set(e.id, g);
+      // Cadence: the whole body says which button: red to slash, blue to deflect
+      if (world.level.cadence) { const tinted = e.type === 'floater' ? M.inkDeflect : M.inkSlash; g.traverse(o => { if (o.material === M.liquid) o.material = tinted; }); }
       if (e.bonus) {   // optional bonus target: a pale gold double ring you can read from far away
         const body = g.getObjectByName('body');
         for (const [r, tilt] of [[1.25, 0.2], [1.5, -0.5]]) {
