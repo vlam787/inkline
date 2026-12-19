@@ -114,7 +114,7 @@ export function stepWorld(world, input, frameDt) {
     if (rulesOf(world)) for (const [move, key] of Object.entries(PRESS_OF)) if (stepIn[key] && usesLeft(world, move) <= 0) { stepIn[key] = false; forbidden.push({ type: 'forbidden', move }); }
     const pre = world.surv ? survivalBefore(world, stepIn, h) : world.storm ? stormBefore(world, stepIn, h) : world.cad ? cadenceBefore(world, stepIn, h) : [];
     const ctx = { blocks: world.blocks, enemies: world.cad ? [] : world.enemies, anchors: world.anchors,   /* Cadence slashes its notes by its own rules: nothing to lock onto */ canStrike, aim: world.aim,
-      dashScale: world.surv ? SURV.dashScale : world.storm ? STORM.dashScale : 1 };
+      dashScale: world.surv ? SURV.dashScale : world.storm ? STORM.dashScale : 1, runScale: world.surv ? SURV.runScale : 1 };
     const evs = updatePlayer(world.player, stepIn, ctx, h);
     // deflect: a short window to catch shots, then a cooldown
     const P0 = world.player;

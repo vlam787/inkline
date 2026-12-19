@@ -21,7 +21,7 @@ export const CAD = {
   ahead: 9,                    // m: on its beat a note is this far in front of you, so you hit it as you come up to it
   spacing: 1, calmSpacing: 2, minGap: 0.5,   // beats between notes (busy parts, calm parts), and never closer than this (s)
   cone: 100,                   // degrees either side of where you look: anything not behind you (round a corner too)
-  judge: { perfect: 0.05, great: 0.1, good: 0.16, bad: 0.24 },
+  judge: { perfect: 0.07, great: 0.13, good: 0.2, bad: 0.28 },
   // the health bar: every hit fills it back up, misses drain it, and each miss in a row drains more than the last
   // (from full, about six misses in a row ends the run); a hit stops the streak
   hp: 100, hurt: { miss: 8, missStep: 4, bad: 3, fall: 15 }, heal: { perfect: 5, great: 4, good: 2 },
@@ -298,7 +298,7 @@ export function accuracyOf(run) {
 }
 export function gradeOf(run) {
   const a = accuracyOf(run);
-  return a >= 0.95 ? 'S' : a >= 0.85 ? 'A' : a >= 0.7 ? 'B' : a >= 0.5 ? 'C' : 'D';
+  return a >= 0.93 ? 'S' : a >= 0.82 ? 'A' : a >= 0.67 ? 'B' : a >= 0.48 ? 'C' : 'D';
 }
 
 const key = id => `inkline.cadence.${id}`;

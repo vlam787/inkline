@@ -65,7 +65,8 @@ function hdir(vec, fallbackYaw) {
   return l > 1e-6 ? v(vec.x / l, 0, vec.z / l) : v(Math.sin(fallbackYaw), 0, Math.cos(fallbackYaw));
 }
 
-function moveNormally(p, input, h) {
+function moveNormally(p, input, h, runScale = 1) {
+  const G = TUNE.groundSpeed * runScale;   // a mode can slow the run (Survival)
   const b = p.body, vel = b.vel;
   const m = input.move, ml = Math.min(1, Math.hypot(m.x, m.z));
   const wd = ml > 1e-6 ? v(m.x / Math.hypot(m.x, m.z), 0, m.z / Math.hypot(m.x, m.z)) : v();
@@ -74,7 +75,7 @@ function moveNormally(p, input, h) {
     const along = vel.x * wd.x + vel.z * wd.z;
     // up a ramp you run slower, and speed above that bleeds off fast
     const rd = b.groundBlock?.ramp ? b.groundBlock.rampDir : null, uphill = rd && (vel.x * rd[0] + vel.z * rd[1] > 0.5 || wd.x * rd[0] + wd.z * rd[1] > 0.3);
-    const run = uphill ? TUNE.groundSpeed * TUNE.rampSlow : TUNE.groundSpeed, fric = uphill ? TUNE.rampDrag : TUNE.friction;
+    const run = uphill ? G * TUNE.rampSlow : G, fric = uphill ? TUNE.rampDrag : TUNE.friction;
     if (speed > run && along > 0) {
       // keep momentum, bleed the excess slowly and steer toward input
       const ns = Math.max(run, speed - fric * h);
@@ -89,7 +90,7 @@ function moveNormally(p, input, h) {
     }
   } else if (ml > 1e-6) {
     const along = vel.x * wd.x + vel.z * wd.z;
-    const add = Math.min(TUNE.airAccel * h, Math.max(0, TUNE.groundSpeed * ml - along));
+    const add = Math.min(TUNE.airAccel * h, Math.max(0, G * ml - along));
     vel.x += wd.x * add; vel.z += wd.z * add;
   }
 }
@@ -192,7 +193,7 @@ export function updatePlayer(p, input, ctx, h) {
   } else if (p.grapple) {
     // a real rope: gravity and your facing swing you; the rope only pulls when taut, and slowly reels in
     const G = p.grapple; G.t += h;
-    moveNormally(p, input, h);
+    moveNormally(p, input, h, ctx.runScale ?? 1);
     // winch in while still swinging toward the hook and below it; past it the rope holds, so the arc carries you up
     // (a ring winches from any height and takes up slack, so it always flings you round it)
     const toHx = G.point.x - b.pos.x, toHz = G.point.z - b.pos.z, toward = b.vel.x * toHx + b.vel.z * toHz > 0;
@@ -221,7 +222,7 @@ export function updatePlayer(p, input, ctx, h) {
   } else if (p.slamming) {
     b.vel.x *= 0.9; b.vel.z *= 0.9; b.vel.y = -TUNE.slamSpeed;
   } else {
-    moveNormally(p, input, h);
+    moveNormally(p, input, h, ctx.runScale ?? 1);
   }
 
   const preV = { x: b.vel.x, z: b.vel.z };

@@ -15,6 +15,7 @@ export const SURV = {
   dashCharges: 2,        // Ink here is Dash charges: this many at most
   dashRecharge: 2.6,     // s to refill one
   dashScale: 0.7,        // a Dash here is this much as fast (so as far) as in the stages
+  runScale: 0.72,        // and you run this much as fast (about 10 m/s): you can't just outrun the swarm round the edge
   hookMax: 1.5,          // s the hook holds before it lets go by itself
   hookCooldown: 3,       // s before it fires again
   slamBounce: 17,        // m/s up off a Slam onto one (the only way to bounce)
@@ -33,7 +34,7 @@ export const SURV = {
   crackWarn: 1.8,        // s a tile shakes before it falls
   crackFirst: 8,         // s before the first tile cracks
   keepTiles: 14,         // never fewer floor tiles than this
-  mite: { speed0: 8.6, speedMax: 13.4, sep: 1.6 },
+  mite: { speed0: 8.6, speedMax: 13.4, sep: 1.6, lead: 0.7 },   // lead: s ahead of you they aim, so circling gets cut off
   spitter: { keep: 20, speed: 6.5, period: 1.9, shot: 21 },
   charger: { speed: 7, range: 15, wind: 0.6, dash: 28, dashTime: 0.7, tired: 0.9 },
   splitter: { speed: 0.7, touch: 1.5 },
@@ -231,6 +232,10 @@ export function survivalAfter(world, evs, h) {
     if (e.stun > 0) { e.stun -= h; e.pos.y -= 1.2 * h; continue; }
     if (e.type === 'mite' || e.type === 'splitter' || e.type === 'hunter') {
       let tx = p.x, ty = p.y + 0.2, tz = p.z, sp = speed * (e.small ? 1.15 : 1);
+      if (e.type === 'mite') {   // aim where you are going, more the further away they are, so running rings round them fails
+        const k = Math.min(M.lead, Math.hypot(p.x - e.pos.x, p.z - e.pos.z) / sp);
+        tx = p.x + b.vel.x * k; tz = p.z + b.vel.z * k;
+      }
       if (e.type === 'splitter') sp = speed * SURV.splitter.speed;
       if (e.type === 'hunter') {
         const Hn = SURV.hunter, d0 = Math.hypot(p.x - e.pos.x, p.z - e.pos.z);

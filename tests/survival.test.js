@@ -273,3 +273,25 @@ test('the swarm moves with purpose: mites start near a jog and top out close to 
   assert.ok(SURV.mite.speedMax >= 12 && SURV.mite.speedMax < TUNE.groundSpeed, `mite max ${SURV.mite.speedMax}`);
   assert.ok(SURV.charger.speed >= 5 && SURV.spitter.speed >= 5);
 });
+
+/** one mite against a player who never fights and just runs laps round the edge: seconds until caught (or Infinity in 40 s) */
+function lapDuel(wave, from) {
+  const w = arena(5); start(w); w.surv.crackT = Infinity; calm(w); w.surv.wave = wave;
+  const m = w.enemies.find(e => e.type === 'mite'); m.alive = true; m.stun = 0; m.pos = { ...from }; m.base = { ...from };
+  for (let k = 0; k < 40 * 120; k++) {
+    const p = w.player.body.pos, r = Math.hypot(p.x, p.z) || 1;
+    // round anticlockwise, steering back to a 34 m ring
+    let mx = -p.z / r + (34 - r) / r * p.x / 10, mz = p.x / r + (34 - r) / r * p.z / 10; const ml = Math.hypot(mx, mz); mx /= ml; mz /= ml;
+    if (stepWorld(w, inp({ move: { x: mx, z: mz }, forward: { x: mx, y: 0, z: mz } }), h).some(e => e.type === 'death')) return k * h;
+  }
+  return Infinity;
+}
+test('running laps round the edge does not save you: you run slower here and the mites cut you off', () => {
+  const cases = [[1, { x: 0, y: 1, z: 0 }], [1, { x: 0, y: 1, z: 20 }], [3, { x: 0, y: 1, z: 0 }], [6, { x: 0, y: 1, z: 20 }]];
+  for (const [wave, from] of cases) { const t = lapDuel(wave, from); assert.ok(t < 20, `wave ${wave}: still running after ${t} s`); }
+  // the old tuning (full speed, mites aiming where you are) let you run laps for ever: this test catches that coming back
+  const was = { run: SURV.runScale, lead: SURV.mite.lead };
+  SURV.runScale = 1; SURV.mite.lead = 0;
+  try { for (const [wave, from] of cases) assert.equal(lapDuel(wave, from), Infinity, 'the old tuning could be outrun'); }
+  finally { SURV.runScale = was.run; SURV.mite.lead = was.lead; }
+});
