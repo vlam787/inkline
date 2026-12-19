@@ -52,7 +52,7 @@ test('submit() posts a clean row and refuses bad ones locally', async () => {
   assert.equal(r.ok, true);
   const c = f.calls[0];
   assert.equal(c.opts.method, 'POST');
-  assert.deepEqual(JSON.parse(c.opts.body), { level: 'switchback', name: 'Kai', time: 20.123, medal: 'gold', rank: 'S', combo: 7 });
+  assert.deepEqual(JSON.parse(c.opts.body), { level: 'switchback.2', name: 'Kai', time: 20.123, medal: 'gold', rank: 'S', combo: 7 });
 });
 
 test('network failures come back as offline, never as a thrown error', async () => {
@@ -111,4 +111,14 @@ test('ghost(id) downloads one run\'s ghost ready to race, and refuses junk', asy
   assert.equal((await b.ghost(8)).ok, false);
   assert.equal((await b.ghost('7;drop')).ok, false, 'ids are numbers only');
   assert.equal((await createBoard(CFG, async () => { throw new Error('down'); }).ghost(7)).reason, 'offline');
+});
+
+test('Switchback starts a fresh board after its wall fix: runs post to and read from switchback.2; other stages keep theirs', async () => {
+  const f = fakeFetch(() => ({ status: 200, body: [] }));
+  const b = createBoard(CFG, f);
+  await b.top('switchback'); await b.top('breakthrough');
+  assert.equal(new URL(f.calls[0].url).searchParams.get('level'), 'eq.switchback.2');
+  assert.equal(new URL(f.calls[1].url).searchParams.get('level'), 'eq.breakthrough');
+  await b.submit({ level: 'switchback', name: 'Kai', time: 20 });
+  assert.equal(JSON.parse(f.calls[2].opts.body).level, 'switchback.2');
 });

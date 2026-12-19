@@ -323,6 +323,19 @@ test('a wall far above your reach is not mantled', () => {
   assert.equal(has(evs, 'mantle'), false);
 });
 
+test('a thin wall (a course edge) is never mantled: jumping and dashing at it cannot carry you over', () => {
+  // Switchback's side wall: 3 m tall, 0.6 m thick, with more course beyond it
+  const wall = { id: 'w', kind: 'solid', min: [-5, 0, -6.6], max: [5, 3, -6] };
+  const beyond = { id: 'b', kind: 'solid', min: [-5, -1, -30], max: [5, 0, -6.6] };
+  const p = createPlayer([0, HY, 0], TUNE.maxInk);
+  const ctx = ctxOf({ blocks: [floor, wall, beyond] });
+  run(p, ctx, 0.1);
+  let evs = run(p, ctx, 0.35, { jumpPressed: true }, { move: { x: 0, z: -1 }, jumpHeld: true });
+  evs = evs.concat(run(p, ctx, 1.2, { dashPressed: true }, { move: { x: 0, z: -1 } }));
+  assert.equal(has(evs, 'mantle'), false);
+  assert.ok(p.body.pos.z > -6 + 0.29, `stayed on this side: z ${p.body.pos.z}`);
+});
+
 const air = () => { const p = createPlayer([0, 50, 0], TUNE.maxInk); return p; };   // high up, nothing to land on
 const dashFwd = (p, ctx, secs) => run(p, ctx, secs, { dashPressed: true, move: { x: 0, z: -1 } }, { move: { x: 0, z: -1 } });
 

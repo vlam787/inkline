@@ -16,6 +16,7 @@ export const TUNE = {
   strikeMaxExit: 28,      // m/s: a kill carries you along the strike line, never faster than this
   strikeMaxUp: 17,        // m/s: most a kill can throw you upward (about 4 m of height)
   mantleHeight: 1.7,      // m: an edge this far above your feet pulls you up onto it
+  mantleMinDepth: 0.9,   // m: a top thinner than this (a course's 0.6 m edge wall) can't be mantled; 1 m climbing walls can
   bonusTime: 0.5,         // s taken off the clock for a bonus kill
   whiffCooldown: 0.3,     // s
   maxInk: 3,

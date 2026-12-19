@@ -4,6 +4,10 @@ import { LEVELS } from './sim/levels.js';
 import { parseGhost } from './sim/ghost.js';
 
 const IDS = new Set(LEVELS.map(l => l.id));
+/** A stage whose board was started afresh (after a fix that changed what times are possible) posts under a new name;
+ *  the old runs stay in the table, just no longer shown. The stage id itself never changes. */
+const BOARD_OF = { switchback: 'switchback.2' };
+export const boardOf = id => BOARD_OF[id] || id;
 /** Player names: letters, digits, space, _ and -, at most 16, collapsed spaces. '' = not usable. */
 export function cleanName(raw) {
   return String(raw ?? '').replace(/[^A-Za-z0-9 _-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16).trim();
@@ -19,7 +23,7 @@ export function createBoard(cfg, fetchImpl = globalThis.fetch) {
     /** fastest runs on a level, one row per name */
     async top(level, limit = 10) {
       if (!enabled) return { ok: false, rows: [], reason: 'off' };
-      const q = new URLSearchParams({ select: 'id,name,time,medal,rank,combo,gv:ghost->v', level: `eq.${level}`, order: 'time.asc', limit: String(limit * 5) });
+      const q = new URLSearchParams({ select: 'id,name,time,medal,rank,combo,gv:ghost->v', level: `eq.${boardOf(level)}`, order: 'time.asc', limit: String(limit * 5) });
       try {
         const res = await fetchImpl(`${url}/rest/v1/runs?${q}`, { headers });
         if (!res.ok) return { ok: false, rows: [], reason: 'offline' };
@@ -37,7 +41,7 @@ export function createBoard(cfg, fetchImpl = globalThis.fetch) {
       if (!enabled) return { ok: false, reason: 'off' };
       const n = cleanName(name);
       if (!n || !IDS.has(level) || !(time > 0 && time < 3600)) return { ok: false, reason: 'invalid' };
-      const row = { level, name: n, time: Math.round(time * 1000) / 1000, medal, rank, combo: Math.max(0, Math.min(999, combo | 0)) };
+      const row = { level: boardOf(level), name: n, time: Math.round(time * 1000) / 1000, medal, rank, combo: Math.max(0, Math.min(999, combo | 0)) };
       const g = ghost && parseGhost(ghost);
       if (g) row.ghost = { v: g.v, time: g.time, f: g.f, hooks: g.hooks };   // the replay, so others can race it
       try {

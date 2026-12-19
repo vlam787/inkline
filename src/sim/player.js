@@ -246,7 +246,9 @@ export function updatePlayer(p, input, ctx, h) {
   const pushing = Math.hypot(input.move.x, input.move.z) > 0.1;
   if (r.hitWall && r.wallBlock && !b.onGround && pushing && !p.lunge && !p.dash && !p.slamming && !p.grapple && b.vel.y > -12) {
     const w = r.wallBlock, rise = w.max[1] - (b.pos.y - TUNE.bodyHalf.y);
-    if (rise > 0 && rise <= TUNE.mantleHeight) {
+    // only a real ledge: the thin top of a wall (a course edge) is not something to climb onto and over
+    const deep = Math.abs(input.move.x) > Math.abs(input.move.z) ? w.max[0] - w.min[0] : w.max[2] - w.min[2];
+    if (rise > 0 && rise <= TUNE.mantleHeight && deep >= TUNE.mantleMinDepth) {
       const ml = Math.hypot(input.move.x, input.move.z);
       const to = { x: b.pos.x + input.move.x / ml * 0.4, y: w.max[1] + TUNE.bodyHalf.y + 1e-3, z: b.pos.z + input.move.z / ml * 0.4 };
       if (freeAt(to, ctx.blocks)) {
