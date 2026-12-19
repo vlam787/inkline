@@ -72,15 +72,18 @@ function moveNormally(p, input, h) {
   const speed = hlen(vel);
   if (b.onGround) {
     const along = vel.x * wd.x + vel.z * wd.z;
-    if (speed > TUNE.groundSpeed && along > 0) {
+    // up a ramp you run slower, and speed above that bleeds off fast
+    const rd = b.groundBlock?.ramp ? b.groundBlock.rampDir : null, uphill = rd && (vel.x * rd[0] + vel.z * rd[1] > 0.5 || wd.x * rd[0] + wd.z * rd[1] > 0.3);
+    const run = uphill ? TUNE.groundSpeed * TUNE.rampSlow : TUNE.groundSpeed, fric = uphill ? TUNE.rampDrag : TUNE.friction;
+    if (speed > run && along > 0) {
       // keep momentum, bleed the excess slowly and steer toward input
-      const ns = Math.max(TUNE.groundSpeed, speed - TUNE.friction * h);
+      const ns = Math.max(run, speed - fric * h);
       const turn = Math.min(1, 6 * h);
       const dx = vel.x / speed * (1 - turn) + wd.x * turn, dz = vel.z / speed * (1 - turn) + wd.z * turn;
       const dl = Math.hypot(dx, dz) || 1;
       vel.x = dx / dl * ns; vel.z = dz / dl * ns;
     } else {
-      const tx = wd.x * ml * TUNE.groundSpeed - vel.x, tz = wd.z * ml * TUNE.groundSpeed - vel.z;
+      const tx = wd.x * ml * run - vel.x, tz = wd.z * ml * run - vel.z;
       const tl = Math.hypot(tx, tz), mx = TUNE.groundAccel * h;
       if (tl <= mx) { vel.x += tx; vel.z += tz; } else { vel.x += tx / tl * mx; vel.z += tz / tl * mx; }
     }
@@ -223,6 +226,13 @@ export function updatePlayer(p, input, ctx, h) {
 
   const preV = { x: b.vel.x, z: b.vel.z };
   const r = stepBody(b, ctx.blocks, h);
+
+  // --- a ramp: running up it bleeds your speed down (a Dash, or a dash-strike, carries straight up it) ---
+  const rg = b.onGround && b.groundBlock?.ramp ? b.groundBlock.rampDir : null;
+  if (rg && !p.dash && !p.lunge && b.vel.x * rg[0] + b.vel.z * rg[1] > 0.5) {
+    const sp = Math.hypot(b.vel.x, b.vel.z), cap = TUNE.groundSpeed * TUNE.rampSlow;
+    if (sp > cap) { const k = Math.max(cap, sp - TUNE.rampDrag * h) / sp; b.vel.x *= k; b.vel.z *= k; }
+  }
 
   // --- a Dash (or a dash-strike) smashes a cracked wall it runs into, and carries straight on; so does the
   //     speed a dash or a kill leaves you with, if you hit the wall before it fades ---

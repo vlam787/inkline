@@ -37,8 +37,9 @@ test('it fires what the ghost did, once each: dash, jump, land, strike, kill', (
   assert.equal(last.done, true);
 });
 
-test('the view looks a little up when rising and down when falling', () => {
-  const rp = createReplay(ghost());
+test('an older replay (no pitch saved) looks a little up when rising and down when falling', () => {
+  const g = ghost(), old = { ...g, v: 2, stride: 7, f: g.f.filter((_, i) => i % 8 !== 7) };
+  const rp = createReplay(old);
   run(rp, 1.6); const up = stepReplay(rp, 1 / 60).pitch;
   run(rp, 0.3); const down = stepReplay(rp, 1 / 60).pitch;
   assert.ok(up > 0.02 && down < -0.02, `${up} ${down}`);
@@ -137,4 +138,21 @@ test('an older replay hooks the ring the runner caught', () => {
   const r = tapRun(look(15), { anchors: [{ id: 'r', pos: [5, 7, -32] }] });
   assert.deepEqual([r.point.x, r.point.y, r.point.z], [5, 7, -32]);
   assert.ok(r.miss < 0.01, `${r.miss.toFixed(2)} m out`);
+});
+
+test('a replay looks exactly where the runner looked: up, down and round, from the recording', () => {
+  const rec = createRecorder();
+  // looking hard left and down while running straight north: nothing about the movement says so
+  for (let i = 0; i <= 60; i++) recordGhost(rec, i / GHOST_HZ, i / GHOST_HZ, { x: 0, y: 0.9, z: -i * 0.3 }, 1.2 + i * 0.01, GF.ground, -0.6 + i * 0.01);
+  const g = parseGhost(JSON.parse(JSON.stringify(finishGhost(rec, 2))));
+  assert.equal(g.stride, 8);
+  const rp = createReplay(g);
+  let s; for (let t = 0; t < 1; t += 1 / 60) s = stepReplay(rp, 1 / 60);
+  const k = rp.t * GHOST_HZ;
+  assert.ok(Math.abs(s.yaw - (1.2 + k * 0.01)) < 0.02, `yaw ${s.yaw}`);
+  assert.ok(Math.abs(s.pitch - (-0.6 + k * 0.01)) < 0.02, `pitch ${s.pitch}`);
+  // an older replay (no pitch saved) still plays, with the pitch worked out from its movement
+  const old = parseGhost({ v: 2, time: 2, f: g.f.filter((_, i) => i % 8 !== 7) });
+  assert.equal(old.stride, 7); const r2 = createReplay(old); let o; for (let t = 0; t < 0.5; t += 1 / 60) o = stepReplay(r2, 1 / 60);
+  assert.ok(Math.abs(o.pitch) < 0.2);
 });

@@ -205,6 +205,7 @@ export function recentre(l) {
   for (const e of l.enemies) e.pos[0] += dx;
   for (const a of l.anchors) a.pos[0] += dx;
   l.gate.min[0] += dx; l.gate.max[0] += dx; l.spawn[0] += dx;
+  for (const r of l.ramps || []) for (const c of r.corners) c[0] += dx;
   for (const r of [...l.route, ...l.shortcuts.flatMap(c => c.steps)]) { sx(r.to); sx(r.slam); sx(r.dashFrom); sx(r.dashTo); sx(r.hook); }
 }
 const STAGES = STAGE_DEFS.map((d, i) => {

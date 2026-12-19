@@ -7,10 +7,11 @@ import { TUNE } from './config.js';
 // Every piece also appends the steps of its intended route (for the route-test bot), in world coordinates.
 const HY = TUNE.bodyHalf.y;
 const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];   // N E S W as (x, z)
+const RAMP_SLICE = 0.1;   // m each ramp slice rises
 
 export function course(prefix) {
   let n = 0;
-  const L = { blocks: [], enemies: [], anchors: [], route: [], shortcuts: [] };
+  const L = { blocks: [], enemies: [], anchors: [], route: [], shortcuts: [], ramps: [] };
   const c = { x: 0, z: 4, top: 0, d: 0, lastLen: 0 };
   const fw = () => DIRS[c.d], rt = () => DIRS[(c.d + 1) % 4];
   /** world (x, z) of the point `a` ahead of the cursor and `b` to its right */
@@ -48,15 +49,17 @@ export function course(prefix) {
       advance(size / 2); c.d = (c.d + (side === 'left' ? 3 : 1)) % 4; advance(size / 2);
       c.top = top; c.lastLen = size; return C;
     },
-    /** steps climbing `rise` over `len`; at 0.3 m a step you run straight up them, taller ones need jumps */
-    stairs(len, rise, { w = 4, step = 0.3, blots = [] } = {}) {
-      const k = Math.max(1, Math.ceil(Math.abs(rise) / step)), dep = len / k, top0 = c.top;
-      for (let i = 0; i < k; i++) rect(i * dep, (i + 1) * dep, -w, w, top0 + rise * (i + 1) / k - 1, top0 + rise * (i + 1) / k);
-      for (const [f, b = 0] of blots) {
-        const i = Math.min(k - 1, Math.floor(f * k));
-        L.route.push({ kill: enemy('blot', len * f, b, on(top0 + rise * (i + 1) / k)) });
+    /** a ramp climbing `rise` over `len`. For the physics it is a run of thin slices (each a small rise you glide
+     *  up), tagged with the way up so running up it can bleed your speed; the view draws it as one smooth slope. */
+    ramp(len, rise, { w = 4, blots = [] } = {}) {
+      const k = Math.max(1, Math.ceil(Math.abs(rise) / RAMP_SLICE)), dep = len / k, top0 = c.top, id = `${prefix}ramp${L.ramps.length}`;
+      const [fx, fz] = fw(), up = rise >= 0 ? [fx, fz] : [-fx, -fz];
+      for (let i = 0; i < k; i++) {
+        const s = rect(i * dep, (i + 1) * dep, -w, w, top0 + rise * (i + 1) / k - 1, top0 + rise * (i + 1) / k);
+        s.ramp = id; s.rampDir = up.map(v => v + 0);   // + 0: no -0
       }
-      if (Math.abs(rise) / k > 0.35) for (let i = 0; i < k; i++) L.route.push({ to: pt((i + 0.6) * dep, 0, on(top0 + rise * (i + 1) / k)) });
+      L.ramps.push({ id, corners: [at(0, -w), at(0, w), at(len, w), at(len, -w)], y0: top0, y1: top0 + rise });
+      for (const [f, b = 0] of blots) L.route.push({ kill: enemy('blot', len * f, b, on(top0 + rise * Math.min(k, Math.floor(f * k) + 1) / k)) });
       advance(len); c.top = top0 + rise; c.lastLen = len; return C;
     },
     /** a face that needs a jump plus a mantle (rise up to ~3.5) or an Up Stroke (more) */
@@ -152,9 +155,9 @@ export function course(prefix) {
       if (crown) crown(C, { side, size, sgn, top: startTop + total + towerExtra });
       for (let k = 0; k < sides; k++) {
         const bl = blots.length ? blots[k % blots.length] : [];
-        // going up: small steps you run straight up. Going down: a flat run, then drop onto the next corner
+        // going up: a ramp. Going down: a flat run, then drop onto the next corner
         // (running down steps at speed launches you off every edge, and in the air you can't steer)
-        if (rise >= 0) { C.stairs(side, rise, { blots: bl }); C.turn(turn, { size }); }
+        if (rise >= 0) { C.ramp(side, rise, { blots: bl }); C.turn(turn, { size }); }
         else { C.pad(side, { blots: bl }); C.turn(turn, { size, top: c.top + rise }); }
       }
       return C;

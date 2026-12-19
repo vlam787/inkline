@@ -62,8 +62,8 @@ const PRACTICE = [
 
 const CHALLENGES = [
   P('pz-ascent', 'Ascent', 0, 7.5, { dash: 0, strike: 3, grapple: 1 },
-    'No Dash, and only one hook for two rings: pick the ring that matters. Three strikes carry you up the rising blots; stairs and a ledge do the rest.',
-    C => C.pad(14).chain(3, 9, 1.5).turn('left').stairs(14, 3).ledge(3, 12).turn('right').rings(2, 16, 7, 16, 4).gate()),
+    'No Dash, and only one hook for two rings: pick the ring that matters. Three strikes carry you up the rising blots; a ramp and a ledge do the rest.',
+    C => C.pad(14).chain(3, 9, 1.5).turn('left').ramp(14, 3).ledge(3, 12).turn('right').rings(2, 16, 7, 16, 4).gate()),
   P('pz-corkscrew', 'Corkscrew', 2, 10.7, { grapple: 0, dash: 1, strike: 2 },
     'No hook, and one Dash for two gaps that both look like they need it. Climb the corkscrew and keep its speed.',
     C => C.pad(12).spiral(1, { side: 14, rise: 2 }).dashGap(19, 10).turn('left').chain(2, 9, 1.5).dashGap(19, 12).gate()),
@@ -75,10 +75,10 @@ const CHALLENGES = [
     C => C.pad(12).drop(16, 3).turn('left').crack(16).chain(2, 9, 1).turn('right').drop(14, 2).gate()),
   P('pz-switchback', 'Switchback', 0, 9.5, { grapple: 0, dash: 0, strike: 1 },
     'No hook, no Dash, one strike. Climb, double back, climb again, and save the strike for the last gap.',
-    C => C.pad(12).stairs(12, 3).uturn('left', { width: 10, leg: 16 }).stairs(12, 3).uturn('right').blotGap(12, 2).gate()),
+    C => C.pad(12).ramp(12, 3).uturn('left', { width: 10, leg: 16 }).ramp(12, 3).uturn('right').blotGap(12, 2).gate()),
   P('pz-shells-on-high', 'Shells on High', 0, 8.3, { dash: 0, grapple: 0, strike: 2 },
     'Shells only break from above, and they sit on the high ground. Two strikes, for the blots between them.',
-    C => C.pad(14).ledge(3, 14).carapace(0.6).turn('left').stairs(10, 2).pad(16).carapace(0.5).chain(2, 9, 1.5).pad(14).carapace(0.6).gate()),
+    C => C.pad(14).ledge(3, 14).carapace(0.6).turn('left').ramp(10, 2).pad(16).carapace(0.5).chain(2, 9, 1.5).pad(14).carapace(0.6).gate()),
   P('pz-glass-house', 'Glass House', 0, 13.0, { dash: 0, grapple: 0, deflect: 3, strike: 2 },
     'Three mirrors, three deflects: let each turret fire, then send the shot back. Waste one and you are stuck.',
     C => C.pad(24).mirror(10, 0, 0).pad(20).mirror(10, 3, 2).pad(20).turn('left').ledge(3, 14).chain(2, 9, 1.5).pad(20).mirror(10, -3, 3).pad(20).gate()),

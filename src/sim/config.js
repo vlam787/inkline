@@ -58,6 +58,8 @@ export const TUNE = {
   groundAccel: 130,
   airAccel: 60,
   friction: 8,            // how fast speed above a run bleeds off on the ground
+  rampSlow: 0.7,          // running up a ramp (not dashing), your speed bleeds down to this much of a run
+  rampDrag: 30,           // m/s per s it bleeds at
   bodyHalf: { x: 0.3, y: 0.9, z: 0.3 },
   step: 1 / 120,
   maxFrame: 1 / 20,

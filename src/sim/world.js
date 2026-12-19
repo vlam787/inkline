@@ -15,7 +15,7 @@ function build(world) {
   const l = world.level;
   // keep the same block objects across restarts so anything bound to them (the view) stays valid
   if (world.blocks && world.blocksOf === l) for (const b of world.blocks) { delete b.broken; b.crack = 0; }
-  else world.blocks = l.blocks.map(b => ({ id: b.id, kind: b.kind, min: [...b.min], max: [...b.max] }));   // movers get placed by initSurvival
+  else world.blocks = l.blocks.map(b => ({ id: b.id, kind: b.kind, min: [...b.min], max: [...b.max], ...(b.ramp ? { ramp: b.ramp, rampDir: b.rampDir } : {}) }));   // movers get placed by initSurvival
   world.blocksOf = l;
   world.enemies = l.enemies.map((d, i) => createEnemy(d, `e${i}`));
   world.anchors = (l.anchors || []).map(a => ({ id: a.id, pos: { x: a.pos[0], y: a.pos[1], z: a.pos[2] } }));
@@ -124,7 +124,7 @@ export function stepWorld(world, input, frameDt) {
       if (e.type === 'airJump') gf |= GF.airJump;
       if (e.type === 'grapple' && e.point) { gf |= GF.hook | GF.grapple; world.rec.hooks.push(world.elapsed, e.point.x, e.point.y, e.point.z); }
     }
-    recordGhost(world.rec, world.elapsed, world.time, pos, Math.atan2(fw.x, fw.z), gf);
+    recordGhost(world.rec, world.elapsed, world.time, pos, Math.atan2(fw.x, fw.z), gf, Math.asin(Math.max(-1, Math.min(1, fw.y || 0))));
     const bv = world.player.body.vel;
     evs.push(...updateStyle(world.style, evs, Math.hypot(bv.x, bv.z), h));
     world.projectiles.push(...updateEnemies(world.enemies, pos, world.blocks, h));
@@ -150,7 +150,7 @@ export function stepWorld(world, input, frameDt) {
         const medal = medalFor(world.time, world.level.medals);
         const improved = saveBest(world.level.id, world.time, medal, world.storage);
         if (improved || !world.best || world.time < world.best.time) world.best = { time: world.time, medal };
-        world.rec.next = 0; recordGhost(world.rec, world.elapsed, world.time, pos, Math.atan2(stepIn.forward.x, stepIn.forward.z), GF.ground);   // always end the ghost at the gate
+        world.rec.next = 0; recordGhost(world.rec, world.elapsed, world.time, pos, Math.atan2(stepIn.forward.x, stepIn.forward.z), GF.ground, Math.asin(Math.max(-1, Math.min(1, stepIn.forward.y || 0))));   // always end the ghost at the gate
         const ghost = finishGhost(world.rec, world.time);
         if (saveGhost(world.level.id, ghost, world.storage)) world.ghost = loadGhost(world.level.id, world.storage);
         else if (!world.storage && (!world.ghost || ghost.time < world.ghost.time)) world.ghost = ghost;   // no storage: keep it for this session

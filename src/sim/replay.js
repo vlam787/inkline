@@ -90,7 +90,9 @@ export function stepReplay(rp, dt) {
   // look where you are going: a little up when rising, down when falling, more for a slam
   const hs = Math.hypot(vel.x, vel.z);
   const want = (s.flags & GF.slam) ? -0.55 : clamp(Math.atan2(vel.y, Math.max(6, hs)) * 0.7, -0.45, 0.4);
-  if (step > 0) rp.pitch += (want - rp.pitch) * Math.min(1, step * 8);
+  // a replay saved with the runner's own pitch looks exactly where they looked; older ones work it out from the movement
+  if (s.pitch !== null && s.pitch !== undefined) rp.pitch = s.pitch;
+  else if (step > 0) rp.pitch += (want - rp.pitch) * Math.min(1, step * 8);
   if (rp.hook && !(s.flags & GF.grapple) && rp.t > rp.hookUntil) rp.hook = null;
   return { x: s.x, y: s.y, z: s.z, yaw: s.yaw, pitch: rp.pitch, vel, flags: s.flags, clock: s.clock, events, done: s.done, hook: rp.hook };
 }

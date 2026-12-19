@@ -1,5 +1,5 @@
 // Ghost runs: your best run on each level, recorded and replayed next to you.
-// v2 samples are [elapsed, clock, x, y, z, yaw, flags] at GHOST_HZ (v1 ghosts had no yaw/flags).
+// v3 samples are [elapsed, clock, x, y, z, yaw, flags, pitch] at GHOST_HZ (v2 had no pitch, v1 no yaw/flags either).
 // `elapsed` is real run time (for playback); `clock` is the timer you see (bonus kills take time off it).
 export const GHOST_HZ = 30;
 /** what the runner was doing; kill/bonus are "happened since the last sample" */
@@ -10,16 +10,16 @@ const STICKY = GF.kill | GF.bonus | GF.airJump | GF.hook;   // hook: "the hook c
 // hooks: where each grapple caught, [elapsed, x, y, z, ...], so a replay can draw the rope
 export function createRecorder() { return { f: [], next: 0, pend: 0, hooks: [] }; }
 
-export function recordGhost(rec, elapsed, clock, pos, yaw = 0, flags = 0) {
+export function recordGhost(rec, elapsed, clock, pos, yaw = 0, flags = 0, pitch = 0) {
   rec.pend |= flags & STICKY;
   if (elapsed + 1e-9 < rec.next) return;
-  rec.f.push(r2(elapsed), r2(clock), r2(pos.x), r2(pos.y), r2(pos.z), r2(yaw), (flags & ~STICKY) | rec.pend);
+  rec.f.push(r2(elapsed), r2(clock), r2(pos.x), r2(pos.y), r2(pos.z), r2(yaw), (flags & ~STICKY) | rec.pend, r2(pitch));
   rec.pend = 0;
   rec.next += 1 / GHOST_HZ;
 }
 
 /** Freeze a recording into a ghost (call on finish, with the final clock time). */
-export function finishGhost(rec, time) { return { v: 2, time, stride: 7, n: rec.f.length / 7, f: rec.f.slice(), hooks: (rec.hooks || []).map(r2) }; }
+export function finishGhost(rec, time) { return { v: 3, time, stride: 8, n: rec.f.length / 8, f: rec.f.slice(), hooks: (rec.hooks || []).map(r2) }; }
 
 const S = (g, i, k) => (k < g.stride ? g.f[i * g.stride + k] : 0);
 const angLerp = (a, b, t) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * t; };
@@ -27,7 +27,7 @@ const angLerp = (a, b, t) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.
 /** Where the ghost is `elapsed` seconds into its run, which way it faces, and what it was doing (sample index i). */
 export function ghostAt(g, elapsed) {
   const n = g.n;
-  if (elapsed >= S(g, n - 1, 0)) return { x: S(g, n - 1, 2), y: S(g, n - 1, 3), z: S(g, n - 1, 4), yaw: S(g, n - 1, 5), flags: S(g, n - 1, 6), clock: g.stride > 1 ? S(g, n - 1, 1) : S(g, n - 1, 0), i: n - 1, done: true };
+  if (elapsed >= S(g, n - 1, 0)) return { x: S(g, n - 1, 2), y: S(g, n - 1, 3), z: S(g, n - 1, 4), yaw: S(g, n - 1, 5), pitch: g.stride >= 8 ? S(g, n - 1, 7) : null, flags: S(g, n - 1, 6), clock: g.stride > 1 ? S(g, n - 1, 1) : S(g, n - 1, 0), i: n - 1, done: true };
   let i = Math.max(0, Math.min(n - 2, Math.floor(elapsed * GHOST_HZ)));
   while (i > 0 && S(g, i, 0) > elapsed) i--;
   while (i < n - 2 && S(g, i + 1, 0) <= elapsed) i++;
@@ -35,7 +35,7 @@ export function ghostAt(g, elapsed) {
   const L = k => S(g, i, k) + (S(g, i + 1, k) - S(g, i, k)) * a;
   // the clock (what the timer showed): it jumps back on a bonus kill, so take the earlier sample's and run it on, never lerp across a jump
   const clock = S(g, i, 1) + Math.max(0, Math.min(elapsed - t0, S(g, i + 1, 1) - S(g, i, 1)));
-  return { x: L(2), y: L(3), z: L(4), yaw: angLerp(S(g, i, 5), S(g, i + 1, 5), a), flags: S(g, i, 6), clock, i, done: false };
+  return { x: L(2), y: L(3), z: L(4), yaw: angLerp(S(g, i, 5), S(g, i + 1, 5), a), pitch: g.stride >= 8 ? L(7) : null, flags: S(g, i, 6), clock, i, done: false };
 }
 /** Flags of sample i (for scanning events between two playback points). */
 export const ghostFlags = (g, i) => S(g, i, 6);
@@ -63,7 +63,7 @@ export const GHOST_MAX_SAMPLES = GHOST_HZ * 600;
 /** Check a stored or downloaded ghost ({v, time, f}) and make it ready to play; null if malformed. */
 export function parseGhost(g) {
   if (!g || typeof g !== 'object' || !Array.isArray(g.f) || typeof g.time !== 'number' || !Number.isFinite(g.time)) return null;
-  const stride = g.v === 2 ? 7 : g.v === 1 ? 5 : 0;
+  const stride = g.v === 3 ? 8 : g.v === 2 ? 7 : g.v === 1 ? 5 : 0;
   if (!stride || g.f.length < stride * 2 || g.f.length > stride * GHOST_MAX_SAMPLES) return null;
   if (!g.f.every(x => typeof x === 'number' && Number.isFinite(x))) return null;
   // hook points are optional (older replays have none); a malformed list is dropped, not the whole ghost

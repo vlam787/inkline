@@ -115,6 +115,36 @@ function inkEdges(min, max) {
   const g = new LineSegmentsGeometry(); g.setPositions(pos); return g;
 }
 
+/** a ramp as one solid wedge: a smooth slope from its low edge (y0) to its high edge (y1), 1 m thick below,
+ *  with ink outlines like every other block. corners: [low-left, low-right, high-right, high-left] as [x, z]. */
+function rampMesh(r, M) {
+  const [a, b, c, d] = r.corners, lo = Math.min(r.y0, r.y1) - 1, ys = [r.y0, r.y0, r.y1, r.y1];
+  const T = [a, b, c, d].map((q, i) => [q[0], ys[i], q[1]]), B = [a, b, c, d].map(q => [q[0], lo, q[1]]);
+  const pos = [], quad = (p, q, r2, s2) => pos.push(...p, ...q, ...r2, ...p, ...r2, ...s2);
+  quad(T[0], T[3], T[2], T[1]); quad(B[0], B[1], B[2], B[3]);                    // slope, underside
+  quad(B[0], T[0], T[1], B[1]); quad(B[2], T[2], T[3], B[3]);                    // low end, high end
+  quad(B[1], T[1], T[2], B[2]); quad(B[3], T[3], T[0], B[0]);                    // the two sides
+  let geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.computeVertexNormals();
+  // faces wound either way round depending on which way the ramp runs: make every normal point outward
+  const P = geo.attributes.position, N = geo.attributes.normal, cx = (a[0] + c[0]) / 2, cz = (a[1] + c[1]) / 2, cy = (lo + Math.max(r.y0, r.y1)) / 2;
+  for (let f = 0; f < P.count; f += 3) {
+    const mx = (P.getX(f) + P.getX(f + 1) + P.getX(f + 2)) / 3 - cx, my = (P.getY(f) + P.getY(f + 1) + P.getY(f + 2)) / 3 - cy, mz = (P.getZ(f) + P.getZ(f + 1) + P.getZ(f + 2)) / 3 - cz;
+    if (N.getX(f) * mx + N.getY(f) * my + N.getZ(f) * mz < 0) {
+      for (let k = 0; k < 3; k++) N.setXYZ(f + k, -N.getX(f + k), -N.getY(f + k), -N.getZ(f + k));
+      const x1 = P.getX(f + 1), y1 = P.getY(f + 1), z1 = P.getZ(f + 1);
+      P.setXYZ(f + 1, P.getX(f + 2), P.getY(f + 2), P.getZ(f + 2)); P.setXYZ(f + 2, x1, y1, z1);
+    }
+  }
+  geo.setAttribute('aTop', new THREE.Float32BufferAttribute(new Array(P.count).fill(Math.max(r.y0, r.y1)), 1));
+  const mesh = new THREE.Mesh(geo, M.block);
+  const E = [[T[0], T[1]], [T[1], T[2]], [T[2], T[3]], [T[3], T[0]], [B[0], B[1]], [B[1], B[2]], [B[2], B[3]], [B[3], B[0]], [T[0], B[0]], [T[1], B[1]], [T[2], B[2]], [T[3], B[3]]];
+  const lp = [];
+  for (const [A, Bq] of E) { const dd = [Bq[0] - A[0], Bq[1] - A[1], Bq[2] - A[2]], L = Math.hypot(...dd) || 1, o = Math.min(0.08, L * 0.02); lp.push(A[0] - dd[0] / L * o, A[1] - dd[1] / L * o, A[2] - dd[2] / L * o, Bq[0] + dd[0] / L * o, Bq[1] + dd[1] / L * o, Bq[2] + dd[2] / L * o); }
+  const lg = new LineSegmentsGeometry(); lg.setPositions(lp);
+  return { mesh, lines: new LineSegments2(lg, M.line) };
+}
+
 /** the outline of a shield plate (an open cone slice, top radius rt, bottom rb, height h), as fat-line segments */
 function plateRim(rt, rb, h, t0, tl) {
   const pt = (r, y, t) => [r * Math.sin(t), y, r * Math.cos(t)], pos = [], n = 16;
@@ -476,7 +506,7 @@ export function createScene(canvas) {
   function build(world) {
     clear(); level = world.level;
     world.blocks.forEach(b => {
-      if (b.kind === 'kill') return;
+      if (b.kind === 'kill' || b.ramp) return;   // a ramp's slices are drawn as one slope, below
       const sz = [0, 1, 2].map(k => b.max[k] - b.min[k]);
       const geo = new THREE.BoxGeometry(...sz);
       geo.setAttribute('aTop', new THREE.Float32BufferAttribute(new Array(geo.attributes.position.count).fill(b.max[1]), 1));
@@ -486,6 +516,7 @@ export function createScene(canvas) {
       dyn.add(mesh, lines);
       blockViews.push({ b, mesh, lines, c0: mesh.position.clone() });
     });
+    for (const r of level.ramps || []) { const { mesh, lines } = rampMesh(r, M); dyn.add(mesh, lines); }
     world.enemies.forEach(e => {
       const g = makeEnemy(e.type, M); dyn.add(g); enemyViews.set(e.id, g);
       if (e.bonus) {   // optional bonus target: a pale gold double ring you can read from far away

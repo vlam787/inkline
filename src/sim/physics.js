@@ -14,6 +14,7 @@ function overlaps(p, b) {
          p.z + H.z > b.min[2] + EPS && p.z - H.z < b.max[2] - EPS;
 }
 
+const RAMP_SNAP = 0.3;  // m: running down a ramp, the next slice this far below still holds you
 const STEP_UP = 0.35; // ledge assist: edges this far above the feet are stepped onto, not walls
 function stepUp(body, b, blocks) {
   const rise = b.max[1] - (body.pos.y - H.y);
@@ -61,6 +62,17 @@ export function stepBody(body, blocks, h) {
       else { res.hitWall = true; res.wallBlock = b; }
     }
   }
+  // running down a ramp: stay on it instead of dropping off every slice (and landing on the next), and onto the floor at its foot
+  if (!body.onGround && wasGround && body.vel.y <= 0 && body.groundWasRamp) {
+    const foot = body.pos.y - H.y;
+    let best = null;
+    for (const b of blocks) {
+      if (b.kind === 'kill' || b.broken || body.pos.x + H.x <= b.min[0] || body.pos.x - H.x >= b.max[0] || body.pos.z + H.z <= b.min[2] || body.pos.z - H.z >= b.max[2]) continue;
+      if (b.max[1] <= foot + 1e-6 && foot - b.max[1] <= RAMP_SNAP && (!best || b.max[1] > best.max[1])) best = b;
+    }
+    if (best) { body.pos.y = best.max[1] + H.y; body.vel.y = 0; body.onGround = true; body.groundBlock = best; }
+  }
+  body.groundWasRamp = !!body.groundBlock?.ramp;
   for (const b of blocks) if (b.kind === 'kill' && !b.broken && overlaps(body.pos, b)) res.touchedKill = true;
   if (body.onGround) { res.landed = !wasGround; body.sinceGround = 0; } else body.sinceGround += h;
   return res;
