@@ -18,7 +18,11 @@ export function createFpCam(camera, opts = { fov: 90, speedFov: true, headBob: 0
   let punch = 0, rushT = 0, t = 0;
 
   return {
-    reset() { dip.x = dip.v = roll.x = roll.v = 0; punch = 0; },
+    // a restart starts from rest: the speed view (wide FOV, rush, buzz) and the head bob drop at once, nothing carries over
+    reset() {
+      dip.x = dip.v = roll.x = roll.v = 0; punch = 0; rushT = 0; speedK = 0; bobAmp = 0;
+      fov.x = opts.fov; fov.v = 0; camera.fov = opts.fov; camera.updateProjectionMatrix();
+    },
     onEvent(e, world) {
       if (e.type === 'land') dip.v -= Math.min(6, 1 + Math.abs(world.player.body.vel.y) * 0.1) * 1.2;
       if (e.type === 'slamLand') dip.v -= 9;
