@@ -113,8 +113,14 @@ export function stepRun(run, input, t, dt) {
   if (input.slamPressed || input.deflectPressed) take(n => n.type === 'slam', input.slamPressed ? 'slam' : 'deflect');
   const H = run.holding;
   if (H) {
-    if (t >= H.t + H.dur - 0.04) { run.holding = null; run.score += 150; out.push({ type: 'holdDone', note: H }); }
-    else if (!input.strikeHeld && t > H.t + 0.08) { run.holding = null; run.combo = 0; hurt('drop'); out.push({ type: 'holdDrop', note: H }); }
+    // done at its end however long you keep holding after; letting go in the last stretch counts too
+    const end = H.t + H.dur, grace = Math.max(0.15, H.dur * 0.25);
+    const done = () => { run.holding = null; run.score += 150; out.push({ type: 'holdDone', note: H }); };
+    if (t >= end) done();
+    else if (!input.strikeHeld && t > H.t + 0.08) {
+      if (t >= end - grace) done();
+      else { run.holding = null; run.combo = 0; hurt('drop'); out.push({ type: 'holdDrop', note: H }); }
+    }
   }
   // notes gone by: misses; barriers reaching you: a bump, or a dodge
   for (const n of run.notes) {

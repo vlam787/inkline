@@ -9,7 +9,7 @@ import { LOOK } from '../theme.js';
 
 const SPEED = 16;          // m/s forward: how far apart notes are on the road per second
 const AHEAD = 4;           // s of notes shown ahead
-const EYE = 1.6;
+const EYE = 5.2;          // up above the road, looking down it, so the notes coming are easy to read
 const PAPER = LOOK.col.fog, INK = LOOK.col.ink;   // the theme's colours, like the rest of the game
 const NAMES = { perfect: 'PERFECT', great: 'GREAT', good: 'GOOD' };
 
@@ -196,9 +196,9 @@ export function createCadence({ input, music, audio, storage, onExit }) {
     const sx = shake ? (Math.random() - 0.5) * shake * 0.6 : 0, sy = shake ? (Math.random() - 0.5) * shake * 0.4 : 0;
     dashT = Math.max(0, dashT - dt);
     const lunge = dashT > 0 ? Math.sin((1 - dashT / 0.3) * Math.PI) * 1.2 : 0;   // a dash lurches you forward through the wall
-    camera.position.set(run.x * 0.92 + sx, EYE + hop + sy, zNow + 4 - lunge);
+    camera.position.set(run.x * 0.5 + sx, EYE + hop * 0.6 + sy, zNow + 6.5 - lunge);
     camera.fov = 70 + lunge * 8; camera.updateProjectionMatrix();
-    camera.rotation.set(-0.12 - hop * 0.03, 0, -(inp.move?.x || 0) * 0.05);
+    camera.rotation.set(-0.46 - hop * 0.02, 0, (laneX(run.lane) - run.x) * 0.015);
     road.position.z = zNow;
     // the hit line sits where notes are due; a lane's pad glows as its note comes into reach, brightest right on time
     hitLine.position.z = zNow;

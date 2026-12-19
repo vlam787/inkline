@@ -125,6 +125,9 @@ test('a hold has to be held to its end', () => {
   const play = (until, key = 'strike') => { const run = createRun(c), evs = []; for (let t = 0; t < 3; t += 1 / 240) evs.push(...stepRun(run, idle({ [`${key}Pressed`]: Math.abs(t - 1) < 1 / 480, [`${key}Held`]: t >= 1 - 1 / 480 && t < until }), t, 1 / 240)); return evs; };
   assert.ok(play(2.1).some(e => e.type === 'holdDone'));
   assert.ok(play(1.4).some(e => e.type === 'holdDrop'));
+  // holding well past the end is fine, and so is letting go just before it
+  const long = play(2.9); assert.equal(long.filter(e => e.type === 'holdDone').length, 1); assert.ok(!long.some(e => e.type === 'holdDrop'));
+  assert.ok(play(1.88).some(e => e.type === 'holdDone'), 'a slightly early release still counts');
   // the hook no longer plays any part
   assert.ok(!play(2.1, 'grapple').some(e => e.type === 'judge' || e.type === 'holdDone'));
 });
