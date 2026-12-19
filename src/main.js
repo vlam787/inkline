@@ -25,6 +25,7 @@ import { createCustomUI } from './view/customui.js';
 import { LOOK, needsReload } from './theme.js';
 import { createCadenceRings, createCadenceHud, showCadenceList } from './view/cadenceview.js';
 import { makeCadenceLevel } from './sim/cadence.js';
+import { createWalletUI } from './view/walletui.js';
 import { createModeTabs } from './view/modeui.js';
 import { movesetOf } from './movesets.js';
 import { createReplay, stepReplay, enemyCutAt, ghostEndTime, REPLAY_SPEEDS } from './sim/replay.js';
@@ -169,6 +170,8 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     try { document.exitPointerLock(); } catch { /* not locked */ }
   }
   const again = () => (world.cad ? playCadence(world.cad.C.track) : begin(world.index));
+  // daily login rewards and the inventory (top right of the menu)
+  const walletUI = createWalletUI({ storage });
   // the controls list on the menu shows your keys
   function showBinds() {
     for (const el of document.querySelectorAll('kbd[data-act]')) el.textContent = bindLabel(binds, el.dataset.act);
@@ -323,6 +326,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   input.onEscape(() => { if (mode === 'play' && !world.storm?.picking && !cadHud.howOpen) showPause(); });
   function openMenu() {
     cadHud.hide();
+    walletUI.menuOpened();
     mode = 'menu'; introFor = -1; hidePuzzleIntro(); hidePick();
     music.setMode('menu');
     hud.show('results', false); hud.show('pause', false);

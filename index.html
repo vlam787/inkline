@@ -158,6 +158,15 @@ button.small{font:600 12px "JetBrains Mono",monospace;padding:4px 10px;min-heigh
 .rules{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0}.rule{font:700 11px "JetBrains Mono",monospace;letter-spacing:1px;text-transform:uppercase;padding:3px 7px;border:1.5px solid var(--ink);background:var(--paper)}.rule.no{border-color:var(--red);color:var(--red);text-decoration:line-through}
 #ruleStrip{position:absolute;left:50%;top:86px;transform:translateX(-50%);justify-content:center}
 .rule.hot{background:var(--ink);color:var(--paper)}
+#resBars{position:absolute;left:24px;top:50%;transform:translateY(-50%);display:grid;gap:7px;background:color-mix(in srgb,var(--paper) 88%,transparent);border:1.5px solid var(--ink);box-shadow:3px 3px 0 var(--red);padding:10px 12px;pointer-events:none}
+#resBars .rb{display:grid;grid-template-columns:62px 120px 44px;align-items:center;gap:8px;font:700 11px "JetBrains Mono",monospace;letter-spacing:1px;text-transform:uppercase}
+#resBars .rbN{text-align:right;font-variant-numeric:tabular-nums}
+#resBars .rbBar{height:12px;border:1.5px solid var(--ink);background:var(--paper);display:flex;gap:2px;padding:1px;box-sizing:border-box}
+#resBars .rbBar b{display:block;height:100%;background:var(--ink);transition:width .08s linear}
+#resBars .rbBar.pips i{flex:1;background:transparent;border:1px solid color-mix(in srgb,var(--ink) 35%,transparent)}
+#resBars .rbBar.pips i.on{background:var(--ink);border-color:var(--ink)}
+#resBars .rb.off{color:var(--red)}#resBars .rb.off .rbBar{border-color:var(--red)}#resBars .rb.off .rbBar b{background:var(--red)}
+body.cadenceOn #resBars{display:none!important}
 #blackout{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .8s;background:radial-gradient(circle at 50% 52%,transparent 0,transparent 14vmin,rgba(8,7,6,.82) 30vmin,rgba(8,7,6,.97) 60vmin)}
 #blackout.on{opacity:1}
 #cadence{position:fixed;inset:0;z-index:30;display:none;pointer-events:none;--flash:0}
@@ -197,6 +206,22 @@ body.cadenceOn #timer,body.cadenceOn #medalLine,body.cadenceOn #ghostDelta,body.
 .pzText{font:500 18px/1.45 "Oxanium",sans-serif;max-width:46ch}
 .overlay{position:fixed;inset:0;display:none;grid-template-columns:minmax(0,1fr);place-items:safe center;background:rgba(232,230,225,.72);backdrop-filter:blur(6px);pointer-events:auto;padding:16px;overflow:auto}
 .overlay.show{display:grid}
+.wallet{position:absolute;top:14px;right:16px;display:flex;gap:8px;align-items:center;z-index:2;font:700 14px "JetBrains Mono",monospace}
+.wallet .wItem{background:var(--paper);border:1.5px solid var(--ink);padding:5px 10px;font-variant-numeric:tabular-nums}
+.wallet .wItem:first-child{color:#b8860b}.wallet button{padding:5px 12px}
+.wallet #wBoxes:not(:empty){font-style:normal;background:var(--red);color:var(--paper);padding:0 5px;margin-left:4px}
+.wDaily{border-color:var(--red)!important;color:var(--red);animation:cdPulse 1.4s ease-in-out infinite}
+#daily,#inventory{z-index:40}
+.dyStrip{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin:16px 0}
+.dyDay{position:relative;border:1.5px solid var(--ink);padding:10px 6px;text-align:center;display:grid;gap:6px;font:600 12px "JetBrains Mono",monospace;background:var(--paper)}
+.dyDay .dyN{font:700 13px "Oxanium",sans-serif;letter-spacing:1px;text-transform:uppercase}
+.dyDay.today{border-color:var(--red);box-shadow:4px 4px 0 var(--red);transform:translateY(-3px)}
+.dyDay.done{opacity:.55}.dyTick{position:absolute;top:2px;right:6px;color:var(--red);font-weight:800}
+.dyGot{font:700 15px "Oxanium",sans-serif;color:var(--red);min-height:1.2em}
+.invTop{display:flex;gap:18px;font:700 18px "Oxanium",sans-serif;margin:8px 0 14px}
+.invBoxes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.invBox{border:1.5px solid var(--ink);padding:10px;display:grid;gap:4px;justify-items:start}
+.invIcon{font-size:28px;color:var(--red)}.invBoxes>.note{grid-column:1/-1}
 .card{position:relative;background:var(--paper);border:1.5px solid var(--ink);padding:30px 34px;max-width:780px;width:100%;text-align:left;box-shadow:10px 10px 0 var(--ink)}
 .card::before{content:"";position:absolute;left:-1.5px;top:-1.5px;width:42%;height:5px;background:var(--red)}
 .seal{position:absolute;top:24px;right:28px;font:700 11px "JetBrains Mono",monospace;letter-spacing:2px;color:var(--ink2)}
@@ -319,6 +344,7 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
   <div id="nowPlaying" aria-live="polite"></div>
   <div id="flash"></div>
   <div id="ruleStrip" class="rules" hidden></div>
+  <div id="resBars" hidden aria-label="Moves left"></div>
   <div id="blackout" aria-hidden="true"></div>
   <div id="cadence">
     <div class="cdTop"><span id="cdSong"></span><span class="devTag">in development</span></div>
@@ -350,8 +376,14 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
 <div id="film"><div id="grain"></div><div id="vignette"></div><div id="flicker"></div><div class="scratch"></div><div class="scratch"></div></div>
 <div id="iris"></div>
 <div id="menu" class="overlay">
+  <div id="wallet" class="wallet" aria-label="Your wallet">
+    <span class="wItem" title="Stars">★ <b id="wStars">0</b></span>
+    <span class="wItem" title="Coins">● <b id="wCoins">0</b></span>
+    <button id="wDaily" class="wDaily" hidden>Daily reward</button>
+    <button id="wInv">Inventory <i id="wBoxes"></i></button>
+  </div>
   <div class="card">
-    <div class="seal" aria-hidden="true">v4.20</div>
+    <div class="seal" aria-hidden="true">v4.21</div>
     <p class="presents">// SPEED · INK · KILL</p>
     <h1>INK<span>LINE</span></h1>
     <p class="sub">Kill to move. Move to kill. Every second counts.</p>
@@ -492,5 +524,20 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
   </div>
 </div>
 <script type="module" src="src/main.js"></script>
+<div id="daily" class="overlay"><div class="card">
+  <h2 id="dyTitle">Daily reward</h2>
+  <p class="note">Come back every day for the next reward. Miss a day and it starts again from day 1.</p>
+  <div id="dyStrip" class="dyStrip"></div>
+  <p id="dyGot" class="dyGot"></p>
+  <div class="row"><button id="dyClaim" class="primary">Claim</button><button id="dyClose">Close</button></div>
+</div></div>
+<div id="inventory" class="overlay"><div class="card">
+  <h2>Inventory <span class="devTag">work in progress</span></h2>
+  <div class="invTop"><span>★ <b id="invStars">0</b> stars</span><span>● <b id="invCoins">0</b> coins</span></div>
+  <h3>Loot boxes</h3>
+  <div id="invBoxes" class="invBoxes"></div>
+  <p class="note">Loot boxes can't be opened yet: what's inside is still being decided. Coins and stars will have uses soon.</p>
+  <div class="row"><button id="invClose">Close</button></div>
+</div></div>
 </body>
 </html>

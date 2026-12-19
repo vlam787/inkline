@@ -17,8 +17,10 @@ export const CAD = {
   edge: 0.62,                  // m: an enemy's edge (its ink body and outline)
   open: 4,                     // the ring starts this many times the edge
   leadBeats: 2, leadMin: 0.9,  // the ring takes 2 beats to close (at least 0.9 s)
-  reach: 7, reachY: 2.4,       // how far a slash reaches (and how far up or down)
-  cone: 80,                    // degrees either side of where you look (anything within 4 m counts)
+  reach: 15, reachY: 3,        // how far a slash reaches (and how far up or down)
+  ahead: 9,                    // m: on its beat a note is this far in front of you, so you hit it as you come up to it
+  spacing: 1, calmSpacing: 2, minGap: 0.5,   // beats between notes (busy parts, calm parts), and never closer than this (s)
+  cone: 100,                   // degrees either side of where you look: anything not behind you (round a corner too)
   judge: { perfect: 0.05, great: 0.1, good: 0.16, bad: 0.24 },
   hp: 100, hurt: { miss: 6, bad: 1, fall: 15 },
   low: 1.3,                    // m above the road: a slash note
@@ -170,9 +172,14 @@ export function makeCadenceLevel(track) {
   // the notes: one each, along the road where you will be on its beat. Orbs, slams and walls in the song are deflects; the rest are slashes
   const notes = [], enemies = [];
   let side = 1;
+  let lastT = -9;
   for (const n of chart.notes) {
+    // room to breathe: a beat between notes where the song is busy, two where it is calm
+    const e = chart.energies[Math.floor(n.t / (barT * 8))] ?? 0.5;
+    if (n.t - lastT < Math.max(CAD.minGap, beat * (e >= 0.7 ? CAD.spacing : CAD.calmSpacing)) - 1e-6) continue;
+    lastT = n.t;
     const kind = n.type === 'air' || n.type === 'slam' || n.type === 'barrier' ? 'deflect' : 'slash';
-    const at = pathAt({ segs }, sOfT(n.t));
+    const at = pathAt({ segs }, sOfT(n.t) + CAD.ahead);
     side = -side;
     const [rx, rz] = DIRS[(at.d + 1) % 4], off = kind === 'deflect' ? 0 : side * 0.9;
     const pos = [at.x + rx * off, at.top + (kind === 'deflect' ? CAD.orb : CAD.low), at.z + rz * off];

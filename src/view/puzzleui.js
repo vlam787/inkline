@@ -48,16 +48,45 @@ export function showPuzzleIntro(level, num, onStart) {
 export const puzzleIntroOpen = () => $('puzzleIntro').classList.contains('show');
 export const hidePuzzleIntro = () => $('puzzleIntro').classList.remove('show');
 
-/** the in-play strip: what each limited move has left */
-let last = '';
+// ---------- the resource bars: centre left, one row per move, a bar showing what it has left ----------
+// rows: [{ id, label, segs (pips, for counts) | fill (0..1, for cooldowns), text, off }]
+let barsKey = '';
+const BAR_MAX_PIPS = 10;
+export function drawResourceBars(rows) {
+  const box = $('resBars');
+  if (!rows) { if (barsKey) { box.replaceChildren(); box.hidden = true; barsKey = ''; } return; }
+  const key = rows.map(r => `${r.id}:${r.segs ?? 'f'}`).join();
+  if (key !== barsKey) {
+    barsKey = key; box.hidden = false; box.replaceChildren();
+    for (const r of rows) {
+      const row = el('div', 'rb'); row.dataset.id = r.id;
+      row.append(el('span', 'rbL', r.label));
+      const bar = el('span', r.segs !== undefined ? 'rbBar pips' : 'rbBar');
+      if (r.segs !== undefined) for (let i = 0; i < Math.min(BAR_MAX_PIPS, Math.max(1, r.segs)); i++) bar.append(el('i'));
+      else bar.append(el('b'));
+      row.append(bar, el('span', 'rbN'));
+      box.append(row);
+    }
+  }
+  rows.forEach((r, k) => {
+    const row = box.children[k];
+    row.classList.toggle('off', !!r.off);
+    row.querySelector('.rbN').textContent = r.text;
+    if (r.segs !== undefined) {
+      const pips = row.querySelectorAll('i'), per = Math.max(1, r.segs) / pips.length;
+      pips.forEach((p, i) => p.classList.toggle('on', r.left > i * per + 1e-9));
+    } else row.querySelector('b').style.width = `${Math.round(Math.max(0, Math.min(1, r.fill)) * 100)}%`;
+  });
+}
+
+/** a puzzle's limited moves, as bars */
 export function updateRuleStrip(world) {
-  const strip = $('ruleStrip'), rules = world?.level.puzzle?.rules;
-  if (!rules) { if (last) { strip.replaceChildren(); strip.hidden = true; last = ''; } return; }
-  const parts = MOVE_NAMES.filter(m => rules[m] !== undefined).map(m => [m, usesLeft(world, m)]);
-  const key = parts.map(p => p.join(':')).join();
-  if (key === last) return;
-  last = key; strip.hidden = false; strip.replaceChildren();
-  for (const [m, n] of parts) strip.append(el('span', `rule${n === 0 ? ' no' : ''}`, `${MOVE_LABEL[m]} ${n === 0 ? (rules[m] === 0 ? 'none' : 'used up') : n}`));
+  const rules = world?.level.puzzle?.rules;
+  if (!rules) { if (!world?.surv) drawResourceBars(null); return; }
+  drawResourceBars(MOVE_NAMES.filter(m => rules[m] !== undefined).map(m => {
+    const n = usesLeft(world, m);
+    return { id: m, label: MOVE_LABEL[m], segs: rules[m], left: n, text: rules[m] === 0 ? 'none' : `${n}/${rules[m]}`, off: n === 0 };
+  }));
 }
 
 // ---------- survival ----------
@@ -83,21 +112,24 @@ export function showArenaIntro(level, best, onStart) {
 let lastS = '';
 export function updateSurvivalStrip(world, SURV) {
   const strip = $('ruleStrip');
-  if (!world?.surv) { if (lastS) { strip.replaceChildren(); strip.hidden = true; lastS = ''; } return; }
+  if (!world?.surv) { if (lastS) { strip.replaceChildren(); strip.hidden = true; lastS = ''; drawResourceBars(null); } return; }
   const S = world.surv, P = world.player;
-  const hook = P.grapple ? `Hook ${Math.max(0, SURV.hookMax - S.hookT).toFixed(1)}s` : S.hookCd > 0 ? `Hook ${S.hookCd.toFixed(1)}s` : 'Hook ready';
-  const dash = `Dash ${Math.floor(P.ink)}/${SURV.dashCharges}`;
-  const slam = S.slamCd > 0 ? `Slam ${S.slamCd.toFixed(1)}s` : 'Slam ready';
-  const strike = S.strikeCd > 0 ? `Strike ${S.strikeCd.toFixed(1)}s` : 'Strike ready';
-  const deflect = S.deflectCd > 0 ? `Deflect ${S.deflectCd.toFixed(1)}s` : 'Deflect ready';
+  // the moves: a bar each, centre left (a cooldown bar fills back up; Dash shows its charges)
+  const cd = (id, label, left, max) => ({ id, label, fill: 1 - left / max, text: left > 0 ? `${left.toFixed(1)}s` : 'ready', off: left > 0 });
+  drawResourceBars([
+    cd('strike', 'Strike', S.strikeCd, SURV.strikeCooldown),
+    cd('deflect', 'Deflect', S.deflectCd, SURV.deflectCooldown),
+    cd('slam', 'Slam', S.slamCd, SURV.slamCooldown),
+    P.grapple ? { id: 'hook', label: 'Hook', fill: Math.max(0, 1 - S.hookT / SURV.hookMax), text: `${Math.max(0, SURV.hookMax - S.hookT).toFixed(1)}s`, off: false }
+      : cd('hook', 'Hook', S.hookCd, SURV.hookCooldown),
+    { id: 'dash', label: 'Dash', segs: SURV.dashCharges, left: Math.floor(P.ink + 1e-6), text: `${Math.floor(P.ink + 1e-6)}/${SURV.dashCharges}`, off: P.ink < 1 },
+  ]);
+  // the wave and kills stay up top
   const wave = S.rest > 0 ? `Wave ${S.wave + 1} in ${Math.ceil(S.rest)}` : `Wave ${S.wave}`;
   const kills = `Kills ${S.kills}`;
-  const key = wave + kills + strike + deflect + hook + dash + slam;
+  const key = wave + kills;
   if (key === lastS) return;
-  lastS = key; strip.hidden = false; strip.replaceChildren(
-    el('span', 'rule hot', wave), el('span', 'rule', kills),
-    el('span', `rule${S.strikeCd > 0 ? ' no' : ''}`, strike), el('span', `rule${S.deflectCd > 0 ? ' no' : ''}`, deflect),
-    el('span', `rule${S.slamCd > 0 ? ' no' : ''}`, slam), el('span', `rule${S.hookCd > 0 && !P.grapple ? ' no' : ''}`, hook), el('span', `rule${P.ink < 1 ? ' no' : ''}`, dash));
+  lastS = key; strip.hidden = false; strip.replaceChildren(el('span', 'rule hot', wave), el('span', 'rule', kills));
 }
 /** the results card, for a survival run */
 export function showSurvived(level, t, best, improved, wave = 0, kills = 0) {
