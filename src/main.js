@@ -2,6 +2,7 @@ import { createScene } from './view/scene.js';
 import { createFpCam } from './view/fpcam.js';
 import { createViewmodel } from './view/viewmodel.js';
 import { FINISH_STYLE } from './view/finishes.js';
+import { cardFinish } from './view/cardfx.js';
 import { createFilm } from './view/film.js';
 import { createFx } from './view/fx.js';
 import { createAudio } from './view/audio.js';
@@ -405,20 +406,8 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   function showFinish() {
     const hasNext = isPuzzle(world.index) ? world.index < LEVELS.length + PUZZLES.length - 1 : world.index < LEVELS.length - 1 && !ALL[world.index + 1].race && !world.level.race;
     hud.showResults(world.result, world.level, world.best, hasNext);
-    showPressStamp(cos.gate === 'g-press' && world.result?.time ? fmt(world.result.time) : null);
+    cardFinish(document.querySelector('#results .card'), cos.gate, world.result?.time ? fmt(world.result.time) : '', n => audio.play(n));
     boardUI.onFinish(world.level, { ...world.result, rank: RANKS[world.result.topRank]?.letter });
-  }
-  /** Printing Press: the time the gate stamped stays on the results card */
-  function showPressStamp(text) {
-    let st = document.getElementById('pressStamp');
-    if (!text) { st?.remove(); return; }
-    if (!st) {
-      st = document.createElement('div'); st.id = 'pressStamp'; document.querySelector('#results .card')?.appendChild(st);
-      const css = document.createElement('style');   // a worn ink stamp in the corner of the card, pressed in at an angle
-      css.textContent = '#results .card{position:relative}#pressStamp{position:absolute;right:18px;top:16px;transform:rotate(-8deg);border:4px double var(--red,#e0301e);color:var(--red,#e0301e);font:800 26px/1 "Oxanium",monospace;padding:8px 12px;opacity:.85;pointer-events:none;animation:pressIn .25s cubic-bezier(.3,1.6,.5,1)}@keyframes pressIn{from{transform:rotate(-8deg) scale(1.8);opacity:0}}';
-      document.head.appendChild(css);
-    }
-    st.textContent = text;
   }
   function openSettings(from) {
     audio.unlock();

@@ -326,6 +326,23 @@ body.cadenceOn #timer,body.cadenceOn #medalLine,body.cadenceOn #ghostDelta,body.
 #boxOpen.mythic .boName{background:linear-gradient(90deg,#d4a531,#fff4c8,#d4a531);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:boShine 2.4s linear infinite}
 @keyframes boShine{to{background-position:-200% 0}}
 @media (prefers-reduced-motion:reduce){.bx3.shake1,.bx3.shake2,.bx3.shake3,.bxReveal.up,#boxOpen.lit .boRays,#boxOpen.mythic .boName{animation:none}.bxReveal.up{opacity:1}.bxLid,.bxCard{transition:none}}
+/* gate styles on the results card (cardfx.js): a ribbon that snaps, and a press stamp with your time */
+.cfRibbon{position:absolute;left:-14px;right:-14px;top:70px;height:34px;pointer-events:none;z-index:3}
+.cfRibbon i{position:absolute;top:0;height:34px;width:calc(50% + 2px);box-sizing:border-box;background:linear-gradient(#0d0c0b 0 4px,#f7f5ef 4px 14px,var(--acc,#e0301e) 14px 20px,#f7f5ef 20px 30px,#0d0c0b 30px);box-shadow:0 3px 0 rgba(13,12,11,.18);animation:cfIn .35s cubic-bezier(.2,1.4,.4,1) both}
+.cfRibbon .cfL{left:0;transform-origin:0 50%;clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}
+.cfRibbon .cfR{right:0;transform-origin:100% 50%;clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}
+@keyframes cfIn{from{transform:scaleX(0)}}
+.cfRibbon.cut .cfL{clip-path:polygon(0 0,100% 0,96% 25%,100% 50%,95% 75%,100% 100%,0 100%);animation:cfSwingL 1.6s cubic-bezier(.25,1.5,.45,1) forwards}
+.cfRibbon.cut .cfR{clip-path:polygon(0 0,100% 0,100% 100%,0 100%,4% 75%,0 50%,5% 25%);animation:cfSwingR 1.6s cubic-bezier(.25,1.5,.45,1) forwards}
+@keyframes cfSwingL{0%{transform:none}12%{transform:rotate(-6deg) scaleX(1.04)}55%{transform:rotate(80deg)}75%{transform:rotate(70deg)}100%{transform:rotate(76deg)}}
+@keyframes cfSwingR{0%{transform:none}12%{transform:rotate(6deg) scaleX(1.04)}55%{transform:rotate(-80deg)}75%{transform:rotate(-70deg)}100%{transform:rotate(-76deg)}}
+.cfRibbon.gone{transition:opacity .5s,transform .6s ease-in;opacity:0;transform:translateY(60px)}
+#pressStamp{position:absolute;right:22px;top:18px;transform:rotate(-8deg);border:5px double var(--red,#e0301e);color:var(--red,#e0301e);font:800 30px/1 "Oxanium",monospace;padding:9px 14px;opacity:.88;pointer-events:none;z-index:3;mix-blend-mode:multiply;animation:pressIn .38s cubic-bezier(.6,0,.9,.4) both}
+#pressStamp::after{content:"";position:absolute;inset:-9px;border:2px dashed color-mix(in srgb,var(--red,#e0301e) 40%,transparent);border-radius:4px}
+@keyframes pressIn{0%{transform:rotate(-14deg) scale(3);opacity:0;filter:blur(3px)}85%{opacity:.95;filter:none}100%{transform:rotate(-8deg) scale(1)}}
+.card.cfJolt{animation:cfJolt .32s cubic-bezier(.3,1.8,.5,1)}
+@keyframes cfJolt{0%{transform:translateY(0)}30%{transform:translateY(6px) scale(.992)}100%{transform:none}}
+@media (prefers-reduced-motion:reduce){.cfRibbon i,.cfRibbon.cut i,#pressStamp,.card.cfJolt{animation-duration:.01s}}
 .card{position:relative;background:var(--paper);border:1.5px solid var(--ink);padding:30px 34px;max-width:780px;width:100%;text-align:left;box-shadow:10px 10px 0 var(--ink)}
 .card::before{content:"";position:absolute;left:-1.5px;top:-1.5px;width:42%;height:5px;background:var(--red)}
 .seal{position:absolute;top:24px;right:28px;font:700 11px "JetBrains Mono",monospace;letter-spacing:2px;color:var(--ink2)}
@@ -491,7 +508,7 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
       <button id="wDaily" class="wDaily" hidden>Daily reward</button>
       <button id="wInv">Inventory <i id="wBoxes"></i></button>
     </div>
-    <div class="seal" aria-hidden="true">v4.43</div>
+    <div class="seal" aria-hidden="true">v4.44</div>
     </div>
     <p class="presents">// SPEED · INK · KILL</p>
     <h1>INK<span>LINE</span></h1>
