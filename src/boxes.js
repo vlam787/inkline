@@ -1,6 +1,6 @@
 // Opening loot boxes: which tier comes out (the odds every box shows), pity so bad luck has a floor, the item,
 // duplicates paid back in coins, and the hidden Mythic extra. Pure: the wallet and owned set passed in are changed.
-import { ITEMS, rollMythicBonus } from './cosmetics.js';
+import { SHOWN_ITEMS, rollMythicBonus } from './cosmetics.js';
 
 /** each box's odds, in percent, by tier */
 export const BOX_ODDS = {
@@ -37,7 +37,7 @@ export function openBox(w, owned, boxId, rng = Math.random) {
   else if (pity.epic + 1 >= PITY.epic && RANK[tier] < RANK.epic) { tier = 'epic'; pitied = true; }
   pity.legendary = tier === 'legendary' ? 0 : pity.legendary + 1;
   pity.epic = RANK[tier] >= RANK.epic ? 0 : pity.epic + 1;
-  const pool = ITEMS.filter(i => i.tier === tier);
+  const pool = SHOWN_ITEMS.filter(i => i.tier === tier);
   const item = pool[Math.min(pool.length - 1, Math.floor(rng() * pool.length))].id;
   const dupe = owned.has(item), coins = dupe ? DUPE_COINS[tier] : 0;
   owned.add(item); w.coins = (w.coins | 0) + coins;

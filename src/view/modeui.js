@@ -1,12 +1,12 @@
 // The row of game-mode tabs along the top of the main menu. Stages shows the level list; a mode not built
 // yet shows a card saying what it will be. The tab you used last is the one the menu opens on.
-import { MODES, modeById, loadMode, saveMode } from '../modes.js';
+import { SHOWN_MODES, modeById, loadMode, saveMode } from '../modes.js';
 
 export function createModeTabs(storage) {
   const $ = id => document.getElementById(id);
   const tabs = $('modeTabs'), list = $('levelList'), plist = $('puzzleList'), alist = $('arenaList'), slist = $('stormList'), clist = $('cadenceList'), soon = $('modeSoon');
   let cur = loadMode(storage);
-  for (const m of MODES) {
+  for (const m of SHOWN_MODES) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'modeTab'; b.dataset.mode = m.id;
     b.setAttribute('role', 'tab'); b.textContent = m.name;
     if (m.dev) { const d = document.createElement('span'); d.className = 'devTag'; d.textContent = 'in development'; b.append(d); }

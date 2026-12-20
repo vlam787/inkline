@@ -6,7 +6,7 @@ import { BOX_ODDS, BOX_NAMES, PITY, openBox } from '../boxes.js';
 import { EARLY_GIFT, markEarly, giftReady, collectGift } from '../gift.js';
 import { unpaidGoals, payGoals, goalsFor } from '../goals.js';
 import { earnRun, earnCadence, earnSurvive, DAY_CAP } from '../earn.js';
-import { SLOTS, ITEMS, MASTERY, MYTHIC, itemById, loadOwned, saveOwned, ALL_IDS, loadCosmetics, saveCosmetics, equip } from '../cosmetics.js';
+import { SLOTS, SHOWN_ITEMS as ITEMS, HIDDEN_SLOTS, MASTERY, MYTHIC, itemById, loadOwned, saveOwned, ALL_IDS, loadCosmetics, saveCosmetics, equip } from '../cosmetics.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -143,7 +143,7 @@ export function createWalletUI({ storage, audio, board, onOpen, onClose, onEquip
     };
     const mythics = MYTHIC.filter(m => owned.has(m.id) || (tester && L.mythic === m.id));
     group('Mythic', tester ? MYTHIC : mythics);
-    for (const [slot, s] of Object.entries(SLOTS)) group(s.name, ITEMS.filter(i => i.slot === slot).sort((a, b) => order(a) - order(b)));
+    for (const [slot, s] of Object.entries(SLOTS)) if (!HIDDEN_SLOTS.includes(slot)) group(s.name, ITEMS.filter(i => i.slot === slot).sort((a, b) => order(a) - order(b)));
     group('Mastery finishes', MASTERY);
   }
   const order = it => ['legendary', 'epic', 'rare', 'common'].indexOf(it.tier);

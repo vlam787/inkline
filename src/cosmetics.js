@@ -14,6 +14,9 @@ export const SLOTS = {
   gate: { name: 'Gate style', when: 'Changes the finish gate on every stage and puzzle.' },
 };
 
+// slots hidden while their mode is hidden: not dropped by crates and not shown in the Inventory
+export const HIDDEN_SLOTS = ['sound'];
+
 export const ITEMS = [
   ['graphite', 'finish', 'common', 'Graphite', 'Matte pencil grey with soft edges; each swing leaves a faint smudge of graphite dust.'],
   ['newsprint', 'finish', 'common', 'Newsprint', 'Halftone dots and narrow columns of tiny type wrap the weapon, and the type scrolls slowly along it.'],
@@ -50,6 +53,8 @@ export const ITEMS = [
   ['g-ribbon', 'gate', 'rare', 'Finish Ribbon', 'A ribbon across the gate that snaps as you run through; the ends flutter.'],
   ['g-press', 'gate', 'legendary', 'Printing Press', 'The gate stamps your time onto the page as you cross, and the stamp stays on your results card.'],
 ].map(([id, slot, tier, name, look]) => ({ id, slot, tier, name, look }));
+/** the items crates can drop and the Inventory shows (everything outside a hidden slot) */
+export const SHOWN_ITEMS = ITEMS.filter(i => !HIDDEN_SLOTS.includes(i.slot));
 
 /** mastery finishes: one per weapon, earned with it (Ace 12 stages holding it, plus its feat) */
 export const MASTERY = [

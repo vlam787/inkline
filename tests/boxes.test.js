@@ -73,3 +73,13 @@ test('the hidden Mythic extra comes on top of the normal item, and only one the 
   assert.equal(r.mythic, MYTHIC[4].id); assert.ok(owned.has(MYTHIC[4].id));
   const v = wallet(1); assert.equal(openBox(v, new Set(), 'b0', seq(0.1, 0.0, 0.5)).mythic, null);
 });
+
+test('crates never drop items from a hidden slot (the Cadence hit sounds)', async () => {
+  const { HIDDEN_SLOTS } = await import('../src/cosmetics.js');
+  let seed = 7; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const w = wallet(400);
+  for (let i = 0; i < 400; i++) {
+    const r = openBox(w, new Set(), w.boxes[0].id, rng);
+    assert.ok(!HIDDEN_SLOTS.includes(itemById(r.item).slot), r.item);
+  }
+});

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MODES, MODE_DEFAULT, modeById, loadMode, saveMode } from '../src/modes.js';
+import { MODES, SHOWN_MODES, MODE_DEFAULT, modeById, loadMode, saveMode } from '../src/modes.js';
 
 const mem = (init = {}) => { const m = new Map(Object.entries(init)); return { getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => m.set(k, String(v)) }; };
 
@@ -16,10 +16,17 @@ test('the menu has a tab per game mode, Stages first', () => {
 test('the menu opens on the tab you used last', () => {
   const s = mem();
   assert.equal(loadMode(s), 'stages');
+  saveMode('puzzle', s);
+  assert.equal(loadMode(s), 'puzzle');
   saveMode('survival', s);
-  assert.equal(loadMode(s), 'survival');
+  assert.equal(loadMode(s), 'stages', 'a hidden mode opens Stages instead');
   assert.equal(loadMode(mem({ 'inkline.menuMode': 'bogus' })), 'stages');
   const throws = { getItem() { throw new Error('x'); }, setItem() { throw new Error('x'); } };
   assert.equal(loadMode(throws), 'stages');
   saveMode('puzzle', throws);
+});
+
+test('only Stages and Puzzle show for now; the other modes are hidden, not removed', () => {
+  assert.deepEqual(SHOWN_MODES.map(m => m.id), ['stages', 'puzzle']);
+  for (const id of ['survival', 'swarm', 'cadence']) assert.equal(modeById(id).hidden, true, id);
 });
