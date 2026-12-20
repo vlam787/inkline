@@ -23,12 +23,12 @@ import { modeTrack, SURVIVAL_LATE } from './loops.js';
 import { setAccent, loadAccent, onAccent, applyCss } from './accent.js';
 import { createAccentUI } from './view/accentui.js';
 import { createCustomUI } from './view/customui.js';
-import { loadCosmetics, finishFor, worn } from './cosmetics.js';
+import { loadCosmetics, finishFor, worn, loadOwned, onlyWearable } from './cosmetics.js';
 import { createItemFx } from './view/itemfx.js';
 import { LOOK, needsReload } from './theme.js';
 import { createCadenceRings, createCadenceHud, showCadenceList } from './view/cadenceview.js';
 import { makeCadenceLevel } from './sim/cadence.js';
-import { createWalletUI } from './view/walletui.js';
+import { createWalletUI, isTester } from './view/walletui.js';
 import { createModeTabs } from './view/modeui.js';
 import { movesetOf } from './movesets.js';
 import { createReplay, stepReplay, enemyCutAt, ghostEndTime, REPLAY_SPEEDS } from './sim/replay.js';
@@ -132,7 +132,9 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   const ghostView = createGhostView(view.scene);
   // cosmetic items (cosmetics.js): looks and sounds only, read from the loadout on this device
   const itemFx = createItemFx(view.scene, view.camera);
-  let cos = loadCosmetics(storage), finisherT = 0;
+  // only what you own (from boxes) can be worn; a tester's computer (localhost) can wear everything
+  const wearing = () => onlyWearable(loadCosmetics(storage), id => isTester() || loadOwned(storage).has(id));
+  let cos = wearing(), finisherT = 0;
   const speedLines = createSpeedLines(document.getElementById('speedlines'));
   function applyCosmetics() {
     arms.finishResolver = w => finishFor(cos, w);
@@ -142,7 +144,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     ghostView.setSkin(cos.ghost); view.setGateStyle(cos.gate);
   }
   applyCosmetics();
-  addEventListener('storage', e => { if (e.key === 'inkline.cosmetics') { cos = loadCosmetics(storage); applyCosmetics(); } });   // equipped from the items page in another tab
+  addEventListener('storage', e => { if (e.key === 'inkline.cosmetics' || e.key === 'inkline.owned') { cos = wearing(); applyCosmetics(); } });   // worn or found in another tab
   let burst = 0; const heading = new THREE.Vector3();
   // rival: another player's ghost picked from a leaderboard; it stays for retries of that stage
   let rival = null;
@@ -188,7 +190,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   }
   const again = () => (world.cad ? playCadence(world.cad.C.track) : begin(world.index));
   // daily login rewards and the inventory (top right of the menu)
-  const walletUI = createWalletUI({ storage });
+  const walletUI = createWalletUI({ storage, audio, onEquip: () => { cos = wearing(); applyCosmetics(); } });
   // the controls list on the menu shows your keys
   function showBinds() {
     for (const el of document.querySelectorAll('kbd[data-act]')) el.textContent = bindLabel(binds, el.dataset.act);

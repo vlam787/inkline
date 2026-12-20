@@ -128,6 +128,13 @@ export function loadOwned(storage) {
   return new Set((Array.isArray(raw) ? raw : []).filter(id => BY_ID.has(id)));
 }
 export function saveOwned(owned, storage) { try { storage?.setItem(OWN, JSON.stringify([...owned])); } catch { /* blocked */ } }
+/** the loadout with anything this player may not wear (ok(id) false) taken off */
+export function onlyWearable(L, ok) {
+  const next = { ...L, mastery: {} };
+  for (const k of [...Object.keys(SLOTS), 'mythic']) if (next[k] && !ok(next[k])) next[k] = null;
+  for (const [w, id] of Object.entries(L.mastery || {})) if (ok(id)) next.mastery[w] = id;
+  return next;
+}
 /** every id in the game, Mythics included: what a tester owns */
 export const ALL_IDS = () => new Set(BY_ID.keys());
 

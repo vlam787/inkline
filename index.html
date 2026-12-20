@@ -230,6 +230,59 @@ body.cadenceOn #timer,body.cadenceOn #medalLine,body.cadenceOn #ghostDelta,body.
 .invBoxes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .invBox{border:1.5px solid var(--ink);padding:10px;display:grid;gap:4px;justify-items:start}
 .invIcon{font-size:28px;color:var(--red)}.invBoxes>.note{grid-column:1/-1}
+.invCard{max-width:900px}
+#collCount{font-weight:400;opacity:.7;margin-left:4px}
+/* a box, drawn in the theme's paper and ink: an Ink Box has the accent band, a Gilded one gold */
+.boxArt,.boBox{position:relative;width:64px;height:52px;background:var(--paper2);border:2px solid var(--ink);box-shadow:4px 4px 0 var(--ink);margin:4px 0 6px}
+.boxArt .lid,.boBox .lid{position:absolute;left:-5px;right:-5px;top:-10px;height:14px;background:var(--paper);border:2px solid var(--ink)}
+.boxArt .band,.boBox .band{position:absolute;left:calc(50% - 7px);width:14px;top:-10px;bottom:0;background:var(--red);border-left:2px solid var(--ink);border-right:2px solid var(--ink)}
+.gilded .band{background:var(--gold)}.gilded .lid,.boBox.gilded .lid{background:linear-gradient(90deg,var(--paper),#f1e3b8,var(--paper))}
+.collHead{margin:16px 0 6px;font:700 12px "JetBrains Mono",monospace;letter-spacing:2px;text-transform:uppercase}
+.collGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.collItem{display:grid;gap:3px;align-content:start;text-align:left;font-size:13px;font-weight:400;padding:9px 10px;min-height:0;border:1.5px solid var(--ink);border-left:6px solid var(--tc);background:var(--paper);position:relative}
+.collItem b{font:700 15px "Oxanium",sans-serif}
+.collItem .collLook{color:var(--ink2);font-size:12px;line-height:1.35}
+.collItem .collHow{font:600 10px "JetBrains Mono",monospace;color:var(--ink2);margin-top:2px}
+.collItem .collOn{position:absolute;top:7px;right:8px;font:700 10px "JetBrains Mono",monospace;background:var(--ink);color:var(--paper);padding:1px 5px}
+.collItem.on{box-shadow:4px 4px 0 var(--tc);outline:2px solid var(--ink)}
+.collItem.locked{opacity:.5;filter:grayscale(.8);cursor:default}
+.collItem:not(.locked):hover{transform:translate(-1px,-1px);box-shadow:3px 3px 0 var(--ink)}
+.collTier{font:700 10px "JetBrains Mono",monospace;letter-spacing:2px;text-transform:uppercase;color:var(--tc)}
+.common{--tc:#7d7a73}.rare{--tc:#2f7be0}.epic{--tc:#8a3cf0}.legendary{--tc:#c98a00}.mastery{--tc:var(--red)}.mythic{--tc:#b8860b}
+/* the opening */
+#boxOpen{background:rgba(232,230,225,.86);z-index:41}
+.boStage{position:relative;display:grid;justify-items:center;gap:14px;min-width:min(440px,92vw);padding:30px 0}
+#boxOpen .boBox{width:150px;height:120px;margin:40px 0 10px;transform-origin:50% 100%;box-shadow:8px 8px 0 var(--ink)}
+#boxOpen .boBox .lid{top:-22px;height:30px;left:-10px;right:-10px}
+#boxOpen .boBox .band{width:30px;left:calc(50% - 15px);top:-22px}
+.boBox.knock{animation:boKnock .3s cubic-bezier(.3,1.6,.5,1)}
+@keyframes boKnock{0%{transform:none}25%{transform:rotate(-7deg) translateY(-6px)}55%{transform:rotate(6deg) translateY(-3px)}80%{transform:rotate(-2deg)}100%{transform:none}}
+.boBox.burst{animation:boBurst .45s ease-in forwards}.boBox.burst .lid{animation:boLid .45s ease-out forwards}
+@keyframes boBurst{0%{transform:scale(1)}30%{transform:scale(1.12,.9)}100%{transform:scale(.6) translateY(60px);opacity:0}}
+@keyframes boLid{to{transform:translate(40px,-140px) rotate(50deg);opacity:0}}
+.boRays{position:absolute;left:50%;top:310px;width:620px;height:620px;margin:-310px 0 0 -310px;pointer-events:none;opacity:0;background:repeating-conic-gradient(from 0deg,var(--tc,var(--red)) 0 6deg,transparent 6deg 20deg);-webkit-mask:radial-gradient(circle,#000 8%,transparent 62%);mask:radial-gradient(circle,#000 8%,transparent 62%);transition:opacity .4s}
+#boxOpen.lit .boRays{opacity:.35;animation:boSpin 14s linear infinite}
+#boxOpen.t-common .boRays{--tc:#7d7a73}#boxOpen.t-rare .boRays{--tc:#2f7be0}#boxOpen.t-epic .boRays{--tc:#8a3cf0}#boxOpen.t-legendary .boRays{--tc:#e6a800}
+#boxOpen.t-legendary.lit .boRays{opacity:.6}
+@keyframes boSpin{to{transform:rotate(360deg)}}
+.boCard{display:none;position:relative;width:min(380px,88vw);background:var(--paper);border:2px solid var(--ink);border-top:10px solid var(--tc);box-shadow:10px 10px 0 var(--ink);padding:20px 22px;text-align:left}
+.boCard[data-tier=common]{--tc:#7d7a73}.boCard[data-tier=rare]{--tc:#2f7be0}.boCard[data-tier=epic]{--tc:#8a3cf0}.boCard[data-tier=legendary]{--tc:#e6a800}.boCard[data-tier=mythic]{--tc:#d4a531}
+.boCard.show{display:block;animation:boCard .5s cubic-bezier(.2,1.4,.4,1)}
+@keyframes boCard{from{transform:translateY(60px) scale(.7) rotate(-4deg);opacity:0}}
+.boName{display:block;font:800 30px/1.1 "Oxanium",sans-serif;margin:6px 0 2px}
+.boSlot{font:600 11px "JetBrains Mono",monospace;letter-spacing:1px;text-transform:uppercase;color:var(--ink2)}
+.boLook{margin:10px 0 0;font-size:14px;line-height:1.45}
+.boMsg{font:700 16px "Oxanium",sans-serif;min-height:1.3em;margin:0}
+/* a hidden Mythic: the page goes black, then a gold card rises */
+#boxOpen.mythicIn{background:#08070a;transition:background .8s}
+#boxOpen.mythicIn .boRays{opacity:0}
+#boxOpen.mythic .boRays{--tc:#d4a531;opacity:.7;animation:boSpin 9s linear infinite}
+#boxOpen.mythicIn .boMsg,#boxOpen.mythicIn #boBtns button{color:#f3e2b0;border-color:#d4a531;background:#141016}
+#boxOpen.mythic .boCard{background:linear-gradient(160deg,#141016,#241a10 60%,#141016);color:#f3e2b0;border-color:#d4a531;box-shadow:0 0 0 2px #d4a531,0 0 60px rgba(212,165,49,.55)}
+#boxOpen.mythic .boCard .boSlot,#boxOpen.mythic .boCard .boLook{color:#e6d3a0}
+#boxOpen.mythic .boName{background:linear-gradient(90deg,#d4a531,#fff4c8,#d4a531);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:boShine 2.4s linear infinite}
+@keyframes boShine{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.boBox.knock,.boBox.burst,.boBox.burst .lid,.boCard.show,#boxOpen.lit .boRays,#boxOpen.mythic .boName{animation:none}}
 .card{position:relative;background:var(--paper);border:1.5px solid var(--ink);padding:30px 34px;max-width:780px;width:100%;text-align:left;box-shadow:10px 10px 0 var(--ink)}
 .card::before{content:"";position:absolute;left:-1.5px;top:-1.5px;width:42%;height:5px;background:var(--red)}
 .seal{position:absolute;top:24px;right:28px;font:700 11px "JetBrains Mono",monospace;letter-spacing:2px;color:var(--ink2)}
@@ -395,7 +448,7 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
       <button id="wDaily" class="wDaily" hidden>Daily reward</button>
       <button id="wInv">Inventory <i id="wBoxes"></i></button>
     </div>
-    <div class="seal" aria-hidden="true">v4.39</div>
+    <div class="seal" aria-hidden="true">v4.40</div>
     </div>
     <p class="presents">// SPEED · INK · KILL</p>
     <h1>INK<span>LINE</span></h1>
@@ -544,14 +597,25 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
   <p id="dyGot" class="dyGot"></p>
   <div class="row"><button id="dyClaim" class="primary">Claim</button><button id="dyClose">Close</button></div>
 </div></div>
-<div id="inventory" class="overlay"><div class="card">
-  <h2>Inventory <span class="devTag">work in progress</span></h2>
+<div id="inventory" class="overlay"><div class="card invCard">
+  <h2>Inventory</h2>
   <div class="invTop"><span>★ <b id="invStars">0</b> stars</span><span>● <b id="invCoins">0</b> coins</span></div>
-  <h3>Loot boxes</h3>
-  <div id="invBoxes" class="invBoxes"></div>
-  <div class="row"><button id="invBuy">Buy an Ink Box</button></div>
-  <p class="note">Loot boxes can't be opened yet: opening them is coming next. Stars will have uses soon.</p>
+  <div class="ctabs" role="tablist"><button type="button" class="ctab on" data-itab="boxes" role="tab">Boxes</button><button type="button" class="ctab" data-itab="coll" role="tab">Collection <span id="collCount"></span></button></div>
+  <div data-ipane="boxes">
+    <div id="invBoxes" class="invBoxes"></div>
+    <div class="row"><button id="invBuy">Buy an Ink Box</button><button id="invTest" hidden>Tester: add 5 boxes</button></div>
+    <p class="note" id="invOdds"></p>
+    <p class="note">Boxes only hold looks, sounds and names: nothing in them makes you faster. They're earned by playing, never sold for money.</p>
+  </div>
+  <div data-ipane="coll" hidden><p class="note" id="collNote"></p><div id="coll"></div></div>
   <div class="row"><button id="invClose">Close</button></div>
+</div></div>
+<div id="boxOpen" class="overlay" aria-live="polite"><div class="boStage">
+  <div class="boRays" aria-hidden="true"></div>
+  <div id="boBox" class="boBox" aria-hidden="true"><i class="lid"></i><i class="band"></i></div>
+  <div id="boCard" class="boCard"></div>
+  <p id="boMsg" class="boMsg"></p>
+  <div class="row" id="boBtns" hidden><button id="boEquip" class="primary">Wear it</button><button id="boNext">Open next</button><button id="boDone">Done</button></div>
 </div></div>
 </body>
 </html>

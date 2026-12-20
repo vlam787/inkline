@@ -95,3 +95,13 @@ test('a Mythic wears over the finish, burst, trail and an empty title slot', () 
   assert.equal(finishFor(L, 'bat'), 'm-bat');
   assert.equal(worn(L).burst, 'cranes');
 });
+
+test('only what you may wear stays on: anything else in the loadout is taken off', async () => {
+  const { onlyWearable, equip, loadCosmetics } = await import('../src/cosmetics.js');
+  let L = loadCosmetics(null);
+  L = equip(equip(equip(equip(L, 'graphite'), 'x-dragon'), 'm-blade'), 't-corner');
+  const ok = new Set(['graphite', 'm-blade']);
+  const W = onlyWearable(L, id => ok.has(id));
+  assert.equal(W.finish, 'graphite'); assert.equal(W.mythic, null); assert.equal(W.title, null);
+  assert.deepEqual(W.mastery, { blade: 'm-blade' });
+});
