@@ -156,7 +156,8 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     if (rival) { world.ghost = rival.ghost; world.ghostIdx = 0; }
     else if (ghostless) { world.ghost = null; world.ghostIdx = 0; }
   }
-  const boardUI = createBoardUI({ board: createBoard(ONLINE), levels: LEVELS, puzzles: PUZZLES, puzzleLabel, storage, myTitle: () => worn(cos).title, onClose: () => openMenu(),
+  const onlineBoard = createBoard(ONLINE);
+  const boardUI = createBoardUI({ board: onlineBoard, levels: LEVELS, puzzles: PUZZLES, puzzleLabel, storage, myTitle: () => worn(cos).title, onClose: () => openMenu(),
     modes: [{ group: 'Survival', boards: ARENAS.map(l => ({ id: l.id, name: l.name })) }, { group: 'Inkstorm', boards: STORMS.map(l => ({ id: l.id, name: l.name })) },
       { group: 'Cadence', boards: TRACKS.map(t => ({ id: `cadence-${t.id}`, name: t.name })) }],
     onRace: (levelId, ghost) => { const i = ALL.findIndex(l => l.id === levelId); if (i < 0) return; rival = { level: levelId, ghost }; ghostless = null; begin(i); },
@@ -190,7 +191,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   }
   const again = () => (world.cad ? playCadence(world.cad.C.track) : begin(world.index));
   // daily login rewards and the inventory (top right of the menu)
-  const walletUI = createWalletUI({ storage, audio, onEquip: () => { cos = wearing(); applyCosmetics(); } });
+  const walletUI = createWalletUI({ storage, audio, board: onlineBoard, onEquip: () => { cos = wearing(); applyCosmetics(); } });
   // the controls list on the menu shows your keys
   function showBinds() {
     for (const el of document.querySelectorAll('kbd[data-act]')) el.textContent = bindLabel(binds, el.dataset.act);
@@ -383,12 +384,15 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     if (world.cad) {
       mode = 'results'; music.setMode('menu'); try { document.exitPointerLock(); } catch { /* not locked */ }
       const r = cadHud.results(world.cad);
+      walletUI.earn('song', { song: world.cad.C.track, grade: r.rank, assist: r.assist, failed: r.rank === 'F' });
       boardUI.onFinish(world.level, r, document.getElementById('cdBoard'));
       return;
     }
     mode = 'results';
     music.setMode('menu');
     try { document.exitPointerLock(); } catch { /* not locked */ }
+    // coins for a stage run (puzzles pay once for a clear instead, on the menu's rewards card)
+    if (world.result && world.index < LEVELS.length && world.level.medals) walletUI.earn('run', { course: world.level.id, gold: world.level.medals.gold, time: world.result.time, prev: world.result.prev });
     // a Mythic set plays its finisher first (no input in the meantime, so the run always posts); then the card
     if (cos.mythic && world.result) {
       mode = 'finisher'; itemFx.finisher(cos.mythic, world); audio.mythic(cos.mythic, 'finish');
@@ -501,10 +505,12 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     if (e.type === 'bonus') hud.flash(`BONUS  \u2212${(TUNE.bonusTime * e.count).toFixed(1)}s`, 0.7);
     if (e.type === 'death' && world.storm) {
       const S = world.storm, run = { time: world.time, kills: S.kills, level: S.level }, was = loadStormBest(world.level.id, storage), improved = saveStormBest(world.level.id, run, storage);
+      walletUI.earn('survive', { mode: 'inkstorm', secs: world.time });
       hud.flash('OVERRUN', 1);
       setTimeout(() => { if (mode !== 'play' || !world.storm || world.state !== 'dead') return; mode = 'results'; music.setMode('menu'); try { document.exitPointerLock(); } catch { /* not locked */ } showOverrun(world.level, run, improved ? run : was, improved); boardUI.onFinish(world.level, { improved, time: run.time, kills: run.kills }); }, 900);
     } else if (e.type === 'death' && world.surv) {
       const t = world.time, best = loadSurvivalBest(world.level.id, storage), improved = saveSurvivalBest(world.level.id, t, storage);
+      walletUI.earn('survive', { mode: 'survival', secs: t });
       hud.flash(e.cause === 'fall' ? 'FELL' : 'CAUGHT', 1);
       setTimeout(() => { if (mode !== 'play' || !world.surv || world.state !== 'dead') return; mode = 'results'; music.setMode('menu'); try { document.exitPointerLock(); } catch { /* not locked */ } showSurvived(world.level, t, improved ? t : best, improved, world.surv.wave, world.surv.kills); boardUI.onFinish(world.level, { improved, time: t, kills: world.surv.kills }); }, 900);
     } else if (e.type === 'death') { hud.flash(e.cause === 'fall' ? 'FELL' : 'HIT', 0.6); deadT = 0.5; film.iris('out', 0.4); }
@@ -539,7 +545,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   };
   addEventListener('resize', () => arms.resize()); arms.resize();
   // handle for debugging in the console
-  globalThis.inkline = { arms, view, audio, itemFx, ghostView, cosmetics: { get: () => cos, set(L) { cos = L; applyCosmetics(); } }, get world() { return world; }, get mode() { return mode; }, input, begin, settings, music, handle: e => handle(e), watch: (i, g, l) => watch(i, g, l), get replay() { return replay; }, get cadSync() { return cadSync; } };
+  globalThis.inkline = { arms, view, audio, itemFx, ghostView, wallet: walletUI, cosmetics: { get: () => cos, set(L) { cos = L; applyCosmetics(); } }, get world() { return world; }, get mode() { return mode; }, input, begin, settings, music, handle: e => handle(e), watch: (i, g, l) => watch(i, g, l), get replay() { return replay; }, get cadSync() { return cadSync; } };
 
   let last = performance.now();
   function frame(now) {

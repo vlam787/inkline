@@ -3,6 +3,9 @@
 // what you own to wear it). Opening a box plays a reveal in the game's own paper and ink.
 import { DAILY, loadWallet, saveWallet, canClaim, claimDaily, streakDay, BOX_PRICE, buyBox } from '../rewards.js';
 import { BOX_ODDS, BOX_NAMES, PITY, openBox } from '../boxes.js';
+import { EARLY_GIFT, markEarly, giftReady, collectGift } from '../gift.js';
+import { unpaidGoals, payGoals } from '../goals.js';
+import { earnRun, earnCadence, earnSurvive, DAY_CAP } from '../earn.js';
 import { SLOTS, ITEMS, MASTERY, MYTHIC, itemById, loadOwned, saveOwned, ALL_IDS, loadCosmetics, saveCosmetics, equip } from '../cosmetics.js';
 
 const $ = id => document.getElementById(id);
@@ -16,9 +19,12 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 /** this computer is a tester's (the game served from localhost): everything can be worn, and test boxes can be added */
 export const isTester = () => ['localhost', '127.0.0.1', '[::1]'].includes(globalThis.location?.hostname);
 
-export function createWalletUI({ storage, audio, onOpen, onClose, onEquip }) {
+export function createWalletUI({ storage, audio, board, onOpen, onClose, onEquip }) {
   let w = loadWallet(storage), offered = false, owned = loadOwned(storage);
   const tester = isTester();
+  // decide once, on this browser's first load of the gift version, whether it played before (see gift.js)
+  if (typeof w.early !== 'boolean') { markEarly(w, storage); saveWallet(w, storage); }
+  const myName = () => { try { return storage?.getItem('inkline.name') || ''; } catch { return ''; } };
   const canWear = id => tester || owned.has(id);
   const refresh = () => {
     $('wStars').textContent = w.stars.toLocaleString(); $('wCoins').textContent = w.coins.toLocaleString();
@@ -153,6 +159,86 @@ export function createWalletUI({ storage, audio, onOpen, onClose, onEquip }) {
     card.replaceChildren(el('span', 'collTier', TIER_NAME[tier]), el('b', 'boName', it.name), el('span', 'boSlot', it.slot === 'mythic' ? 'A whole matching set: finish, kill burst, speed trail and title' : SLOTS[it.slot]?.name || ''), el('p', 'boLook', it.look));
     card.dataset.tier = tier;
   }
+  // ---------- the note of coins a run paid, over its results ----------
+  const WHAT = { run: 'run', best: 'new best', song: 'song', time: 'time survived' };
+  let noteT = 0;
+  function coinNote(r) {
+    const n = $('coinNote'); clearTimeout(noteT);
+    const parts = r.parts.length > 1 ? ` (${r.parts.map(p => `${WHAT[p.what]} ${p.coins}`).join(', ')})` : '';
+    n.replaceChildren(
+      el('b', null, r.coins ? `${COIN} +${r.coins} coin${r.coins === 1 ? '' : 's'}${parts}` : `${COIN} no coins this time`),
+      el('span', null, r.left <= 0 ? ' \u00b7 The Ink Well is dry: coins from play start again at midnight' : ` \u00b7 ${r.left} left in today's Ink Well`));
+    if (!r.coins && r.left > 0) n.lastChild.textContent = ' \u00b7 repeats of the same course or song pay less each day';
+    n.classList.add('show'); audio && r.coins && audio.play('catch');
+    noteT = setTimeout(() => n.classList.remove('show'), 6000);
+  }
+  void DAY_CAP;
+
+  // ---------- the Welcome back card: stars for goals met (an Ace, an S rank) and the early players' gift ----------
+  // shown when the menu opens and something is waiting; "Later" hides what it showed until the next visit
+  const later = new Set();
+  let pending = { goals: [], gift: false };
+  async function whatsWaiting() {
+    reload();
+    const goals = unpaidGoals(w, storage).filter(g => !later.has(g.id));
+    let gift = false;
+    if (!later.has(EARLY_GIFT.id)) { try { gift = await giftReady(w, { board, name: myName() }); } catch { /* offline */ } }
+    return { goals, gift };
+  }
+  function showWelcome(p) {
+    pending = p;
+    const first = !(w.paid || []).length;
+    const stars = p.goals.reduce((n, g) => n + (g.stars || 0), 0), coins = p.goals.reduce((n, g) => n + (g.coins || 0), 0);
+    $('welTitle').textContent = p.gift || first ? 'Welcome back' : 'Rewards earned';
+    const got = [stars && `${STAR} ${stars}`, coins && `${COIN} ${coins.toLocaleString()}`].filter(Boolean).join(' and ');
+    $('welIntro').textContent = p.goals.length
+      ? `${first ? 'Stars and coins have arrived. Every Ace and S rank pays a star, and every first clear and medal pays coins, including the ones you already have. ' : ''}You've earned ${got} for:`
+      : '';
+    const list = $('welList'); list.replaceChildren();
+    const sorted = [...p.goals].sort((a, b) => (b.stars || 0) - (a.stars || 0) || (b.coins || 0) - (a.coins || 0)), show = sorted.slice(0, 8);
+    for (const g of show) list.append(el('li', null, g.stars ? `${STAR} ${g.label}` : `${COIN} ${g.coins}  ${g.label}`));
+    if (p.goals.length > show.length) list.append(el('li', 'more', `and ${p.goals.length - show.length} more`));
+    $('welGift').hidden = !p.gift;
+    $('welMsg').textContent = ''; $('welTake').hidden = false; $('welTake').disabled = false; $('welOpen').hidden = true; $('welClose').textContent = 'Later';
+    $('welcome').classList.add('show'); onOpen?.();
+  }
+  $('welTake').addEventListener('click', async () => {
+    $('welTake').disabled = true; $('welMsg').textContent = 'Collecting\u2026';
+    w = loadWallet(storage);
+    const ctx = { board, name: myName(), local: tester }, said = [];
+    let offline = false, boxes = 0;
+    if (pending.goals.length) {
+      const goals = unpaidGoals(w, storage).filter(g => pending.goals.some(x => x.id === g.id));
+      const r = await payGoals(w, goals, ctx);
+      if (!r.ok) offline = true;
+      else {
+        const gone = goals.length - r.paid.length;
+        const added = [r.stars && `${STAR} ${r.stars} star${r.stars === 1 ? '' : 's'}`, r.coins && `${COIN} ${r.coins.toLocaleString()} coins`].filter(Boolean).join(' and ');
+        if (added) said.push(`${added} added.`);
+        if (gone) said.push(added ? `${gone} ${gone === 1 ? 'was' : 'were'} already collected on another device.` : 'These were already collected on another device.');
+      }
+    }
+    if (pending.gift) {
+      const r = await collectGift(w, ctx);
+      if (r.ok) { boxes = r.boxes; said.push(`${r.boxes} Gilded Boxes are in your Inventory.`); }
+      else if (r.reason === 'taken' || r.reason === 'paid') said.push('The Gilded Boxes were already collected on another device.');
+      else offline = true;
+    }
+    saveWallet(w, storage); refresh();
+    if (offline) said.push("Couldn't reach the server for some of it, so that part wasn't given yet. It'll ask again next time you open the game.");
+    $('welMsg').textContent = said.join(' ');
+    if (said.length && !offline) audio?.bell?.();
+    $('welTake').hidden = !offline; $('welTake').disabled = false;
+    $('welOpen').hidden = !boxes; $('welClose').textContent = 'Close';
+  });
+  const closeWelcome = () => {
+    if ($('welClose').textContent === 'Later') { for (const g of pending.goals) later.add(g.id); if (pending.gift) later.add(EARLY_GIFT.id); }
+    $('welcome').classList.remove('show');
+    if (canClaim(w) && !offered) { offered = true; showDaily(); } else onClose?.();
+  };
+  $('welClose').addEventListener('click', closeWelcome);
+  $('welOpen').addEventListener('click', () => { $('welcome').classList.remove('show'); showInventory('boxes'); });
+
   const closeOpen = () => { $('boxOpen').className = 'overlay'; showInventory('boxes'); };
   $('boEquip').addEventListener('click', () => {
     const it = itemById(lastItem); if (!it) return;
@@ -192,9 +278,26 @@ export function createWalletUI({ storage, audio, onOpen, onClose, onEquip }) {
   refresh();
   return {
     /** on the menu: keep the wallet current, and offer today's reward the first time the menu opens that day */
-    menuOpened() { reload(); if (canClaim(w) && !offered) { offered = true; showDaily(); } },
+    async menuOpened() {
+      reload();
+      if (!$('welcome').classList.contains('show')) {
+        const p = await whatsWaiting();
+        if ((p.goals.length || p.gift) && $('menu').classList.contains('show')) { showWelcome(p); return; }
+      }
+      if (canClaim(w) && !offered) { offered = true; showDaily(); }
+    },
     get wallet() { return w; },
     /** what this player may wear */
     canWear,
+    /**
+     * pay coins for play: kind 'run' | 'song' | 'survive' with that earner's details (earn.js). Saves at once and
+     * shows a note of what it paid on the results screen; returns the earner's result.
+     */
+    earn(kind, args) {
+      w = loadWallet(storage);
+      const r = (kind === 'run' ? earnRun : kind === 'song' ? earnCadence : earnSurvive)(w, args);
+      saveWallet(w, storage); refresh(); coinNote(r);
+      return r;
+    },
   };
 }

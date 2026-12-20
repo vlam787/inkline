@@ -107,6 +107,40 @@ export function createBoard(cfg, fetchImpl = (...a) => globalThis.fetch(...a)) {
         return res.ok ? { ok: true } : { ok: false, reason: 'rejected' };
       } catch { return { ok: false, reason: 'offline' }; }
     },
+    /** has this name posted any run before the time `iso`? { ok, yes } */
+    async postedBefore(name, iso) {
+      const n = cleanName(name || '');
+      if (!enabled || !n) return { ok: false, yes: false };
+      const q = new URLSearchParams({ select: 'id', name: `eq.${n}`, created_at: `lt.${iso}`, limit: '1' });
+      try {
+        const res = await fetchImpl(`${url}/rest/v1/runs?${q}`, { headers });
+        if (!res.ok) return { ok: false, yes: false };
+        return { ok: true, yes: ((await res.json()) || []).length > 0 };
+      } catch { return { ok: false, yes: false }; }
+    },
+    /** record that name has taken a one-time reward; the claims table refuses a second row: { ok } or { ok: false, reason: 'taken' | 'offline' } */
+    async claim(name, reward) {
+      const n = cleanName(name || '');
+      if (!enabled || !n) return { ok: false, reason: 'offline' };
+      try {
+        const res = await fetchImpl(`${url}/rest/v1/claims`, { method: 'POST', headers: { ...headers, Prefer: 'return=minimal' }, body: JSON.stringify({ name: n, reward }) });
+        if (res.ok) return { ok: true };
+        return { ok: false, reason: res.status === 409 ? 'taken' : 'offline' };
+      } catch { return { ok: false, reason: 'offline' }; }
+    },
+    /** record several one-time rewards for name at once; the table keeps the ones it already had: { ok, fresh: [the rewards that were new] } */
+    async claimMany(name, rewards) {
+      const n = cleanName(name || '');
+      if (!enabled || !n || !rewards.length) return { ok: false, fresh: [] };
+      try {
+        const res = await fetchImpl(`${url}/rest/v1/claims?${new URLSearchParams({ on_conflict: 'name,reward' })}`, {
+          method: 'POST', headers: { ...headers, Prefer: 'resolution=ignore-duplicates,return=representation' },
+          body: JSON.stringify(rewards.map(reward => ({ name: n, reward }))),
+        });
+        if (!res.ok) return { ok: false, fresh: [] };
+        return { ok: true, fresh: ((await res.json()) || []).map(r => r.reward) };
+      } catch { return { ok: false, fresh: [] }; }
+    },
     /** one posted run's ghost, checked and ready to race */
     async ghost(id) {
       if (!enabled) return { ok: false, reason: 'off' };
