@@ -403,24 +403,30 @@ export function createMythicFx({ scene, camera, add, sprite, fade, camDir }) {
     const ahead = (d, s = 0, up = -1) => eye.clone().addScaledVector(f, d).addScaledVector(right, s).add(V(0, up, 0));
     const later = (sec, fn) => setTimeout(fn, sec * 1000);
     const ctxAt = { vel: V(), heading: f.clone(), now: performance.now() / 1000, world, big: true };
-    if (id === 'x-dragon') {          // three dragons coil up around you, and gold rains down
-      [[-4.5, 0], [4.5, 0.18], [0, 0.36]].forEach(([s, d]) => later(d, () => BURSTS['x-dragon'](ahead(6, s, -1.2), { ...ctxAt, heading: f.clone().addScaledVector(right, s * -0.1) })));
-      for (let i = 0; i < 70; i++) later(0.4 + Math.random() * 1.4, () => {
-        const e = additive(TEX.glow(), Math.random() < 0.8 ? 0xe0a91b : 0xc8342a); e.position.copy(ahead(3 + Math.random() * 8, rnd(6), 4 + Math.random() * 2)); const v = V(rnd(0.3), -2 - Math.random() * 2, rnd(0.3)), ph = Math.random() * 6;
-        add(e, 2, (dt, k, t) => { e.position.addScaledVector(v, dt); e.position.x += Math.sin(t * 5 + ph) * dt * 0.6; const z = 0.12 * Math.min(1, k * 3); e.scale.set(z, z, 1); });
+    // each finisher is built big: several of the set's bursts, close, around you, over about two and a half seconds
+    if (id === 'x-dragon') {          // five dragons coil up around you, and gold pours down
+      [[-5, 5, 0], [5, 5, 0.15], [-2.5, 8, 0.32], [2.5, 8, 0.48], [0, 4.5, 0.7]].forEach(([s, d, t]) => later(t, () => BURSTS['x-dragon'](ahead(d, s, -1.2), { ...ctxAt, heading: f.clone().addScaledVector(right, s * -0.1) })));
+      for (let i = 0; i < 220; i++) later(0.3 + Math.random() * 2.2, () => {
+        const e = additive(TEX.glow(), Math.random() < 0.8 ? 0xe0a91b : 0xc8342a); e.position.copy(ahead(2 + Math.random() * 9, rnd(7), 4 + Math.random() * 3)); const v = V(rnd(0.3), -2 - Math.random() * 2, rnd(0.3)), ph = Math.random() * 6;
+        add(e, 2.2, (dt, k, t) => { e.position.addScaledVector(v, dt); e.position.x += Math.sin(t * 5 + ph) * dt * 0.6; const z = 0.16 * Math.min(1, k * 3); e.scale.set(z, z, 1); });
       });
-    } else if (id === 'x-night') {    // night falls for a moment: constellations open across the sky and stars shoot over
-      screenFlash('#0b1030', 1700, 0.55, 'multiply');
-      [[-5, 0, 2.2], [0, 0.15, 3.2], [5, 0.3, 2.2]].forEach(([s, d, up]) => later(d, () => BURSTS['x-night'](ahead(9, s, up - 1.6), ctxAt)));
-      for (let i = 0; i < 6; i++) shootingStar(0.2 + i * 0.22);
-    } else if (id === 'x-storm') {    // a storm rolls over the line: bolts walk in around you, the last one right ahead
-      [[-6, 9, 0.0], [5, 12, 0.32], [-3, 15, 0.65], [0, 8, 0.98]].forEach(([s, d, t]) => later(t, () => BURSTS['x-storm'](ahead(d, s, 0), ctxAt)));
-    } else if (id === 'x-ember') {    // the page you're on catches fire at the edges; flames burst up ahead
-      pageBurn();
-      [[-2.5, 0.1], [2.5, 0.3], [0, 0.5]].forEach(([s, t]) => later(t, () => BURSTS['x-ember'](ahead(6, s, -0.6), ctxAt)));
-    } else if (id === 'x-void') {     // a far bigger black hole opens ahead and swallows the light before it bursts
-      later(0, () => BURSTS['x-void'](ahead(8, 0, 0.5), { ...ctxAt, scale: 2.6 }));
-      screenFlash('#1a0d33', 1300, 0.35, 'multiply');
+      later(0.7, () => screenFlash('#e0a91b', 500, 0.35));
+    } else if (id === 'x-night') {    // night falls: the sky goes dark, constellations open all around and stars shoot over
+      screenFlash('#0b1030', 2600, 0.8, 'multiply');
+      [[-7, 0, 2.6, 8], [-3.5, 0.15, 3.6, 10], [0, 0.3, 2.4, 7], [3.5, 0.45, 3.6, 10], [7, 0.6, 2.6, 8]].forEach(([s, d, up, dist]) => later(d, () => BURSTS['x-night'](ahead(dist, s, up - 1.6), ctxAt)));
+      for (let i = 0; i < 14; i++) shootingStar(0.15 + i * 0.16);
+      later(1.0, () => screenFlash('#dfe8ff', 400, 0.25));
+    } else if (id === 'x-storm') {    // a storm rolls over the line: bolts walk in around you, then three strike right ahead at once
+      [[-7, 12, 0], [6, 14, 0.18], [-4, 9, 0.36], [7, 9, 0.5], [-6, 7, 0.66], [4, 6, 0.8], [-2, 11, 0.94]].forEach(([s, d, t]) => later(t, () => BURSTS['x-storm'](ahead(d, s, 0), ctxAt)));
+      later(1.2, () => { for (const s of [-1.6, 0, 1.6]) BURSTS['x-storm'](ahead(6, s, 0), ctxAt); screenFlash('#ffffff', 350, 0.7); });
+    } else if (id === 'x-ember') {    // the page catches fire at the edges, and a ring of fire pillars bursts up around you
+      pageBurn(2.6);
+      [[-5, 4, 0.05], [5, 4, 0.2], [-3, 7, 0.4], [3, 7, 0.55], [0, 5.5, 0.8]].forEach(([s, d, t]) => later(t, () => BURSTS['x-ember'](ahead(d, s, -0.6), ctxAt)));
+      later(0.8, () => screenFlash('#ff7a1a', 500, 0.35));
+    } else if (id === 'x-void') {     // a vast black hole opens just ahead and swallows the light before it bursts
+      screenFlash('#1a0d33', 2200, 0.6, 'multiply');
+      later(0, () => BURSTS['x-void'](ahead(7, 0, 1.2), { ...ctxAt, scale: 4.2 }));
+      later(1.4, () => screenFlash('#f0e0ff', 450, 0.6));
     }
   }
 

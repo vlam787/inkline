@@ -3,6 +3,7 @@ import { createFpCam } from './view/fpcam.js';
 import { createViewmodel } from './view/viewmodel.js';
 import { FINISH_STYLE } from './view/finishes.js';
 import { cardFinish } from './view/cardfx.js';
+import { showFinisherBanner, hideFinisherBanner } from './view/finisherbanner.js';
 import { createFilm } from './view/film.js';
 import { createFx } from './view/fx.js';
 import { createAudio } from './view/audio.js';
@@ -24,7 +25,7 @@ import { modeTrack, SURVIVAL_LATE } from './loops.js';
 import { setAccent, loadAccent, onAccent, applyCss } from './accent.js';
 import { createAccentUI } from './view/accentui.js';
 import { createCustomUI } from './view/customui.js';
-import { loadCosmetics, finishFor, worn, loadOwned, onlyWearable } from './cosmetics.js';
+import { loadCosmetics, finishFor, worn, loadOwned, onlyWearable, itemById } from './cosmetics.js';
 import { createItemFx } from './view/itemfx.js';
 import { LOOK, needsReload } from './theme.js';
 import { createCadenceRings, createCadenceHud, showCadenceList } from './view/cadenceview.js';
@@ -300,6 +301,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     clearTimeout(finisherT);
     audio.unlock(); document.getElementById('blackout')?.classList.remove('on');
     if (i !== world.index) load(i); else doRestart();
+    view.hideGate(false); hideFinisherBanner();
     applyGhostChoice();
     mode = 'play';
     stormPick = Math.floor(Math.random() * 1e6);
@@ -394,18 +396,28 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     try { document.exitPointerLock(); } catch { /* not locked */ }
     // coins for a stage run (puzzles pay once for a clear instead, on the menu's rewards card)
     if (world.result && world.index < LEVELS.length && world.level.medals) walletUI.earn('run', { course: world.level.id, gold: world.level.medals.gold, time: world.result.time, prev: world.result.prev });
-    // a Mythic set plays its finisher first (unless finishers are off), then the card; Enter skips to the card and
+    // a Mythic set plays its finisher first (unless finishers are off), then the card; any key or click (after a moment) skips to the card and
     // Restart to a new run, and either way showFinish() runs first, so the run always posts
     if (cos.mythic && world.result && settings.finishers) {
-      mode = 'finisher'; itemFx.finisher(cos.mythic, world); audio.mythic(cos.mythic, 'finish');
+      mode = 'finisher'; finisherAt = performance.now(); view.hideGate(true); itemFx.finisher(cos.mythic, world); audio.mythic(cos.mythic, 'finish');
+      showFinisherBanner(cos.mythic, itemById(cos.mythic)?.name || '', FINISHER_MS);
       const w0 = world; clearTimeout(finisherT);
-      finisherT = setTimeout(() => endFinisher(w0), 1800);
+      for (const [ms, k] of FINISHER_KICKS[cos.mythic] || []) setTimeout(() => { if (world === w0 && mode === 'finisher') fx.kick(k * settings.shake); }, ms);
+      finisherT = setTimeout(() => endFinisher(w0), FINISHER_MS);
       return;
     }
     showFinish();
   }
+  // when each finisher lands its big hits (ms, strength), for the screen shake
+  const FINISHER_MS = 2800, FINISHER_KICKS = { 'x-dragon': [[700, 0.7]], 'x-night': [[1000, 0.4]], 'x-storm': [[0, 0.5], [500, 0.5], [1200, 1]], 'x-ember': [[100, 0.5], [800, 0.9]], 'x-void': [[1400, 1]] };
+  // any key or mouse button skips a finisher to the card
+  // (not in its first third of a second: you are often still pressing keys or clicking as you cross the line)
+  let skippedFinisher = false, finisherAt = 0;
+  const skipFinisher = () => { if (mode === 'finisher' && performance.now() - finisherAt > 350) { skippedFinisher = true; endFinisher(world); } };
+  addEventListener('keydown', e => { if (!e.repeat && e.code !== 'Escape') skipFinisher(); }, true);
+  addEventListener('pointerdown', skipFinisher, true);
   function endFinisher(w0) {
-    clearTimeout(finisherT);
+    clearTimeout(finisherT); hideFinisherBanner();
     if (world === w0 && mode === 'finisher') { mode = 'results'; showFinish(); }
   }
   function showFinish() {
@@ -576,8 +588,12 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
       if (world.state === 'dead' && deadT > 0) { deadT -= dt; if (deadT <= 0) doRestart(); }
       if (world.state === 'finished') finish();
     } else if (mode === 'finisher') {
-      if (inp.enter) endFinisher(world);
-      else if (inp.restart) { endFinisher(world); begin(world.index); }
+      if (inp.restart) { endFinisher(world); begin(world.index); }
+      else if ((inp.enter || inp.next) && performance.now() - finisherAt > 350) endFinisher(world);
+      skippedFinisher = false;
+    } else if (mode === 'results' && skippedFinisher) {
+      skippedFinisher = false;   // the press that skipped a finisher only shows the card (Restart still restarts)
+      if (inp.restart && !world.cad) begin(world.index);
     } else if (mode === 'results') {
       if ((inp.restart || inp.enter) && !world.cad) begin(world.index);
       else if (inp.restart && world.cad) again();

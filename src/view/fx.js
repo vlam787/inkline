@@ -419,6 +419,8 @@ export function createFx(scene, camera = null) {
 
   return { onEvent, update, clear, setCleanKill(v) { cleanKill = !!v; },
     /** fn() true while a finish is worn: the kill's slash marks would cover it, so they are left out */
+    /** a hard shake for a finisher's big moment (0..1) */
+    kick(k = 1) { shake = Math.min(1, Math.max(shake, k)); kickDir = Math.random() < 0.5 ? -1 : 1; shakeT = Math.random() * 100; },
     setNoSlash(fn) { noSlash = fn; },
     /** fn() → the worn finish's kill ink colour (a number), or null for the usual ink */
     setKillInk(fn) { killInk = fn; } };
