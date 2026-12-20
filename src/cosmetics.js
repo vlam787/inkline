@@ -105,12 +105,18 @@ export function loadCosmetics(storage) {
 }
 export function saveCosmetics(L, storage) { try { storage?.setItem(KEY, JSON.stringify(L)); } catch { /* blocked */ } }
 
-/** equip item id (or clear the slot with equip(L, slot, null)); returns a new loadout */
+/** the slots a Mythic set wears over */
+export const MYTHIC_COVERS = ['finish', 'burst', 'trail', 'title'];
+/** equip item id (or clear the slot with equip(L, slot, null)), taking off whatever it covers; returns a new loadout */
 export function equip(L, idOrSlot, maybeNull) {
   const next = { ...L, mastery: { ...L.mastery } };
   if (maybeNull === null) { if (idOrSlot in SLOTS || idOrSlot === 'mythic') next[idOrSlot] = null; else delete next.mastery[idOrSlot]; return next; }
   const it = itemById(idOrSlot);
   if (!it) return next;
+  // what the new item covers comes off, so nothing stays equipped but hidden: a Mythic covers the finish, kill burst,
+  // speed trail, title and every Mastery finish; any of those (but a title, which only replaces the Mythic's title) covers the Mythic
+  if (it.slot === 'mythic') { for (const k of MYTHIC_COVERS) next[k] = null; next.mastery = {}; }
+  else if (it.slot === 'mastery' || (MYTHIC_COVERS.includes(it.slot) && it.slot !== 'title')) next.mythic = null;
   if (it.slot === 'mastery') next.mastery[it.weapon] = it.id; else next[it.slot] = it.id;
   return next;
 }

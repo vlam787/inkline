@@ -237,10 +237,10 @@ body.cadenceOn #timer,body.cadenceOn #medalLine,body.cadenceOn #ghostDelta,body.
 .invCard{max-width:900px}
 #collCount{font-weight:400;opacity:.7;margin-left:4px}
 /* a box, drawn in the theme's paper and ink: an Ink Box has the accent band, a Gilded one gold */
-.boxArt,.boBox{position:relative;width:64px;height:52px;background:var(--paper2);border:2px solid var(--ink);box-shadow:4px 4px 0 var(--ink);margin:4px 0 6px}
-.boxArt .lid,.boBox .lid{position:absolute;left:-5px;right:-5px;top:-10px;height:14px;background:var(--paper);border:2px solid var(--ink)}
-.boxArt .band,.boBox .band{position:absolute;left:calc(50% - 7px);width:14px;top:-10px;bottom:0;background:var(--red);border-left:2px solid var(--ink);border-right:2px solid var(--ink)}
-.gilded .band{background:var(--gold)}.gilded .lid,.boBox.gilded .lid{background:linear-gradient(90deg,var(--paper),#f1e3b8,var(--paper))}
+.boxArt{position:relative;width:64px;height:52px;background:var(--paper2);border:2px solid var(--ink);box-shadow:4px 4px 0 var(--ink);margin:4px 0 6px}
+.boxArt .lid{position:absolute;left:-5px;right:-5px;top:-10px;height:14px;background:var(--paper);border:2px solid var(--ink)}
+.boxArt .band{position:absolute;left:calc(50% - 7px);width:14px;top:-10px;bottom:0;background:var(--red);border-left:2px solid var(--ink);border-right:2px solid var(--ink)}
+.gilded .band{background:var(--gold)}.gilded .lid{background:linear-gradient(90deg,var(--paper),#f1e3b8,var(--paper))}
 .collHead{margin:16px 0 6px;font:700 12px "JetBrains Mono",monospace;letter-spacing:2px;text-transform:uppercase}
 .collGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
 .collItem{display:grid;gap:3px;align-content:start;text-align:left;font-size:13px;font-weight:400;padding:9px 10px;min-height:0;border:1.5px solid var(--ink);border-left:6px solid var(--tc);background:var(--paper);position:relative}
@@ -254,39 +254,78 @@ body.cadenceOn #timer,body.cadenceOn #medalLine,body.cadenceOn #ghostDelta,body.
 .collTier{font:700 10px "JetBrains Mono",monospace;letter-spacing:2px;text-transform:uppercase;color:var(--tc)}
 .common{--tc:#7d7a73}.rare{--tc:#2f7be0}.epic{--tc:#8a3cf0}.legendary{--tc:#c98a00}.mastery{--tc:var(--red)}.mythic{--tc:#b8860b}
 /* the opening */
-#boxOpen{background:rgba(232,230,225,.86);z-index:41}
-.boStage{position:relative;display:grid;justify-items:center;gap:14px;min-width:min(440px,92vw);padding:30px 0}
-#boxOpen .boBox{width:150px;height:120px;margin:40px 0 10px;transform-origin:50% 100%;box-shadow:8px 8px 0 var(--ink)}
-#boxOpen .boBox .lid{top:-22px;height:30px;left:-10px;right:-10px}
-#boxOpen .boBox .band{width:30px;left:calc(50% - 15px);top:-22px}
-.boBox.knock{animation:boKnock .3s cubic-bezier(.3,1.6,.5,1)}
-@keyframes boKnock{0%{transform:none}25%{transform:rotate(-7deg) translateY(-6px)}55%{transform:rotate(6deg) translateY(-3px)}80%{transform:rotate(-2deg)}100%{transform:none}}
-.boBox.burst{animation:boBurst .45s ease-in forwards}.boBox.burst .lid{animation:boLid .45s ease-out forwards}
-@keyframes boBurst{0%{transform:scale(1)}30%{transform:scale(1.12,.9)}100%{transform:scale(.6) translateY(60px);opacity:0}}
-@keyframes boLid{to{transform:translate(40px,-140px) rotate(50deg);opacity:0}}
-.boRays{position:absolute;left:50%;top:310px;width:620px;height:620px;margin:-310px 0 0 -310px;pointer-events:none;opacity:0;background:repeating-conic-gradient(from 0deg,var(--tc,var(--red)) 0 6deg,transparent 6deg 20deg);-webkit-mask:radial-gradient(circle,#000 8%,transparent 62%);mask:radial-gradient(circle,#000 8%,transparent 62%);transition:opacity .4s}
-#boxOpen.lit .boRays{opacity:.35;animation:boSpin 14s linear infinite}
-#boxOpen.t-common .boRays{--tc:#7d7a73}#boxOpen.t-rare .boRays{--tc:#2f7be0}#boxOpen.t-epic .boRays{--tc:#8a3cf0}#boxOpen.t-legendary .boRays{--tc:#e6a800}
-#boxOpen.t-legendary.lit .boRays{opacity:.6}
+#boxOpen{background:rgba(232,230,225,.88);z-index:41;overflow:hidden}
+#boxOpen.show{display:grid;place-items:center}
+.boStage{position:relative;width:min(560px,96vw);height:min(640px,96vh)}
+.boArea{position:absolute;left:0;right:0;top:0;bottom:130px}
+#bxFx{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:3}
+.boRays{position:absolute;left:50%;top:50%;width:900px;height:900px;margin:-450px 0 0 -450px;opacity:0;pointer-events:none;background:repeating-conic-gradient(from 0deg,var(--tc,#e6a800) 0 6deg,transparent 6deg 18deg);-webkit-mask:radial-gradient(circle,#000 14%,transparent 64%);mask:radial-gradient(circle,#000 14%,transparent 64%);transition:opacity .4s}
+#boxOpen.lit .boRays{opacity:.45;animation:boSpin 14s linear infinite}
+#boxOpen.t-epic .boRays{--tc:#8a3cf0}#boxOpen.t-legendary .boRays{--tc:#e6a800}#boxOpen.t-legendary.lit .boRays{opacity:.7}
 @keyframes boSpin{to{transform:rotate(360deg)}}
-.boCard{display:none;position:relative;width:min(380px,88vw);background:var(--paper);border:2px solid var(--ink);border-top:10px solid var(--tc);box-shadow:10px 10px 0 var(--ink);padding:20px 22px;text-align:left}
+.bxGlow{position:absolute;left:50%;top:50%;width:520px;height:520px;margin:-260px 0 0 -260px;border-radius:50%;background:radial-gradient(circle,var(--glow,#fff) 0,transparent 62%);opacity:0;transition:opacity .4s,background .4s;mix-blend-mode:multiply;pointer-events:none}
+/* the crate: a paper box in 3D, banded and sealed with ink; Gilded is black with a gold band */
+.bx3{position:absolute;left:50%;top:50%;width:200px;height:200px;margin:-100px 0 0 -100px;perspective:900px;--c1:#d8d2c4;--c2:#e6e0d2;--band:var(--red)}
+.bx3.gilded{--c1:#2a2824;--c2:#3a3730;--band:#e0a91b}
+.bxCrate{position:absolute;inset:0;transform-style:preserve-3d;transform:rotateX(-30deg) rotateY(-32deg)}
+.bxFace{position:absolute;width:200px;height:200px;box-sizing:border-box;background:var(--c1);border:3px solid var(--ink);backface-visibility:hidden}
+.bxFace::before{content:"";position:absolute;left:84px;width:26px;top:-3px;bottom:-3px;background:var(--band);border-left:3px solid var(--ink);border-right:3px solid var(--ink)}
+.bxFace::after{content:"";position:absolute;inset:10px;border:1.5px dashed rgba(13,12,11,.25)}
+.bx3.gilded .bxFace::after{border-color:rgba(224,169,27,.3)}
+.bxFace.f-front{transform:translateZ(100px)}.bxFace.f-back{transform:rotateY(180deg) translateZ(100px)}
+.bxFace.f-right{transform:rotateY(90deg) translateZ(100px)}.bxFace.f-left{transform:rotateY(-90deg) translateZ(100px)}
+.bxFace.f-bottom{transform:rotateX(-90deg) translateZ(100px)}
+/* the inside: back and left walls and the floor, facing in and shaded, so an open crate isn't see-through */
+.bxIn{position:absolute;width:200px;height:200px;box-sizing:border-box;background:var(--c3,#a69f90);border:3px solid var(--ink);backface-visibility:hidden}
+.bxIn.i-back{transform:translateZ(-97px);background:var(--c3,#b3ad9f)}.bxIn.i-left{transform:rotateY(90deg) translateZ(-97px)}
+.bxIn.i-floor{transform:rotateX(90deg) translateZ(-97px);background:var(--c4,#8f8879)}
+.bx3.gilded .bxIn.i-back{background:#5a5242}.bx3.gilded .bxIn.i-left{background:#463f32}.bx3.gilded .bxIn.i-floor{background:#332e25}
+.bx3.gilded .bxIn{border-color:#e0a91b}
+.bxLid{position:absolute;inset:0;transform-style:preserve-3d;transform-origin:50% 0 -100px;transition:transform .7s cubic-bezier(.2,1.6,.4,1)}
+.bxFace.f-top{transform:rotateX(90deg) translateZ(100px);background:var(--c2)}
+.bxFace.f-top .cross{position:absolute;top:84px;height:26px;left:-3px;right:-3px;background:var(--band);border-top:3px solid var(--ink);border-bottom:3px solid var(--ink)}
+.bxSeal{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px;border-radius:50%;background:var(--ink);z-index:2;display:grid;place-items:center;color:var(--paper);font:800 22px "Oxanium",sans-serif;transform:translateZ(1px);box-shadow:0 0 0 4px var(--c2)}
+.bxSeal::after{content:"";position:absolute;inset:-7px;border-radius:50%;border:2px dotted var(--ink)}
+.bx3.gilded .bxSeal{background:#e0a91b;color:#2a2824}
+@keyframes bxShake{0%,100%{transform:translate(0,0) rotate(0)}20%{transform:translate(-6px,2px) rotate(-3deg)}40%{transform:translate(5px,-3px) rotate(3deg)}60%{transform:translate(-4px,1px) rotate(-2deg)}80%{transform:translate(3px,-1px) rotate(2deg)}}
+.bx3.shake1{animation:bxShake .32s}.bx3.shake2{animation:bxShake .28s 2}.bx3.shake3{animation:bxShake .2s 4}
+.bx3.bxPop .bxLid{transform:translateY(-260px) rotateX(70deg) rotateZ(-25deg)}
+.bx3.gone{transition:opacity .35s,transform .5s;opacity:0;transform:scale(.6) translateY(60px)}
+.bxSeal.crack{animation:bxCrack .3s forwards}
+@keyframes bxCrack{to{transform:translateZ(1px) scale(1.4);opacity:0}}
+/* the item card rises out of the crate and flips over */
+.bxReveal{position:absolute;left:50%;top:50%;width:300px;height:390px;margin:-195px 0 0 -150px;perspective:1100px;opacity:0;pointer-events:none;z-index:4}
+.bxReveal.up{animation:bxRise .55s cubic-bezier(.2,1.4,.4,1) forwards}
+@keyframes bxRise{from{opacity:0;transform:translateY(120px) scale(.4)}to{opacity:1;transform:none}}
+.bxCard{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .7s cubic-bezier(.3,1.3,.5,1)}
+.bxCard.flip{transform:rotateY(180deg)}
+.bxSide{position:absolute;inset:0;backface-visibility:hidden;border:3px solid var(--ink);box-sizing:border-box}
+.bxBack{background:repeating-linear-gradient(45deg,var(--ink) 0 10px,#26241f 10px 20px);color:var(--paper);display:grid;place-items:center;font:800 28px "Oxanium",sans-serif;letter-spacing:.1em}
+.bxBack span{border:2px solid var(--paper);padding:8px 14px}
+.boCard{transform:rotateY(180deg);background:var(--paper);padding:18px 20px;text-align:left;display:flex;flex-direction:column;box-shadow:inset 0 0 0 6px var(--paper),inset 0 0 0 9px var(--tc),8px 8px 0 var(--ink)}
 .boCard[data-tier=common]{--tc:#7d7a73}.boCard[data-tier=rare]{--tc:#2f7be0}.boCard[data-tier=epic]{--tc:#8a3cf0}.boCard[data-tier=legendary]{--tc:#e6a800}.boCard[data-tier=mythic]{--tc:#d4a531}
-.boCard.show{display:block;animation:boCard .5s cubic-bezier(.2,1.4,.4,1)}
-@keyframes boCard{from{transform:translateY(60px) scale(.7) rotate(-4deg);opacity:0}}
-.boName{display:block;font:800 30px/1.1 "Oxanium",sans-serif;margin:6px 0 2px}
+.boCard .collTier{align-self:flex-start;color:var(--paper);background:var(--tc);padding:3px 9px;margin-top:6px}
+.boNew{position:absolute;top:-12px;right:-12px;background:var(--red);color:var(--paper);font:800 13px "Oxanium",sans-serif;padding:4px 9px;transform:rotate(8deg);border:2px solid var(--ink)}
+.boName{display:block;font:800 27px/1.1 "Oxanium",sans-serif;margin:12px 0 4px}
 .boSlot{font:600 11px "JetBrains Mono",monospace;letter-spacing:1px;text-transform:uppercase;color:var(--ink2)}
-.boLook{margin:10px 0 0;font-size:14px;line-height:1.45}
-.boMsg{font:700 16px "Oxanium",sans-serif;min-height:1.3em;margin:0}
+.boLook{margin:10px 0 0;font-size:13.5px;line-height:1.45;overflow:auto}
+.boDupe{margin-top:auto;align-self:flex-start;font:700 12px "JetBrains Mono",monospace;background:var(--ink);color:var(--paper);padding:4px 9px}
+.boFoot{position:absolute;left:0;right:0;bottom:0;height:120px;display:grid;justify-items:center;align-content:start;gap:12px;z-index:5}
+.boMsg{font:700 16px "Oxanium",sans-serif;min-height:1.3em;margin:0;text-align:center}
+#boBtns{margin-top:0}#boBtns[hidden]{display:none}
 /* a hidden Mythic: the page goes black, then a gold card rises */
 #boxOpen.mythicIn{background:#08070a;transition:background .8s}
-#boxOpen.mythicIn .boRays{opacity:0}
+#boxOpen.mythicIn .boRays,#boxOpen.mythicIn .bxGlow{opacity:0}
 #boxOpen.mythic .boRays{--tc:#d4a531;opacity:.7;animation:boSpin 9s linear infinite}
 #boxOpen.mythicIn .boMsg,#boxOpen.mythicIn #boBtns button{color:#f3e2b0;border-color:#d4a531;background:#141016}
-#boxOpen.mythic .boCard{background:linear-gradient(160deg,#141016,#241a10 60%,#141016);color:#f3e2b0;border-color:#d4a531;box-shadow:0 0 0 2px #d4a531,0 0 60px rgba(212,165,49,.55)}
+#boxOpen.mythic .bxBack{background:repeating-linear-gradient(45deg,#141016 0 10px,#2a1f10 10px 20px);color:#d4a531;border-color:#d4a531}
+#boxOpen.mythic .bxBack span{border-color:#d4a531}
+#boxOpen.mythic .boCard{background:linear-gradient(160deg,#141016,#241a10 60%,#141016);color:#f3e2b0;border-color:#d4a531;box-shadow:inset 0 0 0 6px #141016,inset 0 0 0 9px #d4a531,0 0 60px rgba(212,165,49,.55)}
 #boxOpen.mythic .boCard .boSlot,#boxOpen.mythic .boCard .boLook{color:#e6d3a0}
+#boxOpen.mythic .boCard .collTier{color:#141016}
 #boxOpen.mythic .boName{background:linear-gradient(90deg,#d4a531,#fff4c8,#d4a531);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:boShine 2.4s linear infinite}
 @keyframes boShine{to{background-position:-200% 0}}
-@media (prefers-reduced-motion:reduce){.boBox.knock,.boBox.burst,.boBox.burst .lid,.boCard.show,#boxOpen.lit .boRays,#boxOpen.mythic .boName{animation:none}}
+@media (prefers-reduced-motion:reduce){.bx3.shake1,.bx3.shake2,.bx3.shake3,.bxReveal.up,#boxOpen.lit .boRays,#boxOpen.mythic .boName{animation:none}.bxReveal.up{opacity:1}.bxLid,.bxCard{transition:none}}
 .card{position:relative;background:var(--paper);border:1.5px solid var(--ink);padding:30px 34px;max-width:780px;width:100%;text-align:left;box-shadow:10px 10px 0 var(--ink)}
 .card::before{content:"";position:absolute;left:-1.5px;top:-1.5px;width:42%;height:5px;background:var(--red)}
 .seal{position:absolute;top:24px;right:28px;font:700 11px "JetBrains Mono",monospace;letter-spacing:2px;color:var(--ink2)}
@@ -452,7 +491,7 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
       <button id="wDaily" class="wDaily" hidden>Daily reward</button>
       <button id="wInv">Inventory <i id="wBoxes"></i></button>
     </div>
-    <div class="seal" aria-hidden="true">v4.42</div>
+    <div class="seal" aria-hidden="true">v4.43</div>
     </div>
     <p class="presents">// SPEED · INK · KILL</p>
     <h1>INK<span>LINE</span></h1>
@@ -627,11 +666,18 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
   <div class="row"><button id="invClose">Close</button></div>
 </div></div>
 <div id="boxOpen" class="overlay" aria-live="polite"><div class="boStage">
-  <div class="boRays" aria-hidden="true"></div>
-  <div id="boBox" class="boBox" aria-hidden="true"><i class="lid"></i><i class="band"></i></div>
-  <div id="boCard" class="boCard"></div>
-  <p id="boMsg" class="boMsg"></p>
-  <div class="row" id="boBtns" hidden><button id="boEquip" class="primary">Wear it</button><button id="boNext">Open next</button><button id="boDone">Done</button></div>
+  <div class="boArea">
+    <div class="boRays" aria-hidden="true"></div><div class="bxGlow" id="bxGlow" aria-hidden="true"></div>
+    <div class="bx3" id="bx3" aria-hidden="true"><div class="bxCrate">
+      <div class="bxFace f-front"></div><div class="bxFace f-back"></div><div class="bxFace f-right"></div><div class="bxFace f-left"></div><div class="bxFace f-bottom"></div>
+      <div class="bxIn i-back"></div><div class="bxIn i-left"></div><div class="bxIn i-floor"></div>
+      <div class="bxLid"><div class="bxFace f-top"><div class="cross"></div><div class="bxSeal" id="bxSeal">I</div></div></div>
+    </div></div>
+    <div class="bxReveal" id="bxReveal"><div class="bxCard" id="bxCard"><div class="bxSide bxBack"><span id="bxBackTxt">INK</span></div><div class="bxSide boCard" id="boCard"></div></div></div>
+  </div>
+  <div class="boFoot"><p id="boMsg" class="boMsg"></p>
+  <div class="row" id="boBtns" hidden><button id="boEquip" class="primary">Wear it</button><button id="boNext">Open next</button><button id="boDone">Done</button></div></div>
+  <canvas id="bxFx" aria-hidden="true"></canvas>
 </div></div>
 </body>
 </html>

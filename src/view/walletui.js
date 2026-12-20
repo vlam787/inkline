@@ -117,8 +117,34 @@ export function createWalletUI({ storage, audio, board, onOpen, onClose, onEquip
     showTab(which);
   }
 
-  // ---------- opening a box ----------
+  // ---------- opening a box: the 3D crate shakes, the seal cracks, the lid flies off in a splash of ink, and the
+  // item's card rises out and flips over ----------
+  const TIER_HEX = { common: '#7d7a73', rare: '#2f7be0', epic: '#8a3cf0', legendary: '#e6a800', mythic: '#d4a531' };
+  const fxCanvas = $('bxFx'), fx = fxCanvas.getContext('2d');
+  let drops = [], fxRaf = 0;
+  function splash(color, n = 70, power = 1) {
+    const r = $('bx3').getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2 - 20;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, sp = (3 + Math.random() * 9) * power;
+      drops.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 3, r: 3 + Math.random() * 9, c: Math.random() < 0.6 ? '#0d0c0b' : color, life: 1, drip: Math.random() < 0.3 });
+    }
+    if (!fxRaf) fxRaf = requestAnimationFrame(tickFx);
+  }
+  function tickFx() {
+    const W = innerWidth, H = innerHeight, k = devicePixelRatio || 1;
+    if (fxCanvas.width !== Math.round(W * k)) { fxCanvas.width = Math.round(W * k); fxCanvas.height = Math.round(H * k); }
+    fx.setTransform(k, 0, 0, k, 0, 0); fx.clearRect(0, 0, W, H);
+    for (const p of drops) {
+      p.vx *= 0.96; p.vy = p.vy * 0.96 + 0.35; p.x += p.vx; p.y += p.vy; p.life -= 0.012;
+      fx.globalAlpha = Math.max(0, p.life); fx.fillStyle = p.c;
+      fx.beginPath(); fx.ellipse(p.x, p.y, p.r, p.drip ? p.r * 1.8 : p.r, Math.atan2(p.vy, p.vx), 0, Math.PI * 2); fx.fill();
+    }
+    fx.globalAlpha = 1; drops = drops.filter(p => p.life > 0);
+    fxRaf = drops.length ? requestAnimationFrame(tickFx) : 0;
+    if (!fxRaf) fx.clearRect(0, 0, W, H);
+  }
   let busy = false, lastItem = null;
+  const restart = (e, ...cls) => { e.classList.remove(...cls); void e.offsetWidth; };
   async function openFlow(boxId) {
     if (busy) return;
     reload();
@@ -126,28 +152,46 @@ export function createWalletUI({ storage, audio, board, onOpen, onClose, onEquip
     if (!r) { paintBoxes(); return; }
     saveWallet(w, storage); saveOwned(owned, storage); refresh();   // saved before the show, so closing early loses nothing
     busy = true; lastItem = r.item;
-    const ov = $('boxOpen'), bx = $('boBox'), card = $('boCard'), msg = $('boMsg'), btns = $('boBtns');
-    ov.className = `overlay show ${r.kind} t-${r.tier}`; bx.className = `boBox ${r.kind}`; card.className = 'boCard'; card.replaceChildren(); msg.textContent = ''; btns.hidden = true;
-    // the box shakes, harder for better tiers, then bursts open
-    const knocks = { common: 2, rare: 3, epic: 4, legendary: 5 }[r.tier];
-    for (let i = 0; i < knocks; i++) { bx.classList.remove('knock'); void bx.offsetWidth; bx.classList.add('knock'); audio?.play(i < knocks - 1 ? 'woodTap' : 'woodKnock'); await wait(i < 2 ? 380 : 300); }
-    bx.classList.add('burst'); ov.classList.add('lit');
-    if (r.tier === 'legendary' || r.tier === 'epic') audio?.bell?.(); else audio?.play('shing');
+    const ov = $('boxOpen'), crate = $('bx3'), glow = $('bxGlow'), rv = $('bxReveal'), card = $('bxCard'), front = $('boCard'), msg = $('boMsg'), btns = $('boBtns');
+    const col = TIER_HEX[r.tier], gilded = r.kind === 'gilded';
+    ov.className = `overlay show ${r.kind} t-${r.tier}`;
+    crate.className = `bx3 ${r.kind}`; $('bxSeal').classList.remove('crack'); $('bxSeal').textContent = gilded ? 'G' : 'I';
+    $('bxBackTxt').textContent = gilded ? 'GILDED' : 'INK';
+    glow.style.opacity = 0; rv.classList.remove('up'); card.classList.remove('flip'); front.replaceChildren(); msg.textContent = ''; btns.hidden = true;
+    // three shakes, harder each time; the last one leaks the tier's colour through the glow
+    for (const k of [1, 2, 3]) {
+      restart(crate, 'shake1', 'shake2', 'shake3'); crate.classList.add(`shake${k}`);
+      glow.style.setProperty('--glow', k < 3 ? '#ffffff' : col); glow.style.opacity = k < 3 ? 0.4 : 0.85;
+      audio?.play(k < 3 ? 'woodTap' : 'woodKnock');
+      await wait(k === 1 ? 480 : k === 2 ? 580 : 820);
+    }
+    $('bxSeal').classList.add('crack'); audio?.play('crack'); await wait(160);
+    crate.classList.add('bxPop');
+    splash(col, r.tier === 'legendary' ? 140 : r.tier === 'epic' ? 100 : 70, r.tier === 'legendary' ? 1.4 : 1);
+    if (r.tier === 'legendary' || r.tier === 'epic') { ov.classList.add('lit'); audio?.bell?.(); } else audio?.play('shing');
     if (r.tier === 'legendary') audio?.play('heavyClang');
-    await wait(260);
-    fillCard(card, itemById(r.item), r.tier);
-    card.classList.add('show');
+    await wait(380);
+    crate.classList.add('gone');
+    fillCard(front, itemById(r.item), r.tier, r);
+    rv.classList.add('up');
+    await wait(r.tier === 'common' ? 450 : 750);
+    card.classList.add('flip'); audio?.play('spinWhoosh');
+    if (r.tier !== 'common') setTimeout(() => splash(col, 40, 0.7), 300);
+    await wait(500);
     msg.textContent = r.dupe ? `Already yours: +${COIN} ${r.coins} coins` : (r.pitied ? 'New! (your bad-luck floor kicked in)' : 'New!');
     if (r.mythic) {
-      await wait(1500);
+      await wait(1300);
       msg.textContent = '';
-      card.classList.remove('show');
-      ov.classList.add('mythicIn');
+      rv.classList.remove('up'); card.classList.remove('flip');
+      ov.classList.add('mythicIn'); glow.style.opacity = 0;
       await wait(900);
       audio?.mythic?.(r.mythic, 'finish');
-      ov.classList.add('mythic'); lastItem = r.mythic;
-      fillCard(card, itemById(r.mythic), 'mythic');
-      card.classList.add('show');
+      ov.classList.add('mythic'); lastItem = r.mythic; $('bxBackTxt').textContent = '?';
+      fillCard(front, itemById(r.mythic), 'mythic', { dupe: false });
+      restart(rv, 'up'); rv.classList.add('up');
+      await wait(900);
+      card.classList.add('flip'); splash(TIER_HEX.mythic, 120, 1.3);
+      await wait(500);
       msg.textContent = 'Something else was hiding in the box.';
     }
     $('boEquip').hidden = false; $('boEquip').textContent = 'Wear it';
@@ -155,8 +199,9 @@ export function createWalletUI({ storage, audio, board, onOpen, onClose, onEquip
     btns.hidden = false; busy = false;
     $('boEquip').focus();
   }
-  function fillCard(card, it, tier) {
+  function fillCard(card, it, tier, r = {}) {
     card.replaceChildren(el('span', 'collTier', TIER_NAME[tier]), el('b', 'boName', it.name), el('span', 'boSlot', it.slot === 'mythic' ? 'A whole matching set: finish, kill burst, speed trail and title' : SLOTS[it.slot]?.name || ''), el('p', 'boLook', it.look));
+    if (r.dupe) card.append(el('span', 'boDupe', `DUPLICATE \u00b7 +${r.coins} ${COIN}`)); else card.append(el('span', 'boNew', 'NEW'));
     card.dataset.tier = tier;
   }
   // ---------- the note of coins a run paid, over its results ----------

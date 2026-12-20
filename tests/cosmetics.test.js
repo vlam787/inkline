@@ -84,22 +84,36 @@ test('owned items save and load, unknown ids dropped; a tester owns everything',
   assert.equal(ALL_IDS().size, 48);
 });
 
-test('a Mythic wears over the finish, burst, trail and an empty title slot', () => {
-  let L = equip(equip(equip(loadCosmetics(null), 'goldleaf'), 'cranes'), 'm-bat');
+test('equipping a Mythic takes off what it covers: finish, kill burst, speed trail, title and Mastery finishes', () => {
+  let L = equip(equip(equip(equip(loadCosmetics(null), 'goldleaf'), 'cranes'), 'm-bat'), 't-last');
+  const trail = ITEMS.find(i => i.slot === 'trail').id; L = equip(L, trail);
   L = equip(L, 'x-storm');
+  assert.deepEqual([L.finish, L.burst, L.trail, L.title, L.mythic], [null, null, null, null, 'x-storm']);
+  assert.deepEqual(L.mastery, {});
   assert.equal(finishFor(L, 'bat'), 'x-storm');
   assert.deepEqual(worn(L), { burst: 'x-storm', trail: 'x-storm', title: 'x-storm' });
-  L = equip(L, 't-last');
-  assert.equal(worn(L).title, 't-last');
-  L = equip(L, 'mythic', null);
-  assert.equal(finishFor(L, 'bat'), 'm-bat');
-  assert.equal(worn(L).burst, 'cranes');
+});
+
+test('equipping a finish, kill burst, speed trail or Mastery finish takes the Mythic off', () => {
+  for (const id of ['goldleaf', 'cranes', ITEMS.find(i => i.slot === 'trail').id, 'm-bat']) {
+    const L = equip(equip(loadCosmetics(null), 'x-storm'), id);
+    assert.equal(L.mythic, null, id);
+  }
+});
+
+test('a board title can go on over a Mythic, replacing only its title; other slots are untouched', () => {
+  let L = equip(equip(loadCosmetics(null), 'x-storm'), 't-last');
+  assert.equal(L.mythic, 'x-storm'); assert.equal(worn(L).title, 't-last');
+  L = equip(equip(L, 'mythic', null), 'goldleaf');
+  const G = ITEMS.find(i => i.slot === 'gate'), S = ITEMS.find(i => i.slot === 'sound');
+  L = equip(equip(equip(L, G.id), S.id), 'x-night');
+  assert.equal(L[G.slot], G.id); assert.equal(L[S.slot], S.id);
 });
 
 test('only what you may wear stays on: anything else in the loadout is taken off', async () => {
   const { onlyWearable, equip, loadCosmetics } = await import('../src/cosmetics.js');
   let L = loadCosmetics(null);
-  L = equip(equip(equip(equip(L, 'graphite'), 'x-dragon'), 'm-blade'), 't-corner');
+  L = { ...L, finish: 'graphite', mythic: 'x-dragon', title: 't-corner', mastery: { blade: 'm-blade' } };   // a loadout saved by an older version
   const ok = new Set(['graphite', 'm-blade']);
   const W = onlyWearable(L, id => ok.has(id));
   assert.equal(W.finish, 'graphite'); assert.equal(W.mythic, null); assert.equal(W.title, null);
