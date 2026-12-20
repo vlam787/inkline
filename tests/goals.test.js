@@ -34,7 +34,7 @@ test('an S saved without the assist field (from before Assist existed) counts; a
   assert.deepEqual(starGoals(s).map(g => g.id), [`srank:${T0.id}`]);
 });
 
-test('coins once each: a first clear 40, each medal reached 20/30/50/80, a puzzle clear 60 (Practice 20)', () => {
+test('coins once each: a first clear 40, medals worth 20/30/50/80 in all (each step up pays the difference), a puzzle clear 60 (Practice 20)', () => {
   const P = PUZZLES.find(p => !p.puzzle.practice), Q = PUZZLES.find(p => p.puzzle.practice);
   const s = mem({
     [`inkline.best.${L1.id}`]: JSON.stringify({ time: L1.medals.silver, medal: 'silver' }),
@@ -42,8 +42,17 @@ test('coins once each: a first clear 40, each medal reached 20/30/50/80, a puzzl
     [`inkline.best.${Q.id}`]: JSON.stringify({ time: 30, medal: null }),
   });
   const g = Object.fromEntries(coinGoals(s).map(x => [x.id, x.coins]));
-  assert.deepEqual(g, { [`clear:${L1.id}`]: 40, [`medal:${L1.id}:bronze`]: 20, [`medal:${L1.id}:silver`]: 30, [`pclear:${P.id}`]: 60, [`pclear:${Q.id}`]: 20 });
-  assert.equal(coinGoals(saves()).filter(x => x.id.startsWith('medal:' + L0.id)).length, 4, 'an Ace reaches all four medals');
+  assert.deepEqual(g, { [`clear:${L1.id}`]: 40, [`medal:${L1.id}:bronze`]: 20, [`medal:${L1.id}:silver`]: 10, [`pclear:${P.id}`]: 60, [`pclear:${Q.id}`]: 20 });
+  const ace = coinGoals(saves()).filter(x => x.id.startsWith('medal:' + L0.id));
+  assert.equal(ace.reduce((n, x) => n + x.coins, 0), 80, 'an Ace is worth 80 in medal coins, not 20 + 30 + 50 + 80');
+});
+
+test('stepping up from Gold to Ace later pays only the difference, 30', () => {
+  const s = mem({ [`inkline.best.${L1.id}`]: JSON.stringify({ time: L1.medals.gold, medal: 'gold' }) });
+  const w = { ...wallet(), paid: unpaidGoals(wallet(), s).map(g => g.id) };   // Gold already paid
+  s.setItem(`inkline.best.${L1.id}`, JSON.stringify({ time: L1.medals.ace, medal: 'ace' }));
+  const coinsLeft = unpaidGoals(w, s).filter(g => g.coins).reduce((n, g) => n + g.coins, 0);
+  assert.equal(coinsLeft, 30);
 });
 
 test('paid goals are not offered again; unpaid covers stars and coins', () => {
@@ -56,7 +65,7 @@ test('paying adds coins as well as stars', async () => {
   const w = wallet(), goals = unpaidGoals(w, saves());
   const r = await payGoals(w, goals, { board: null, name: '' });
   const coins = goals.reduce((n, g) => n + (g.coins || 0), 0);
-  assert.equal(r.coins, coins); assert.equal(w.coins, coins); assert.ok(coins >= 40 + 180 + 40 + 50);
+  assert.equal(r.coins, coins); assert.equal(w.coins, coins); assert.equal(coins, 40 + 80 + 40 + 50);
 });
 
 test('paying with a name: the server says which are new; only those pay stars, all are marked paid', async () => {

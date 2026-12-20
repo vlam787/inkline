@@ -195,9 +195,20 @@ export function createWalletUI({ storage, audio, board, onOpen, onClose, onEquip
       ? `${first ? 'Stars and coins have arrived. Every Ace and S rank pays a star, and every first clear and medal pays coins, including the ones you already have. ' : ''}You've earned ${got} for:`
       : '';
     const list = $('welList'); list.replaceChildren();
-    const sorted = [...p.goals].sort((a, b) => (b.stars || 0) - (a.stars || 0) || (b.coins || 0) - (a.coins || 0)), show = sorted.slice(0, 8);
+    // one line per stage for its coins: a first clear and the medal steps reached, under the best medal's name
+    const rows = [], byStage = new Map();
+    for (const g of p.goals) {
+      if (g.stars) { rows.push({ stars: g.stars, coins: 0, label: g.label }); continue; }
+      const st = g.stage || (g.id.startsWith('clear:') ? g.id.slice(6) : null);
+      if (!st) { rows.push({ stars: 0, coins: g.coins, label: g.label }); continue; }
+      let r = byStage.get(st); if (!r) { r = { stars: 0, coins: 0, label: g.label, rank: -1 }; byStage.set(st, r); rows.push(r); }
+      r.coins += g.coins;
+      const rank = g.medal ? ['bronze', 'silver', 'gold', 'ace'].indexOf(g.medal) : -1;
+      if (rank > r.rank) { r.rank = rank; r.label = g.label; }
+    }
+    const sorted = rows.sort((a, b) => b.stars - a.stars || b.coins - a.coins), show = sorted.slice(0, 8);
     for (const g of show) list.append(el('li', null, g.stars ? `${STAR} ${g.label}` : `${COIN} ${g.coins}  ${g.label}`));
-    if (p.goals.length > show.length) list.append(el('li', 'more', `and ${p.goals.length - show.length} more`));
+    if (rows.length > show.length) list.append(el('li', 'more', `and ${rows.length - show.length} more`));
     $('welGift').hidden = !p.gift;
     $('welMsg').textContent = ''; $('welTake').hidden = false; $('welTake').disabled = false; $('welOpen').hidden = true; $('welClose').textContent = 'Later';
     $('welcome').classList.add('show'); onOpen?.();

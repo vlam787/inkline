@@ -24,7 +24,10 @@ export function starGoals(storage) {
   }
   return out;
 }
-/** one-time coins met in these saves: a first clear 40, each medal reached (20 / 30 / 50 / 80), a puzzle clear 60 (Practice 20) */
+/**
+ * one-time coins met in these saves: a first clear 40; a stage's best medal is worth 20 / 30 / 50 / 80 in all (Bronze to Ace),
+ * paid a step at a time, so each step up pays only the difference (Gold to Ace: 30); a puzzle clear 60 (Practice 20)
+ */
 export const CLEAR_COINS = 40, MEDAL_COINS = { bronze: 20, silver: 30, gold: 50, ace: 80 }, PUZZLE_COINS = { challenge: 60, practice: 20 };
 const MEDALS = ['bronze', 'silver', 'gold', 'ace'], MEDAL_NAME = { bronze: 'Bronze', silver: 'Silver', gold: 'Gold', ace: 'Ace' };
 export function coinGoals(storage) {
@@ -35,7 +38,7 @@ export function coinGoals(storage) {
     out.push({ id: `clear:${l.id}`, label: `First clear of ${l.name}`, stars: 0, coins: CLEAR_COINS });
     const m = b.medal === 'ace' ? 'ace' : medalFor(b.time, l.medals) || b.medal;
     const reached = m ? MEDALS.slice(0, MEDALS.indexOf(m) + 1) : [];
-    for (const k of reached) out.push({ id: `medal:${l.id}:${k}`, label: `${MEDAL_NAME[k]} on ${l.name}`, stars: 0, coins: MEDAL_COINS[k] });
+    reached.forEach((k, i) => out.push({ id: `medal:${l.id}:${k}`, stage: l.id, medal: k, label: `${MEDAL_NAME[k]} on ${l.name}`, stars: 0, coins: MEDAL_COINS[k] - (i ? MEDAL_COINS[reached[i - 1]] : 0) }));
   }
   for (const p of PUZZLES) {
     if (!loadBest(p.id, storage)) continue;
