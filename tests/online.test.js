@@ -161,3 +161,39 @@ test('Survival and Inkstorm boards rank the longest run, Cadence the highest sco
   await b.top('sv-inkwell'); assert.match(f.calls[3].url, /order=time\.desc/);
   await b.top('switchback'); assert.match(f.calls[4].url, /order=time\.asc/);
 });
+
+test('when one name has the same time twice, the board shows the copy that carries a replay', async () => {
+  const f = fakeFetch(() => ({ status: 200, body: [
+    { id: 1, name: 'Kai', time: 31.5, medal: 'gold', gv: null },
+    { id: 2, name: 'Kai', time: 31.5, medal: 'gold', gv: 3 },
+    { id: 3, name: 'Ro', time: 33, medal: null, gv: null }] }));
+  const r = await createBoard(CFG, f).top('pz-undercroft');
+  assert.equal(r.rows.length, 2);
+  assert.equal(r.rows[0].id, 2); assert.equal(r.rows[0].hasGhost, true);
+  assert.equal(r.rows[1].hasGhost, false);
+});
+
+test('old runs get their replay: your posted runs without one are re-posted with the replay saved for that time', async () => {
+  const ghost = t => ({ v: 3, time: t, f: Array.from({ length: 16 }, (_, i) => i / 10) });
+  const mine = [
+    { level: 'pz-undercroft', time: 31.5, gv: null },   // no replay, and the saved one is this run: fill in
+    { level: 'pz-ascent', time: 20, gv: 3 },            // already has one
+    { level: 'pz-corkscrew', time: 40, gv: null },      // the saved replay is a different (faster, unposted) run: leave it
+    { level: 'switchback.2', time: 25, gv: null },      // a stage too, by its board id
+  ];
+  const f = fakeFetch((url, o) => o.method === 'POST' ? { status: 201, body: null } : { status: 200, body: mine });
+  const local = { 'pz-undercroft': { best: 31.5, g: ghost(31.5) }, 'pz-ascent': { best: 20, g: ghost(20) }, 'pz-corkscrew': { best: 38, g: ghost(38) }, 'switchback': { best: 25, g: ghost(25) }, 'pz-glass-house': { best: 50, g: ghost(50) } };
+  const b = createBoard(CFG, f);
+  const posted = await b.backfill('Kai', Object.keys(local), id => ({ time: local[id].best, medal: 'gold' }), id => local[id].g);
+  const q = new URL(f.calls[0].url).searchParams;
+  assert.equal(q.get('name'), 'eq.Kai'); assert.match(q.get('level'), /^in\.\(/);
+  const bodies = f.calls.filter(c => c.opts.method === 'POST').map(c => JSON.parse(c.opts.body));
+  assert.deepEqual(bodies.map(x => x.level).sort(), ['pz-undercroft', 'switchback.2']);
+  for (const x of bodies) { assert.ok(x.ghost, 'with its replay'); assert.equal(x.name, 'Kai'); }
+  assert.deepEqual(posted.sort(), ['pz-undercroft', 'switchback']);
+  // nothing to fill: no posts
+  const f2 = fakeFetch(() => ({ status: 200, body: [] }));
+  assert.deepEqual(await createBoard(CFG, f2).backfill('Kai', ['pz-undercroft'], () => ({ time: 31.5 }), () => ghost(31.5)), []);
+  assert.equal(f2.calls.filter(c => c.opts.method === 'POST').length, 0);
+  assert.deepEqual(await createBoard(CFG, f2).backfill('', ['pz-undercroft'], () => null, () => null), [], 'no name: nothing');
+});

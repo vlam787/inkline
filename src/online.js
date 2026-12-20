@@ -40,16 +40,56 @@ export function createBoard(cfg, fetchImpl = (...a) => globalThis.fetch(...a)) {
       try {
         const res = await fetchImpl(`${url}/rest/v1/runs?${q}`, { headers });
         if (!res.ok) return { ok: false, rows: [], reason: 'offline' };
-        const seen = new Set(), rows = [];
+        const seen = new Map(), rows = [];
         for (const r of (await res.json()) || []) {
-          if (typeof r.time !== 'number' || seen.has(r.name)) continue;
-          seen.add(r.name); const { gv, ...row } = r;
+          if (typeof r.time !== 'number') continue;
+          const had = seen.get(r.name);
+          if (had) {   // the same run posted again with its replay (old runs filled in): show the copy that has it
+            if (kind === 'time' && !had.hasGhost && r.gv != null && Math.abs(had.time - r.time) < 1e-3) { had.id = r.id; had.hasGhost = true; }
+            continue;
+          }
+          const { gv, ...row } = r;
           if (kind === 'score') { row.score = Math.round(row.time * 100); row.assist = row.medal === ASSIST; row.medal = null; }
-          rows.push({ ...row, hasGhost: kind === 'time' && gv != null });
-          if (rows.length >= limit) break;
+          const out = { ...row, hasGhost: kind === 'time' && gv != null };
+          seen.set(r.name, out); rows.push(out);
         }
-        return { ok: true, rows };
+        return { ok: true, rows: rows.slice(0, limit) };
       } catch { return { ok: false, rows: [], reason: 'offline' }; }
+    },
+    /**
+     * Fill in replays for runs posted without one (puzzle runs before v4.35): for each of `name`'s posted bests that
+     * has no replay, re-post it with the replay this browser saved, but only when that replay is the same run (same time).
+     * bestOf(id) -> { time, medal } | null and ghostOf(id) -> ghost | null read this browser's saves. Returns the level ids filled.
+     */
+    async backfill(name, ids, bestOf, ghostOf) {
+      const n = cleanName(name || '');
+      if (!enabled || !n) return [];
+      const want = ids.filter(id => boardKind(id) === 'time' && IDS_ALL.has(id) && ghostOf(id) && bestOf(id));
+      if (!want.length) return [];
+      const idOf = new Map(want.map(id => [boardOf(id), id]));
+      const q = new URLSearchParams({ select: 'level,time,gv:ghost->v', name: `eq.${n}`, level: `in.(${[...idOf.keys()].join(',')})`, order: 'time.asc', limit: '500' });
+      let rows;
+      try {
+        const res = await fetchImpl(`${url}/rest/v1/runs?${q}`, { headers });
+        if (!res.ok) return [];
+        rows = (await res.json()) || [];
+      } catch { return []; }
+      const top = new Map();   // board -> { time, ghost } of the fastest posted run
+      for (const r of rows) {
+        if (typeof r.time !== 'number') continue;
+        const t = top.get(r.level);
+        if (!t || r.time < t.time - 1e-3) top.set(r.level, { time: r.time, ghost: r.gv != null });
+        else if (Math.abs(r.time - t.time) < 1e-3 && r.gv != null) t.ghost = true;
+      }
+      const filled = [];
+      for (const [bd, t] of top) {
+        const id = idOf.get(bd); if (!id || t.ghost) continue;
+        const best = bestOf(id), g = ghostOf(id);
+        if (!best || !g || Math.abs(best.time - t.time) > 0.01 || Math.abs(g.time - t.time) > 0.05) continue;   // the saved replay is another run
+        const r = await this.submit({ level: id, name: n, time: t.time, medal: best.medal ?? null, ghost: g });
+        if (r.ok) filled.push(id);
+      }
+      return filled;
     },
     /** post a finished run */
     async submit({ level, name, time, medal = null, rank = null, combo = 0, ghost = null, score = 0, assist = false }) {

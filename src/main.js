@@ -405,6 +405,8 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   $('resWatch').addEventListener('click', () => { if (world.result?.ghost) watch(world.index, world.result.ghost, 'your run'); });
   // the first click anywhere starts the menu music (browsers block sound until then)
   addEventListener('pointerdown', () => { audio.unlock(); if (mode !== 'play') music.setMode('menu'); }, { once: true });
+  // on the first real click (never on a bare page load): give your old posted runs the replays this browser kept for them
+  addEventListener('pointerdown', () => setTimeout(() => boardUI.backfill(), 1500), { once: true });
   input.onLockChange(locked => {
     if (mode !== 'play') return;
     if (locked) { setPaused(world, false); hud.show('pause', false); music.setMode('play'); }
