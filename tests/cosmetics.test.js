@@ -1,0 +1,97 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ITEMS, MASTERY, SLOTS, TIERS, itemById, itemsIn, loadCosmetics, saveCosmetics, equip, finishFor } from '../src/cosmetics.js';
+import { WEAPONS } from '../src/weapons.js';
+
+const mem = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
+
+test('34 items across seven slots, ids unique, every tier known', () => {
+  assert.equal(ITEMS.length, 34);
+  assert.deepEqual(Object.keys(SLOTS).sort(), ['burst', 'finish', 'gate', 'ghost', 'sound', 'title', 'trail']);
+  assert.equal(new Set([...ITEMS, ...MASTERY].map(i => i.id)).size, ITEMS.length + MASTERY.length);
+  for (const it of ITEMS) { assert.ok(TIERS.includes(it.tier), it.id); assert.ok(SLOTS[it.slot], it.id); }
+  assert.deepEqual(TIERS.map(t => ITEMS.filter(i => i.tier === t).length), [10, 10, 8, 6]);
+  assert.equal(itemsIn('finish').length, 9);
+});
+
+test('one mastery finish for every weapon', () => {
+  assert.deepEqual(MASTERY.map(m => m.weapon).sort(), WEAPONS.map(w => w.id).sort());
+});
+
+test('a new player has nothing equipped; the loadout keeps what was equipped', () => {
+  const s = mem();
+  const L0 = loadCosmetics(s);
+  assert.equal(L0.finish, null); assert.equal(L0.burst, null);
+  let L = equip(L0, 'goldleaf'); L = equip(L, 'cranes'); L = equip(L, 'm-mace');
+  saveCosmetics(L, s);
+  const back = loadCosmetics(s);
+  assert.equal(back.finish, 'goldleaf'); assert.equal(back.burst, 'cranes'); assert.equal(back.mastery.mace, 'm-mace');
+  assert.equal(L0.finish, null, 'equip returns a new loadout');
+});
+
+test('unknown items, or items in the wrong slot, are dropped on load', () => {
+  const s = mem(); s.setItem('inkline.cosmetics', JSON.stringify({ finish: 'cranes', burst: 'nope', trail: 'comet', mastery: { mace: 'm-bat' } }));
+  const L = loadCosmetics(s);
+  assert.equal(L.finish, null); assert.equal(L.burst, null); assert.equal(L.trail, 'comet'); assert.equal(L.mastery.mace, undefined);
+  s.setItem('inkline.cosmetics', '{broken'); assert.equal(loadCosmetics(s).trail, null);
+});
+
+test('clearing a slot, and a mastery look wins on its own weapon only', () => {
+  let L = equip(equip(loadCosmetics(mem()), 'chalk'), 'm-bat');
+  assert.equal(finishFor(L, 'bat'), 'm-bat'); assert.equal(finishFor(L, 'blade'), 'chalk');
+  L = equip(L, 'finish', null); L = equip(L, 'bat', null);
+  assert.equal(finishFor(L, 'bat'), null); assert.equal(itemById('chalk').name, 'Chalk');
+});
+
+import { MYTHIC, MYTHIC_CHANCE, rollMythicBonus, collection, loadOwned, saveOwned, ALL_IDS, worn } from '../src/cosmetics.js';
+
+test('five Mythics, with the hidden chance per crate', () => {
+  assert.equal(MYTHIC.length, 5);
+  assert.equal(MYTHIC_CHANCE.gilded, 0.001);
+  assert.equal(MYTHIC_CHANCE.ink, 0.0001);
+});
+
+test('the Mythic roll pays only under the crate chance, and only items not owned', () => {
+  const seq = (...v) => () => v.shift();
+  assert.equal(rollMythicBonus('gilded', seq(0.00099, 0)), 'x-dragon');
+  assert.equal(rollMythicBonus('gilded', seq(0.001, 0)), null);
+  assert.equal(rollMythicBonus('ink', seq(0.000099, 0)), 'x-dragon');
+  assert.equal(rollMythicBonus('ink', seq(0.0002, 0)), null);
+  const owned = new Set(['x-dragon', 'x-night']);
+  assert.equal(rollMythicBonus('gilded', seq(0, 0), owned), 'x-storm');
+  assert.equal(rollMythicBonus('gilded', seq(0, 0), new Set(MYTHIC.map(m => m.id))), null);
+  let hits = 0; const r = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+  for (let i = 0; i < 200000; i++) if (rollMythicBonus('gilded', r)) hits++;
+  assert.ok(hits > 120 && hits < 290, `about 200 in 200,000 gilded crates, got ${hits}`);
+});
+
+test('the Collection hides Mythics until one is owned', () => {
+  const none = collection(new Set());
+  assert.equal(none.length, 43);
+  assert.ok(!none.some(i => i.tier === 'mythic'));
+  const one = collection(new Set(['x-void', 'goldleaf']));
+  assert.equal(one.length, 44);
+  assert.ok(one.find(i => i.id === 'x-void').owned);
+  assert.ok(one.find(i => i.id === 'goldleaf').owned);
+  assert.ok(!one.find(i => i.id === 'living').owned);
+});
+
+test('owned items save and load, unknown ids dropped; a tester owns everything', () => {
+  const st = new Map(), storage = { getItem: k => st.get(k) ?? null, setItem: (k, v) => st.set(k, v) };
+  saveOwned(new Set(['chalk', 'x-night']), storage);
+  st.set('inkline.owned', JSON.stringify([...JSON.parse(st.get('inkline.owned')), 'bogus']));
+  assert.deepEqual([...loadOwned(storage)].sort(), ['chalk', 'x-night']);
+  assert.equal(ALL_IDS().size, 48);
+});
+
+test('a Mythic wears over the finish, burst, trail and an empty title slot', () => {
+  let L = equip(equip(equip(loadCosmetics(null), 'goldleaf'), 'cranes'), 'm-bat');
+  L = equip(L, 'x-storm');
+  assert.equal(finishFor(L, 'bat'), 'x-storm');
+  assert.deepEqual(worn(L), { burst: 'x-storm', trail: 'x-storm', title: 'x-storm' });
+  L = equip(L, 't-last');
+  assert.equal(worn(L).title, 't-last');
+  L = equip(L, 'mythic', null);
+  assert.equal(finishFor(L, 'bat'), 'm-bat');
+  assert.equal(worn(L).burst, 'cranes');
+});

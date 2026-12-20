@@ -4,10 +4,12 @@ import { cleanName, boardKind } from '../online.js';
 import { fmt } from './hud.js';
 import { loadBest } from '../sim/run.js';
 import { loadGhost } from '../sim/ghost.js';
+import { titleEl } from './titles.js';
 
 const NAME_KEY = 'inkline.name';
 
-export function createBoardUI({ board, levels, puzzles = [], puzzleLabel = (p, i) => `P${i + 1}`, modes = [], storage, onClose, onRace, onWatch }) {
+export function createBoardUI({ board, levels, puzzles = [], puzzleLabel = (p, i) => `P${i + 1}`, modes = [], storage, onClose, onRace, onWatch, myTitle = () => null }) {
+  // myTitle(): your equipped board title, shown beside your own name (others' come with their rows, once the board stores them)
   // modes: more boards after the puzzles, as [{ group, boards: [{ id, name }] }] (Survival, Inkstorm, Cadence: scores, no replays)
   // a real puzzle shows times only; Practice levels race and watch like stages
   const $ = id => document.getElementById(id);
@@ -36,7 +38,8 @@ export function createBoardUI({ board, levels, puzzles = [], puzzleLabel = (p, i
     if (!res.rows.length) { list.append(el('li', 'empty', kind === 'time' ? 'No times yet. Be the first.' : 'No scores yet. Be the first.')); return; }
     res.rows.forEach((r, i) => {
       const li = el('li', r.name === highlight ? 'me' : '');
-      li.append(el('span', 'pos', String(i + 1)), el('span', 'who', r.name), el('span', 'tm', kind === 'score' ? r.score.toLocaleString() : fmt(r.time)));
+      const who = el('span', 'who', r.name), tt = titleEl(r.title || (r.name === highlight ? myTitle() : null)); if (tt) who.append(tt);
+      li.append(el('span', 'pos', String(i + 1)), who, el('span', 'tm', kind === 'score' ? r.score.toLocaleString() : fmt(r.time)));
       const extra = (kind === 'survive' ? [`${r.combo} kills`]
         : kind === 'score' ? [r.rank || '', r.combo ? `\u00d7${r.combo}` : '', r.assist ? 'ASSIST' : '']
         : [r.medal ? r.medal.toUpperCase() : '', r.rank || '', r.combo ? `\u00d7${r.combo}` : '']).filter(Boolean).join(' \u00b7 ');

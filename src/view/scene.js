@@ -4,6 +4,7 @@ import { createForest } from './forest.js';
 import { createPost } from './post.js';
 import { crackTexture, createRubble } from './rubble.js';
 import { gateFrame } from './gateframe.js';
+import { addGateStyle } from './gatestyles.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
@@ -495,7 +496,7 @@ export function createScene(canvas) {
   let level = null;
   const dyn = new THREE.Group(); scene.add(dyn);
   const blockViews = [], enemyViews = new Map(), anchorViews = new Map(), projPool = [];
-  let gate = null, shadow = null;
+  let gate = null, shadow = null, gateStyle = null, gateFx = null, gateDims = null, lastState = null;
 
   function clear() {
     for (const o of [...dyn.children]) { dyn.remove(o); o.traverse(x => x.geometry && x.geometry.dispose()); }
@@ -550,7 +551,7 @@ export function createScene(canvas) {
     const field = new THREE.Mesh(new THREE.PlaneGeometry(gw, gh + 1.6), gateShutMat);
     field.name = 'field'; field.position.y = (gh + 1.6) / 2; gate.add(field);
     const sill = new THREE.Mesh(new THREE.BoxGeometry(gw, 0.06, 0.2), M.glow); sill.name = 'sill'; sill.position.y = 0.03; gate.add(sill);
-    dyn.add(gate);
+    dyn.add(gate); gateDims = [gw, gh]; applyGateStyle();
     gate.visible = !level.survival && !level.inkstorm;   // survival is endless: no exit to reach
     shadow = new THREE.Mesh(new THREE.CircleGeometry(0.45, 20).rotateX(-Math.PI / 2), M.shadow);
     dyn.add(shadow);
@@ -676,6 +677,12 @@ export function createScene(canvas) {
     if (gate) {
       gate.getObjectByName('field').material = world.gateOpen ? gateOpenMat : gateShutMat;
       gate.getObjectByName('sill').visible = world.gateOpen;
+      if (gateFx) {   // the gate style plays as you cross, and resets on a restart
+        if (world.state === 'finished' && lastState !== 'finished') gateFx.finish(world);
+        if (world.state === 'ready' && lastState !== 'ready') gateFx.reset();
+        gateFx.update(sdt);
+      }
+      lastState = world.state;
     }
     for (const c of mists) { const u = c.userData; c.position.set(u.base.x + Math.sin(t * 0.05 + u.ph) * 6, u.base.y + Math.sin(t * 0.3 + u.ph) * 0.6, u.base.z); }
     for (const b of blooms) { const u = b.userData; b.material.rotation = t * 0.01 + u.ph; b.scale.setScalar(u.k * (1 + 0.04 * Math.sin(t * 0.1 + u.ph))); }
@@ -712,5 +719,19 @@ export function createScene(canvas) {
   resize();
   addEventListener('resize', resize);
 
-  return { renderer, scene, camera, M, build, sync, resize, setQuality, render, post };
+  /** the gate style (cosmetics.js gate slot, or null); applies to the gate now and every gate built after */
+  function setGateStyle(id) {
+    if (id === gateStyle) return; gateStyle = id;
+    applyGateStyle();
+  }
+  function applyGateStyle() {
+    if (!gate || !gateDims) return;
+    for (const c of [...gate.children]) if (c.userData.style) gate.remove(c);
+    const before = new Set(gate.children); gateFx = addGateStyle(gate, gateStyle, ...gateDims);
+    for (const c of gate.children) if (!before.has(c)) c.userData.style = true;
+    lastState = null;
+  }
+  /** play (or reset) the gate style without finishing a run: for the items preview */
+  function previewGate(play, time = 0) { if (!gateFx) return; if (play) gateFx.finish({ result: { time } }); else gateFx.reset(); }
+  return { renderer, scene, camera, M, build, sync, resize, setQuality, render, post, setGateStyle, previewGate, get gateStamp() { return gateFx?.stampText || null; } };
 }

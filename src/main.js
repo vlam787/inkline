@@ -1,6 +1,7 @@
 import { createScene } from './view/scene.js';
 import { createFpCam } from './view/fpcam.js';
 import { createViewmodel } from './view/viewmodel.js';
+import { FINISH_STYLE } from './view/finishes.js';
 import { createFilm } from './view/film.js';
 import { createFx } from './view/fx.js';
 import { createAudio } from './view/audio.js';
@@ -22,6 +23,8 @@ import { modeTrack, SURVIVAL_LATE } from './loops.js';
 import { setAccent, loadAccent, onAccent, applyCss } from './accent.js';
 import { createAccentUI } from './view/accentui.js';
 import { createCustomUI } from './view/customui.js';
+import { loadCosmetics, finishFor, worn } from './cosmetics.js';
+import { createItemFx } from './view/itemfx.js';
 import { LOOK, needsReload } from './theme.js';
 import { createCadenceRings, createCadenceHud, showCadenceList } from './view/cadenceview.js';
 import { makeCadenceLevel } from './sim/cadence.js';
@@ -127,7 +130,19 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   }
   const hud = createHud();
   const ghostView = createGhostView(view.scene);
+  // cosmetic items (cosmetics.js): looks and sounds only, read from the loadout on this device
+  const itemFx = createItemFx(view.scene, view.camera);
+  let cos = loadCosmetics(storage), finisherT = 0;
   const speedLines = createSpeedLines(document.getElementById('speedlines'));
+  function applyCosmetics() {
+    arms.finishResolver = w => finishFor(cos, w);
+    for (const s of ['L', 'R']) arms.setFinish(s, finishFor(cos, arms.weaponIn(s)));
+    const w = worn(cos); itemFx.setItems({ burst: w.burst, trail: w.trail }); speedLines.setStyle(w.trail); fx.setCleanKill(itemFx.cleanKill); fx.setNoSlash(() => !!(arms.finishOf('L') || arms.finishOf('R')));
+    fx.setKillInk(() => FINISH_STYLE[arms.finishOf('R') || arms.finishOf('L')]?.ink ?? null);
+    ghostView.setSkin(cos.ghost); view.setGateStyle(cos.gate);
+  }
+  applyCosmetics();
+  addEventListener('storage', e => { if (e.key === 'inkline.cosmetics') { cos = loadCosmetics(storage); applyCosmetics(); } });   // equipped from the items page in another tab
   let burst = 0; const heading = new THREE.Vector3();
   // rival: another player's ghost picked from a leaderboard; it stays for retries of that stage
   let rival = null;
@@ -139,7 +154,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     if (rival) { world.ghost = rival.ghost; world.ghostIdx = 0; }
     else if (ghostless) { world.ghost = null; world.ghostIdx = 0; }
   }
-  const boardUI = createBoardUI({ board: createBoard(ONLINE), levels: LEVELS, puzzles: PUZZLES, puzzleLabel, storage, onClose: () => openMenu(),
+  const boardUI = createBoardUI({ board: createBoard(ONLINE), levels: LEVELS, puzzles: PUZZLES, puzzleLabel, storage, myTitle: () => worn(cos).title, onClose: () => openMenu(),
     modes: [{ group: 'Survival', boards: ARENAS.map(l => ({ id: l.id, name: l.name })) }, { group: 'Inkstorm', boards: STORMS.map(l => ({ id: l.id, name: l.name })) },
       { group: 'Cadence', boards: TRACKS.map(t => ({ id: `cadence-${t.id}`, name: t.name })) }],
     onRace: (levelId, ghost) => { const i = ALL.findIndex(l => l.id === levelId); if (i < 0) return; rival = { level: levelId, ghost }; ghostless = null; begin(i); },
@@ -262,7 +277,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
 
   function resetView() {
     input.setView(Math.PI, -0.02);
-    cam.reset(); arms.reset(); fx.clear(); deadT = 0;
+    cam.reset(); arms.reset(); fx.clear(); itemFx.clear(); deadT = 0;
   }
   function load(i) {
     cadHud.hide(); music.setFocus(1); audio.setSfxScale(1);
@@ -278,6 +293,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
 
   let shownFor = -1;
   function begin(i) {
+    clearTimeout(finisherT);
     audio.unlock(); document.getElementById('blackout')?.classList.remove('on');
     if (i !== world.index) load(i); else doRestart();
     applyGhostChoice();
@@ -371,9 +387,32 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     mode = 'results';
     music.setMode('menu');
     try { document.exitPointerLock(); } catch { /* not locked */ }
+    // a Mythic set plays its finisher first (no input in the meantime, so the run always posts); then the card
+    if (cos.mythic && world.result) {
+      mode = 'finisher'; itemFx.finisher(cos.mythic, world); audio.mythic(cos.mythic, 'finish');
+      const w0 = world; clearTimeout(finisherT);
+      finisherT = setTimeout(() => { if (world === w0 && mode === 'finisher') { mode = 'results'; showFinish(); } }, 1800);
+      return;
+    }
+    showFinish();
+  }
+  function showFinish() {
     const hasNext = isPuzzle(world.index) ? world.index < LEVELS.length + PUZZLES.length - 1 : world.index < LEVELS.length - 1 && !ALL[world.index + 1].race && !world.level.race;
     hud.showResults(world.result, world.level, world.best, hasNext);
+    showPressStamp(cos.gate === 'g-press' && world.result?.time ? fmt(world.result.time) : null);
     boardUI.onFinish(world.level, { ...world.result, rank: RANKS[world.result.topRank]?.letter });
+  }
+  /** Printing Press: the time the gate stamped stays on the results card */
+  function showPressStamp(text) {
+    let st = document.getElementById('pressStamp');
+    if (!text) { st?.remove(); return; }
+    if (!st) {
+      st = document.createElement('div'); st.id = 'pressStamp'; document.querySelector('#results .card')?.appendChild(st);
+      const css = document.createElement('style');   // a worn ink stamp in the corner of the card, pressed in at an angle
+      css.textContent = '#results .card{position:relative}#pressStamp{position:absolute;right:18px;top:16px;transform:rotate(-8deg);border:4px double var(--red,#e0301e);color:var(--red,#e0301e);font:800 26px/1 "Oxanium",monospace;padding:8px 12px;opacity:.85;pointer-events:none;animation:pressIn .25s cubic-bezier(.3,1.6,.5,1)}@keyframes pressIn{from{transform:rotate(-8deg) scale(1.8);opacity:0}}';
+      document.head.appendChild(css);
+    }
+    st.textContent = text;
   }
   function openSettings(from) {
     audio.unlock();
@@ -396,6 +435,17 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   $('pauseSettings').addEventListener('click', () => openSettings('pause'));
   $('pauseCustom').addEventListener('click', () => { audio.unlock(); hud.show('pause', false); customUI.open(() => hud.show('pause', true)); });
   $('menuSettings').addEventListener('click', () => openSettings('menu'));
+  // fullscreen: a button on the menu and pause screens
+  const canFull = !!document.documentElement.requestFullscreen;
+  const fullLabel = () => { for (const b of document.querySelectorAll('.fullBtn')) { b.hidden = !canFull; b.textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen'; } };
+  function toggleFull() {
+    if (!canFull) return;
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+  }
+  document.addEventListener('fullscreenchange', fullLabel); fullLabel();
+  $('menuFull').addEventListener('click', toggleFull);
+  $('pauseFull').addEventListener('click', toggleFull);
   $('menuCustom').addEventListener('click', () => { audio.unlock(); hud.show('menu', false); customUI.open(); });
   $('menuBoards').addEventListener('click', () => { hud.show('menu', false); boardUI.open(); });
   $('resRetry').addEventListener('click', () => again());
@@ -419,6 +469,14 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   function handle(e) {
     if (SOUND.has(e.type) && !e.quiet) audio.play(e.type);
     fx.onEvent(e, world);
+    if (['kill', 'strike', 'whiff', 'parry'].includes(e.type)) queueMicrotask(() => {   // after the arms pick the hand that swung
+      const f = finishFor(cos, arms.weaponIn(arms.swingSide === 'both' ? 'R' : arms.swingSide));
+      itemFx.onEvent(e, world, f);
+      if (e.type === 'kill' && f === 'm-mace') audio.bell();
+      if (e.type === 'kill' && cos.mythic) audio.mythic(cos.mythic, 'kill');
+      else if (e.type === 'strike' && cos.mythic) audio.mythic(cos.mythic, e.enemy ? 'hit' : 'swing');
+      else if (e.type === 'whiff' && cos.mythic) audio.mythic(cos.mythic, 'swing');
+    });
     const bk = e.type === 'slamLand' ? BURST.slam : BURST[e.type];
     if (bk) burst = Math.max(burst, bk);
     cam.onEvent(e, world);
@@ -431,7 +489,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     if (e.type === 'noInk') hud.noInk();
     // Cadence
     if (e.type === 'cadStart') { music.setTrack(world.cad.C.track, true); music.setMode('menu'); music.setMode('play'); cadSync = null; }
-    if (e.type === 'cadHit') { cadHud.judge(e.grade); audio.play(e.grade === 'perfect' || e.grade === 'great' ? 'cadHit' : 'cadGood'); }
+    if (e.type === 'cadHit') { cadHud.judge(e.grade); if (cos.sound) audio.playHit(cos.sound, e.grade, world.cad?.combo || 0); else audio.play(e.grade === 'perfect' || e.grade === 'great' ? 'cadHit' : 'cadGood'); }
     if (e.type === 'cadMiss') { cadHud.judge('miss'); audio.play('cadMiss'); }
     if (e.type === 'cadFall') { cadHud.hurt(0.6); audio.play('cadBump'); input.setView(e.yaw, -0.05); cam.reset(); }
     if (e.type === 'forbidden') { const rules = world.level.puzzle?.rules || world.level.survival?.rules || {}; audio.play('noInk'); hud.flash(rules[e.move] === 0 ? `No ${MOVE_LABEL[e.move]}` : `Out of ${MOVE_LABEL[e.move]}`, 0.7); }
@@ -479,7 +537,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   };
   addEventListener('resize', () => arms.resize()); arms.resize();
   // handle for debugging in the console
-  globalThis.inkline = { arms, view, audio, get world() { return world; }, get mode() { return mode; }, input, begin, settings, music, handle: e => handle(e), watch: (i, g, l) => watch(i, g, l), get replay() { return replay; }, get cadSync() { return cadSync; } };
+  globalThis.inkline = { arms, view, audio, itemFx, ghostView, cosmetics: { get: () => cos, set(L) { cos = L; applyCosmetics(); } }, get world() { return world; }, get mode() { return mode; }, input, begin, settings, music, handle: e => handle(e), watch: (i, g, l) => watch(i, g, l), get replay() { return replay; }, get cadSync() { return cadSync; } };
 
   let last = performance.now();
   function frame(now) {
@@ -519,6 +577,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
       else if (inp.restart && world.cad) again();
       else if (inp.next && nextIndex() > world.index) begin(nextIndex());
     }
+    itemFx.update(dt, world);
     const s = fx.update(dt, world), shake = { x: s.x * settings.shake, y: s.y * settings.shake, r: (s.r || 0) * settings.shake, p: (s.p || 0) * settings.shake };
     const yaw = rp ? rp.yaw : input.st.yaw, pitch = rp ? rp.pitch : input.st.pitch;
     const look = cam.update(world, yaw, pitch, dt, shake);
@@ -530,6 +589,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     view.sync(world, t);
     arms.update(world, view.camera, yaw, pitch, dt, t, look);
     const gm = ghostView.update(world, view.camera.position, dt, settings.ghost && mode === 'play' && !world.cad);
+    itemFx.ghostTrail(gm && !rival ? gm.trail : null, dt);   // your own ghost leaves your trail
     cadRings.update(world.cad ? world : null, view.camera);
     if (world.cad) cadHud.update(world.cad, dt);
     if (world.storm) updateStormStrip(mode === 'play' ? world : null, xpFor);

@@ -105,15 +105,18 @@ function screenArt() {
 
 export function createFx(scene, camera = null) {
   // ---------- droplets ----------
-  const dropMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.65, 1), new THREE.MeshBasicMaterial({ color: COL.ink }), MAX_DROPS);
+  // drops are white underneath and coloured per drop: the usual ink, or the worn finish's on a kill (tintNow)
+  const dropMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.65, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), MAX_DROPS);
   dropMesh.frustumCulled = false; dropMesh.count = 0; scene.add(dropMesh);
+  const inkCol = new THREE.Color(COL.ink); let tintNow = null;
+  dropMesh.setColorAt(0, inkCol);
   const drops = [];
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), vtmp = new THREE.Vector3(), stmp = new THREE.Vector3();
   function drop(x, y, z, vx, vy, vz, size, life, blocks) {
     if (drops.length >= MAX_DROPS) drops.shift();
     // groundTopBelow works from a body centre, so lift the point by the body's half-height
     const floor = blocks ? groundTopBelow({ x, y: y + 0.91, z }, blocks) : null;
-    drops.push({ p: new THREE.Vector3(x, y, z), v: new THREE.Vector3(vx, vy, vz), size, life, max: life, floor: floor ?? -1e9 });
+    drops.push({ p: new THREE.Vector3(x, y, z), v: new THREE.Vector3(vx, vy, vz), size, life, max: life, floor: floor ?? -1e9, col: tintNow });
   }
   function spray(at, n, speed, up0, size, blocks, dir = null, spread = 1) {
     n = Math.round(n * 0.5);   // keep the screen readable
@@ -126,6 +129,7 @@ export function createFx(scene, camera = null) {
 
   // ---------- splats on the ground ----------
   const splatTex = [1, 2, 3, 4].map(k => tex(canvas(128, 128, (g, w) => drawSplat(g, w, k))));
+  let splatWhite = null;   // white splats, coloured by the material, for a finish's kill ink
   const splats = [];
   const splatGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   function splat(x, z, y, size, life = 3.5) {
@@ -135,8 +139,10 @@ export function createFx(scene, camera = null) {
       const mat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
       s = { mesh: new THREE.Mesh(splatGeo, mat) }; scene.add(s.mesh);
     }
-    s.mesh.material.map = splatTex[Math.floor(Math.random() * splatTex.length)]; s.mesh.material.needsUpdate = true;
-    s.mesh.material.opacity = 0.4;
+    const k = Math.floor(Math.random() * splatTex.length);
+    if (tintNow) { splatWhite = splatWhite || [1, 2, 3, 4].map(j => tex(canvas(128, 128, (g, w) => drawSplat(g, w, j, 'rgba(255,255,255,1)')))); s.mesh.material.map = splatWhite[k]; s.mesh.material.color.copy(tintNow); s.peak = 0.75; }
+    else { s.mesh.material.map = splatTex[k]; s.mesh.material.color.set(0xffffff); s.peak = 0.4; }
+    s.mesh.material.needsUpdate = true; s.mesh.material.opacity = s.peak;
     s.mesh.position.set(x, y + 0.015, z); s.mesh.rotation.y = Math.random() * Math.PI * 2;
     s.mesh.scale.setScalar(0.01); s.size = size; s.life = life; s.max = life; s.mesh.visible = true;
     splats.push(s);
@@ -214,7 +220,7 @@ export function createFx(scene, camera = null) {
     sp.style.transition = ''; sp.style.opacity = '0';
   }
 
-  let shake = 0, lastPos = null, stepDist = 0, kickDir = 1, shakeT = 0;
+  let shake = 0, lastPos = null, stepDist = 0, kickDir = 1, shakeT = 0, cleanKill = false, noSlash = () => false, killInk = () => null;   // cleanKill: any kill burst equipped replaces the cut marks, spray and splash
 
   function onEvent(e, world) {
     if (SHAKE[e.type]) {
@@ -234,11 +240,13 @@ export function createFx(scene, camera = null) {
             let fxAt = at.clone().addScaledVector(out, 2.6).add(new THREE.Vector3(0, 0.5, 0));
             if (fxAt.distanceTo(P) < 5) fxAt = P.clone().addScaledVector(hd || out, 6).add(new THREE.Vector3(0, 0.45, 0));
             if (e.via === 'dash') carry.set(pb.vel.x, 0, pb.vel.z).multiplyScalar(0.9); else carry.set(0, 0, 0);
-            hitEffect(fxAt, e.via !== 'dash'); carry.set(0, 0, 0);
+            if (!cleanKill && !noSlash()) hitEffect(fxAt, e.via !== 'dash'); carry.set(0, 0, 0);   // a kill burst takes the place of the cut marks
           }
-          spray(at.clone().addScaledVector(out, 0.8), 42, 7, 9, 0.09, B, out, 1);
-          for (let k = 0; k < 3; k++) splatUnder(at.clone().addScaledVector(out, 1 + k * 1.6).add(new THREE.Vector3(rnd(1), 0, rnd(1))), B, 1.4 + Math.random() * 1.4, 8);
-          screenSplash(e.via === 'dash' ? 0.25 : 0.35);
+          const kc = killInk(); tintNow = kc != null ? new THREE.Color(kc) : null;   // a worn finish splashes its own ink
+          if (!cleanKill) spray(at.clone().addScaledVector(out, 0.8), tintNow ? 60 : 42, 7, 9, tintNow ? 0.11 : 0.09, B, out, 1);
+          if (!cleanKill) for (let k = 0; k < 3; k++) splatUnder(at.clone().addScaledVector(out, 1 + k * 1.6).add(new THREE.Vector3(rnd(1), 0, rnd(1))), B, 1.4 + Math.random() * 1.4, 8);
+          if (!cleanKill) screenSplash(e.via === 'dash' ? 0.25 : 0.35);
+          tintNow = null;
         } else {
           spray(at, 30, 9, 5, 0.08, B, out, 0.6); screenSplash(0.5);
         }
@@ -354,9 +362,9 @@ export function createFx(scene, camera = null) {
       const k = d.life / d.max, s = d.size * (0.35 + 0.65 * k) * Math.min(1, Math.max(0, (eye - 0.8) / 2.2)), spd = d.v.length();
       q.setFromUnitVectors(up, spd > 1e-3 ? vtmp.copy(d.v).divideScalar(spd) : up);
       m4.compose(d.p, q, stmp.set(s, s * (1 + Math.min(3, spd * 0.12)), s));
-      dropMesh.setMatrixAt(n++, m4);
+      dropMesh.setColorAt(n, d.col || inkCol); dropMesh.setMatrixAt(n++, m4);
     }
-    dropMesh.count = n; dropMesh.instanceMatrix.needsUpdate = true;
+    dropMesh.count = n; dropMesh.instanceMatrix.needsUpdate = true; if (dropMesh.instanceColor) dropMesh.instanceColor.needsUpdate = true;
 
     // splats grow in, then fade
     for (const s of splats) {
@@ -364,7 +372,7 @@ export function createFx(scene, camera = null) {
       s.life -= dt;
       const age = s.max - s.life;
       s.mesh.scale.setScalar(s.size * Math.min(1, 0.4 + age * 8));
-      s.mesh.material.opacity = 0.4 * Math.min(1, s.life / 1.5);
+      s.mesh.material.opacity = (s.peak || 0.4) * Math.min(1, s.life / 1.5);
       if (s.life <= 0) s.mesh.visible = false;
     }
     // bursts
@@ -409,5 +417,9 @@ export function createFx(scene, camera = null) {
     shake = 0; boost = 0; lastPos = null; stepDist = 0;
   }
 
-  return { onEvent, update, clear };
+  return { onEvent, update, clear, setCleanKill(v) { cleanKill = !!v; },
+    /** fn() true while a finish is worn: the kill's slash marks would cover it, so they are left out */
+    setNoSlash(fn) { noSlash = fn; },
+    /** fn() → the worn finish's kill ink colour (a number), or null for the usual ink */
+    setKillInk(fn) { killInk = fn; } };
 }

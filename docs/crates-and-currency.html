@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>INKLINE crates and currency</title>
+<meta name="claude:search" content="A plan for crates, coins and stars in the INKLINE speedrun game, with a playable crate-opening demo at the top. Open one or ten crates, check each crate's contents and odds, then read the full item list with how each item looks in game, the mastery weapons, and the rules for earning coins and stars without grinding. Paper, ink and red, like a printed game manual.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oxanium:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#e8e6e1,#171614);--panel:light-dark(#f3f2ef,#22201d);--panel2:light-dark(#fbfaf7,#2b2925);
+  --ink:light-dark(#0d0c0b,#ece9e2);--ink2:light-dark(#4a4845,#b3afa6);--line:light-dark(#0d0c0b,#ece9e2);
+  --red:#e0301e;--gold:#c9a45c;--common:light-dark(#77736c,#a29d94);--rare:#2f7be0;--epic:#e0301e;--legendary:#e0a91b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Oxanium","Segoe UI",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,4vw,48px) max(4vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;margin:0;font-weight:800}
+h1 span{color:var(--red)}
+h2{font-size:clamp(26px,3.4vw,36px);line-height:1.08;margin:0 0 8px;font-weight:800}
+h3{font-size:19px;margin:22px 0 8px;line-height:1.2}
+p{margin:6px 0 10px;max-width:72ch}
+.lead{font-size:17px;color:var(--ink2);max-width:70ch}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.scroll{overflow-x:auto;display:flex;gap:8px;padding:12px 0 2px}
+.scroll a{flex:none;color:var(--ink);text-decoration:none;border:2px solid var(--line);padding:8px 12px;font-weight:700;font-size:14px;background:var(--panel)}
+.scroll a:hover,.scroll a:focus-visible{background:var(--red);border-color:var(--red);color:#fff}
+/* ---------- the demo ---------- */
+.top{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;margin-top:16px}
+@media(max-width:860px){.top{grid-template-columns:minmax(0,1fr)}}
+.stage{position:relative;height:clamp(440px,62vh,600px);border:2px solid var(--line);overflow:hidden;
+  background:radial-gradient(ellipse at 50% 55%,var(--panel2) 0,var(--panel) 45%,var(--bg) 100%)}
+.hint{position:absolute;top:12px;left:0;right:0;text-align:center;font:700 13px "JetBrains Mono",monospace;color:var(--ink2);z-index:5;padding:0 10px}
+.wallet{position:absolute;top:40px;left:0;right:0;display:flex;gap:8px;justify-content:center;z-index:5}
+.pill{display:flex;align-items:center;gap:6px;height:30px;padding:0 12px;background:var(--panel);border:2px solid var(--line);font:700 14px "JetBrains Mono",monospace}
+.pill .c{color:var(--gold)}.pill .s{color:var(--legendary)}
+.acts{position:absolute;bottom:14px;left:10px;right:10px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;z-index:6}
+button{font:700 16px "Oxanium",sans-serif;min-height:44px;padding:8px 16px;border:2px solid var(--line);background:var(--ink);color:var(--bg);cursor:pointer}
+button.alt{background:var(--panel);color:var(--ink)}
+button:disabled{opacity:.4;cursor:default}
+button:not(:disabled):hover{background:var(--red);border-color:var(--red);color:#fff}
+button:focus-visible,a:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+canvas#fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4}
+.glowc{position:absolute;left:50%;top:50%;width:520px;height:520px;margin:-270px 0 0 -260px;border-radius:50%;background:radial-gradient(circle,var(--glow,#fff) 0,transparent 62%);opacity:0;transition:opacity .4s,background .4s;z-index:1}
+.rays{position:absolute;left:50%;top:50%;width:900px;height:900px;margin:-460px 0 0 -450px;opacity:0;z-index:1;border-radius:50%;
+  background:repeating-conic-gradient(from 0deg,rgba(224,169,27,.35) 0 6deg,transparent 6deg 18deg);
+  -webkit-mask:radial-gradient(circle,#000 18%,transparent 66%);mask:radial-gradient(circle,#000 18%,transparent 66%);animation:spin 18s linear infinite;transition:opacity .4s}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* the crate: a drawn paper box (SVG), banded and sealed with ink; moved with the Web Animations API */
+.fit{position:absolute;left:50%;top:calc(50% + 6px);width:min(270px,68vw);aspect-ratio:1;transform:translate(-50%,-50%);z-index:2}
+.fit svg{width:100%;height:100%;overflow:visible}
+.fit .tb{transform-box:fill-box;transform-origin:50% 100%}
+.fit .tc{transform-box:fill-box;transform-origin:50% 50%}
+.flash,.ring{position:absolute;left:50%;top:calc(50% - 10px);width:60px;height:60px;margin:-30px;border-radius:50%;z-index:3;pointer-events:none;opacity:0}
+.flash{background:radial-gradient(circle,#fff 0,var(--fc) 35%,transparent 70%)}
+.ring{border:5px solid var(--fc)}
+/* the card that rises out and flips */
+.reveal{position:absolute;left:50%;top:52%;width:250px;height:340px;margin:-170px 0 0 -125px;perspective:1100px;z-index:5;pointer-events:none;opacity:0;transform:scale(var(--k,1))}
+@media(max-width:560px){.reveal{--k:.86}}
+.reveal.up{animation:rise .55s cubic-bezier(.2,1.4,.4,1) forwards}
+@keyframes rise{0%{opacity:0;transform:translateY(90px) scale(.3)}35%{opacity:1}100%{opacity:1;transform:scale(var(--k,1))}}
+.card{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .7s cubic-bezier(.3,1.3,.5,1)}
+.card.flip{transform:rotateY(180deg)}
+.cs{position:absolute;inset:0;backface-visibility:hidden;border:3px solid #0d0c0b;background:#f3f2ef;color:#0d0c0b;display:flex;flex-direction:column;align-items:center;padding:14px;text-align:center}
+.cb{justify-content:center;gap:14px;background:radial-gradient(circle at 50% 46%,transparent 0 62px,rgba(13,12,11,.07) 63px) ,radial-gradient(rgba(13,12,11,.16) 1.2px,transparent 1.6px) 0 0/9px 9px,#f3f2ef;box-shadow:inset 0 0 0 7px #f3f2ef,inset 0 0 0 10px var(--red)}
+.cb i{width:92px;height:92px;border-radius:50%;background:#0d0c0b;display:grid;place-items:center;color:#f3f2ef;font:800 44px "Oxanium";font-style:normal;box-shadow:0 0 0 6px #f3f2ef,0 0 0 9px #0d0c0b}
+.cb span{font:800 18px "Oxanium";letter-spacing:.02em}
+.cf{transform:rotateY(180deg);box-shadow:inset 0 0 0 6px #f3f2ef,inset 0 0 0 9px var(--rc)}
+.rar{font:700 13px "JetBrains Mono",monospace;color:#fff;background:var(--rc);padding:3px 10px;margin-top:6px}
+.art{width:140px;height:140px;margin:10px 0 6px;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--rc) 25%,transparent) 0,transparent 70%)}
+.art svg{width:104px;height:104px}
+.nm{font-weight:800;font-size:21px;line-height:1.1}
+.ct{font:700 13px "JetBrains Mono",monospace;color:#4a4845;margin-top:3px}
+.ds{font-size:13px;color:#4a4845;margin-top:6px;line-height:1.35}
+.dupe{margin-top:auto;font:700 13px "JetBrains Mono",monospace;background:#0d0c0b;color:#f3f2ef;padding:4px 9px}
+.new{position:absolute;top:-12px;right:-12px;background:var(--red);color:#fff;font:800 14px "Oxanium";padding:4px 9px;transform:rotate(8deg);border:2px solid #0d0c0b}
+.grid{position:absolute;inset:76px 12px 70px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;z-index:5}
+@media(max-width:560px){.stage{height:620px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(84px,auto);align-content:start;inset:74px 8px 66px;overflow:auto;gap:6px}}
+.tile{border:3px solid #0d0c0b;background:#f3f2ef;color:#0d0c0b;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:6px;opacity:0;transform:translateY(30px) scale(.8);transition:all .35s cubic-bezier(.2,1.5,.4,1);box-shadow:inset 0 0 0 3px #f3f2ef,inset 0 0 0 5px var(--rc)}
+@media(max-width:560px){.tile{flex-direction:row;gap:8px;justify-content:flex-start;text-align:left;min-height:64px}}
+.tile.in{opacity:1;transform:none}
+.tile svg{width:46px;height:46px;flex:none}
+.tile b{font-size:14px;line-height:1.1;display:block}
+.tile small{font:700 13px "JetBrains Mono",monospace;color:var(--rc)}
+.side{display:flex;flex-direction:column;gap:10px}
+.crb{display:grid;grid-template-columns:54px minmax(0,1fr);gap:10px;align-items:center;text-align:left;padding:10px;background:var(--panel);color:var(--ink);border:2px solid var(--line);font:inherit;font-weight:500}
+.crb.on{box-shadow:5px 5px 0 var(--red)}
+.crb b{display:block;font-weight:700}.crb small{display:block;color:var(--ink2);font-size:13px;line-height:1.3}
+.mini{width:54px;height:46px;position:relative}
+.mini::before{content:"";position:absolute;inset:8px 4px 0;background:var(--c1);border:2px solid #0d0c0b}
+.mini::after{content:"";position:absolute;left:0;right:0;top:2px;height:12px;background:var(--c1);border:2px solid #0d0c0b}
+.mini i{position:absolute;left:23px;top:2px;bottom:0;width:8px;background:var(--band);z-index:1;border-left:2px solid #0d0c0b;border-right:2px solid #0d0c0b}
+.box{background:var(--panel);border:2px solid var(--line);padding:10px 12px;font-size:14px}
+.box b.h{display:block;font-size:15px}
+.bar{height:9px;background:var(--bg);border:1.5px solid var(--line);margin:4px 0 6px}
+.bar i{display:block;height:100%;background:var(--red)}
+.small{font-size:13px;color:var(--ink2)}
+/* contents sheet */
+.panel{position:fixed;inset:0;background:rgba(13,12,11,.6);display:none;place-items:center;z-index:30;padding:12px}
+.panel.show{display:grid}
+.sheet{width:min(860px,100%);max-height:90vh;overflow:auto;background:var(--panel);border:3px solid var(--line);padding:18px;box-shadow:8px 8px 0 var(--red)}
+.sheet h2{font-size:26px}
+.odds{display:flex;height:24px;border:2px solid var(--line);margin:8px 0}
+.odds div{display:grid;place-items:center;font:700 13px "JetBrains Mono",monospace;color:#fff;overflow:hidden}
+.tier h4{margin:14px 0 6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:16px}
+.tier h4 i{width:14px;height:14px;background:var(--rc);border:2px solid var(--line)}
+.tier h4 span{margin-left:auto;font:700 13px "JetBrains Mono",monospace;color:var(--ink2)}
+.its{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:8px}
+.it{display:grid;grid-template-columns:40px minmax(0,1fr);gap:8px;align-items:center;border:1.5px solid var(--line);padding:6px 8px;font-size:13px;line-height:1.3;background:var(--panel2)}
+.it svg{width:40px;height:40px}.it b{display:block;font-size:14px}.it em{font-style:normal;color:var(--ink2)}
+.it.have b::after{content:" (owned)";color:var(--rc);font-size:12px}
+/* ---------- the plan ---------- */
+.dec{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin-top:14px}
+.dec div{background:var(--panel);border:2px solid var(--line);padding:12px 14px}
+.dec b{display:block;font-size:17px}
+.dec span{color:var(--ink2);font-size:15px}
+.oddrow{display:grid;grid-template-columns:120px minmax(0,1fr);gap:10px;align-items:center;margin:6px 0}
+.oddrow .odds{margin:0}
+@media(max-width:560px){.oddrow{grid-template-columns:minmax(0,1fr)}}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px;margin:14px 0}
+.figs div{border-top:4px solid var(--line);padding-top:6px}
+.figs b{display:block;font-size:30px;line-height:1.1;font-weight:800}
+.figs span{font-size:14px;color:var(--ink2)}
+.cat{margin-top:26px}
+.cat h3{display:flex;align-items:center;gap:10px;margin-top:0}
+.cat h3 svg{width:34px;height:34px}
+.cat > p{color:var(--ink2)}
+.rows{display:grid;gap:8px}
+.row{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;background:var(--panel);border:2px solid var(--line);border-left:8px solid var(--rc);padding:10px 12px}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr);gap:2px}}
+.row b{display:block;font-size:16px}
+.row small{font:700 13px "JetBrains Mono",monospace;color:var(--rc)}
+.row p{margin:0;font-size:15px}
+.mast{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:10px}
+.mast div{background:var(--panel);border:2px solid var(--line);padding:12px 14px}
+.mast b{font-size:17px;display:block}
+.mast .from{font:700 13px "JetBrains Mono",monospace;color:var(--red)}
+.mast p{margin:6px 0 4px;font-size:15px}
+.mast .how{font-size:14px;color:var(--ink2);border-top:1.5px dashed var(--line);padding-top:6px}
+table{width:100%;border-collapse:collapse;background:var(--panel);border:2px solid var(--line);font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1.5px solid color-mix(in srgb,var(--line) 25%,transparent);vertical-align:top}
+th{background:var(--ink);color:var(--bg)}
+td.n{font-family:"JetBrains Mono",monospace;font-weight:700;white-space:nowrap}
+.steps{display:grid;gap:8px;counter-reset:s}
+.steps div{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;background:var(--panel);border:2px solid var(--line);padding:10px 12px}
+.steps div::before{counter-increment:s;content:counter(s);display:grid;place-items:center;width:36px;height:36px;background:var(--red);color:#fff;font-weight:800;font-size:18px}
+.steps b{display:block}
+.shopTop{display:flex;flex-wrap:wrap;gap:16px 28px;margin:14px 0 10px}
+.pick{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px}
+.pick button.on{background:var(--ink);color:var(--bg)}
+.shopRow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media(max-width:860px){.shopRow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.shopRow{grid-template-columns:minmax(0,1fr)}}
+.offer{background:#f3f2ef;color:#0d0c0b;border:3px solid #0d0c0b;box-shadow:inset 0 0 0 4px #f3f2ef,inset 0 0 0 7px var(--rc);padding:14px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px}
+.offer svg{width:76px;height:76px}
+.offer b{font-size:18px;line-height:1.1}
+.offer .k{font:700 13px "JetBrains Mono",monospace;color:#4a4845}
+.offer p{font-size:13px;color:#4a4845;margin:2px 0 8px;line-height:1.35}
+.offer button{margin-top:auto;width:100%}
+.offer.sold{opacity:.55}
+.note{border-left:6px solid var(--red);background:var(--panel);padding:10px 14px;margin:12px 0;max-width:80ch}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 10px;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:700}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){.rays{animation:none}.card,.tile{transition:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<section class="band"><div class="wrap">
+  <h1>INK<span>LINE</span> crates and currency</h1>
+  <p class="lead">The plan for coins, stars, crates and what's inside them, with a working demo of opening a crate. Crates only hold looks, sounds and names: nothing in them makes you faster, so the leaderboards stay fair.</p>
+  <nav class="scroll" aria-label="Sections"><a href="#demo">Demo</a><a href="#decided">Decided</a><a href="#odds">Crates and odds</a><a href="#items">Item list</a><a href="#shop">Daily shop</a><a href="#mastery">Mastery weapons</a><a href="#coins">Coins</a><a href="#stars">Stars</a><a href="#ingame">In the game</a><a href="#build">Build order</a></nav>
+
+  <div class="top" id="demo">
+    <div class="stage" id="stage">
+      <div class="hint" id="hint">Ink Crate: press Open</div>
+      <div class="wallet"><div class="pill"><span class="c">●</span><span id="coins">0</span></div><div class="pill"><span class="s">★</span><span id="stars">0</span></div></div>
+      <div class="rays" id="rays"></div>
+      <div class="glowc" id="glow"></div>
+      <div class="flash" id="flash"></div><div class="ring" id="ring"></div>
+      <div class="fit"><svg viewBox="0 0 240 240" id="crateSvg" role="img" aria-label="A crate, banded and sealed">
+        <ellipse id="shadow" class="tc" cx="120" cy="220" rx="86" ry="13" fill="rgba(13,12,11,.2)"/>
+        <g id="crateG" class="tb"><g id="body">
+          <!-- the inside: back walls and floor, seen once the lid is off (the lid hides them when closed) -->
+          <path d="M36 95 L120 56 L120 136 L36 175 Z" fill="var(--c1d)"/>
+          <path d="M120 56 L204 95 L204 175 L120 136 Z" fill="var(--c1)" />
+          <path d="M36 95 L120 56 L204 95 L204 175 L120 136 L36 175 Z" fill="rgba(13,12,11,.32)"/>
+          <path d="M36 175 L120 136 L204 175 L120 214 Z" fill="rgba(13,12,11,.18)"/>
+          <path d="M68 80.1 L88 70.9 L88 150.9 L68 160.1 Z" fill="var(--bandd)" opacity=".7"/>
+          <path d="M152 70.9 L172 80.1 L172 160.1 L152 150.9 Z" fill="var(--band)" opacity=".7"/>
+          <path d="M36 95 L120 56 L204 95 M120 56 V136" fill="none" stroke="#0d0c0b" stroke-width="3.5" stroke-linejoin="round"/>
+          <path d="M36 95 L120 134 L120 214 L36 175 Z" fill="var(--c1)"/>
+          <path d="M120 134 L204 95 L204 175 L120 214 Z" fill="var(--c1d)"/>
+          <path d="M45 108 L111 139 L111 202 L45 171 Z M129 139 L195 108 L195 171 L129 202 Z" fill="none" stroke="rgba(13,12,11,.28)" stroke-width="1.5" stroke-dasharray="5 4"/>
+          <path d="M68 109.9 L88 119.1 L88 199.1 L68 189.9 Z" fill="var(--band)"/>
+          <path d="M152 119.1 L172 109.9 L172 189.9 L152 199.1 Z" fill="var(--bandd)"/>
+          <path d="M36 95 L120 134 L204 95 L204 175 L120 214 L36 175 Z M120 134 L120 214" fill="none" stroke="#0d0c0b" stroke-width="3.5" stroke-linejoin="round"/>
+          <path d="M68 109.9 V189.9 M88 119.1 V199.1 M152 119.1 V199.1 M172 109.9 V189.9" stroke="#0d0c0b" stroke-width="2.5"/>
+          <path d="M40 172 L58 180 M182 180 L200 172" stroke="rgba(255,255,255,.35)" stroke-width="3" stroke-linecap="round"/>
+        </g>
+        <g id="leak" opacity="0"><path d="M36 95 L120 134 L204 95" fill="none" stroke="var(--lc,#fff)" stroke-width="16" stroke-linejoin="round" opacity=".35"/><path d="M36 95 L120 134 L204 95" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></g>
+        <g id="lid" class="tc">
+          <path d="M34 80 L120 120 L120 134 L34 94 Z" fill="var(--c1)"/>
+          <path d="M120 120 L206 80 L206 94 L120 134 Z" fill="var(--c1d)"/>
+          <path d="M120 40 L206 80 L120 120 L34 80 Z" fill="var(--c2)"/>
+          <path d="M68 95.8 L88 105.1 L88 119.1 L68 109.8 Z M68 95.8 L88 105.1 L174 65.1 L154 55.8 Z" fill="var(--band)"/>
+          <path d="M152 105.1 L172 95.8 L172 109.8 L152 119.1 Z" fill="var(--bandd)"/>
+          <path d="M152 105.1 L172 95.8 L86 55.8 L66 65.1 Z" fill="var(--band)"/>
+          <path d="M120 40 L206 80 L206 94 L120 134 L34 94 L34 80 Z M34 80 L120 120 L206 80 M120 120 V134" fill="none" stroke="#0d0c0b" stroke-width="3.5" stroke-linejoin="round"/>
+          <path d="M68 95.8 L154 55.8 M88 105.1 L174 65.1 M152 105.1 L66 65.1 M172 95.8 L86 55.8" stroke="#0d0c0b" stroke-width="2" opacity=".55"/>
+          <path d="M44 80 L120 45 L196 80" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="2.5" stroke-linecap="round"/>
+          <g id="seal" class="tc"><ellipse cx="120" cy="80" rx="21" ry="10.5" fill="#0d0c0b" stroke="var(--c2)" stroke-width="4"/><ellipse cx="120" cy="80" rx="13" ry="6" fill="none" stroke="var(--sealc,#f3f2ef)" stroke-width="2"/><path d="M120 75 q4 4 0 8 q-4 -4 0 -8 Z" fill="var(--sealc,#f3f2ef)"/></g>
+        </g></g>
+      </svg></div>
+      <div class="reveal" id="reveal"><div class="card" id="card"><div class="cs cb"><i>I</i><span>INKLINE</span></div><div class="cs cf" id="front"></div></div></div>
+      <canvas id="fx"></canvas>
+      <div class="acts"><button id="open1">Open</button><button class="alt" id="open10">Open 10</button><button class="alt" id="again" hidden>Back</button></div>
+    </div>
+    <div class="side">
+      <button class="crb on" data-crate="ink"><div class="mini" style="--c1:#d8d2c4;--band:#e0301e"><i></i></div><div><b>Ink Crate</b><small>400 coins, or the day-7 reward</small></div></button>
+      <button class="crb" data-crate="gilded"><div class="mini" style="--c1:#2a2824;--band:#e0a91b"><i></i></div><div><b>Gilded Crate</b><small>Weekly challenge reward, or ★ 3: no Commons</small></div></button>
+      <div class="box"><b class="h">Pity</b>Epic or better within <b id="pe">15</b> crates<div class="bar"><i id="peb" style="width:0"></i></div>Legendary within <b id="pl">60</b> crates<div class="bar"><i id="plb" style="width:0;background:var(--legendary)"></i></div></div>
+      <div class="box"><b class="h">Collection</b><b id="have">0</b> of <span id="total">0</span> items<div class="bar"><i id="hb" style="width:0;background:var(--ink)"></i></div><span class="small">A duplicate turns into coins.</span></div>
+      <button class="alt" id="contentsBtn">Check crate contents</button>
+      <button class="alt" id="topUp">Add demo coins and crates</button>
+      <span class="small">Demo wallet: coins, stars and crates here are pretend and reset when you reload.</span>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" id="decided"><div class="wrap">
+  <h2>What's decided</h2>
+  <p class="lead">From our conversation. Everything else on this page is my proposal, for you to change.</p>
+  <div class="dec">
+    <div><b>Harder odds</b><span>Few items exist yet, so Legendaries are rare: 1 in 100 from an Ink Crate, with pity at 60.</span></div>
+    <div><b>Coins can't be farmed</b><span>Short courses pay little, repeats of one course pay less each time, and play earnings stop at a daily cap.</span></div>
+    <div><b>Stars are scarce</b><span>Most come from one-time goals: each Ace, each Cadence S rank. After that, 2 to 3 a week.</span></div>
+    <div><b>Legendaries come from luck</b><span>Crates are the main way. Finishing everything earns enough stars to pick two or three outright, at 25 each.</span></div>
+    <div><b>Mastery weapons</b><span>A mastery version of every weapon, earned by using it well.</span></div>
+    <div><b>Earned only</b><span>Crates are never sold for real money, and every crate shows its odds.</span></div>
+  </div>
+</div></section>
+
+<section class="band" id="odds"><div class="wrap">
+  <h2>Two crates, harder odds</h2>
+  <p class="lead">The Ink Crate is the everyday one, bought with coins. The Gilded Crate skips Commons and has a better shot at a Legendary. It's the weekly challenge's reward, and you can also buy one for 3 stars if you'd rather try your luck than save up for a Legendary of your choice.</p>
+  <div id="oddRows"></div>
+  <div class="figs" id="figs"></div>
+  <h3>Pity and duplicates</h3>
+  <p><b>Pity:</b> you get an Epic or better at least once every 15 crates, and a Legendary at least once every 60. The counters show on the crate screen and carry over between sessions.</p>
+  <p><b>Duplicates</b> turn straight into coins: 25 for a Common, 75 for a Rare, 250 for an Epic and 750 for a Legendary. Late in a collection, most crates refund a good part of their cost.</p>
+  <h3>Buying outright with stars</h3>
+  <table class="stack"><thead><tr><th>What</th><th>Stars</th><th>Why</th></tr></thead><tbody>
+    <tr><td>Any Epic of your choice</td><td class="n">★ 10</td><td>For the one you keep missing</td></tr>
+    <tr><td>A Gilded Crate</td><td class="n">★ 3</td><td>Roll your luck instead of saving: 24 stars buys 8 of them, about a 1 in 3 chance of a Legendary (and every one is Rare or better). On average a Legendary this way costs about 60 stars, so saving for the ★ 25 pick is still the sure route. Pity counts these too</td></tr>
+    <tr><td>Any Legendary of your choice</td><td class="n">★ 25</td><td>The sure route, but slow: finishing all the content pays for two, and weekly stars bring a third in about 5 to 7 weeks</td></tr>
+  </tbody></table>
+</div></section>
+
+<section class="band" id="items"><div class="wrap">
+  <h2>34 items in seven kinds</h2>
+  <p class="lead">Every item with its rarity, its price in the daily shop where it has one, how it looks in the game and when you see it. Weapon finishes apply to whichever weapon you hold, so one finish covers all nine.</p>
+  <div class="figs" id="tally"></div>
+  <div id="itemList"></div>
+</div></section>
+
+<section class="band" id="shop"><div class="wrap">
+  <h2>A daily shop of your own</h2>
+  <p class="lead">Every player gets four items a day, picked just for them, so two friends see different shops. At least one is Rare and there's a chance of an Epic. It changes at midnight, your time, and you can reroll it twice a day for coins.</p>
+  <div class="figs">
+    <div><b>4</b><span>items a day, different for every player, with 2 coin rerolls</span></div>
+    <div><b>1 or more</b><span>Rare in every shop, guaranteed</span></div>
+    <div><b>about 1 in 4</b><span>days, the shop has an Epic</span></div>
+  </div>
+  <div class="shopTop">
+    <div><b>See a few players' shops</b><div class="pick" id="who"></div></div>
+    <div><b>Day</b><div class="pick"><button class="alt" id="dayPrev">Previous day</button><span class="mono" id="dayName"></span><button class="alt" id="dayNext">Next day</button></div></div>
+  </div>
+  <div class="shopRow" id="shopRow"></div>
+  <div class="pick" style="margin-top:12px"><button id="reroll">Reroll ● 100</button><span class="small" id="rerollLeft">2 of 2 rerolls left today</span></div>
+  <p class="small" id="shopNote">Buying uses the demo wallet at the top of the page.</p>
+  <h3>How each shop is picked</h3>
+  <table class="stack"><thead><tr><th>Slot</th><th>Common</th><th>Rare</th><th>Epic</th></tr></thead><tbody>
+    <tr><td>Slot 1</td><td class="n">never</td><td class="n">85%</td><td class="n">15%</td></tr>
+    <tr><td>Slots 2, 3 and 4</td><td class="n">75%</td><td class="n">20%</td><td class="n">5%</td></tr>
+  </tbody></table>
+  <p><b>Different for everyone:</b> the first time the game runs it gives the player a random id, kept with their saves. Each day's shop comes from that id and the date, so it's the same all day for that player (reloading doesn't change it) but different from everyone else's.</p>
+  <p><b>Two rerolls a day:</b> the first costs 100 coins and the second 200. A reroll draws new items for every slot you haven't bought from, with the same slot rules (slot 1 still Rare or Epic). Items you've bought stay in their slots, so you never see more than four items a day plus what your rerolls bring. Rerolls reset at midnight with the shop.</p>
+  <p><b>Things you don't have first:</b> the shop picks from items you don't own yet, and the day's four are fixed the first time you open it. Once you own every item of a rarity, the shop stops offering that rarity in its slots. Each slot can be bought once a day.</p>
+  <h3>Prices</h3>
+  <table class="stack"><thead><tr><th>Rarity</th><th>Shop price</th><th>Compared with</th></tr></thead><tbody>
+    <tr><td>Common</td><td class="n">● 250</td><td>Less than an Ink Crate (400), but you choose exactly what you get</td></tr>
+    <tr><td>Rare</td><td class="n">● 700</td><td>About two days of full play</td></tr>
+    <tr><td>Epic</td><td class="n">● 1,800</td><td>About five days of full play, or 10 stars in the Star shop</td></tr>
+  </tbody></table>
+</div></section>
+
+<section class="band" id="mastery"><div class="wrap">
+  <h2>Mastery weapons: earned, never rolled</h2>
+  <p class="lead">Each weapon has a mastery version that never comes from a crate. Unlock it by Acing 12 different stages holding that weapon, plus a long feat that suits it: a weapon you've really lived with, typically weeks of play. Its look is a step below a Legendary (smaller, shorter effects) so a crate Legendary stays the best-looking thing you can own; mastery is the badge that shows you earned it. It comes with a title, such as Blade Master, and its own inspect animation.</p>
+  <div class="mast" id="mastList"></div>
+</div></section>
+
+<section class="band" id="coins"><div class="wrap">
+  <h2>Coins: paid for playing, capped against grinding</h2>
+  <p class="lead">Three rules stop anyone farming a short course: a run pays by the course's length, repeats of the same course pay less each time, and all play earnings stop at 250 coins a day.</p>
+  <div class="figs">
+    <div><b>250</b><span>coins a day at most from play, then the Ink Well is dry until midnight</span></div>
+    <div><b>3 runs</b><span>of one course pay in full each day, the next 3 pay half, then nothing</span></div>
+    <div><b>~1 crate</b><span>a day for someone who plays daily and fills the well</span></div>
+  </div>
+  <table class="stack"><thead><tr><th>Source</th><th>Coins</th><th>Limit</th></tr></thead><tbody>
+    <tr><td>Finishing a stage run</td><td class="n">gold time ÷ 2</td><td>A 9 s course pays 4, a 40 s course pays 20. Full for 3 runs of a course a day, half for the next 3, then 0. Quits and deaths pay nothing</td></tr>
+    <tr><td>New personal best</td><td class="n">+15</td><td>Only if at least 0.1 s faster; at most 3 a course a day</td></tr>
+    <tr><td>First clear of a stage</td><td class="n">40</td><td>Once per stage (22 stages: 880)</td></tr>
+    <tr><td>Medals: Bronze, Silver, Gold, Ace</td><td class="n">20 / 30 / 50 / 80</td><td>Each medal once per stage (up to 3,960)</td></tr>
+    <tr><td>Puzzle first clear</td><td class="n">60 (Practice 20)</td><td>Once per puzzle (660)</td></tr>
+    <tr><td>Cadence song</td><td class="n">D 10 · C 20 · B 30 · A 45 · S 60</td><td>Full for the first full play of a song each day, half for the second, then 0. A failed song pays nothing; assist halves it</td></tr>
+    <tr><td>Survival and Inkstorm</td><td class="n">1 per 5 s</td><td>After the first 30 s; only your best run of the day in each mode pays</td></tr>
+    <tr><td>Daily reward</td><td class="n">50 to 200</td><td>The existing 7-day cycle</td></tr>
+    <tr><td>Weekly challenge</td><td class="n">300</td><td>Once a week, with a star and a Gilded Crate</td></tr>
+  </tbody></table>
+  <p class="small">Runs, personal bests, Cadence and Survival count toward the 250 a day. First clears, medals, daily rewards and weekly challenges don't, so a new player gets a big early boost of about 5,500 coins (around 14 crates).</p>
+  <div class="note"><b>One honest limit:</b> day-to-day coins live in the player's browser, as saves do now, so someone determined could edit them. That's acceptable while everything is cosmetic. One-time rewards (Welcome back, the early-player gift, each Ace and S rank) are also recorded on the server, so those can't be claimed twice.</div>
+</div></section>
+
+<section class="band" id="stars"><div class="wrap">
+  <h2>Stars: scarce, and mostly earned once</h2>
+  <p class="lead">Almost every star comes from a one-time goal. Finishing all the content pays for two Legendaries of your choice, with stars left toward a third; after that, 2 to 3 stars come in each week.</p>
+  <div class="figs">
+    <div><b>61</b><span>stars to earn once each, across all the content</span></div>
+    <div><b>2</b><span>Legendaries of your choice from those, with 11 stars over</span></div>
+    <div><b>2 to 3</b><span>stars a week after that: days 5 and 7 of the daily rewards, and the weekly challenge</span></div>
+    <div><b>5 to 7 weeks</b><span>more for a third pick; crate luck stays the main way to Legendaries</span></div>
+  </div>
+  <table class="stack"><thead><tr><th>Source</th><th>Stars</th><th>How many</th></tr></thead><tbody>
+    <tr><td>Ace a stage (tutorials, stages and the One Line race)</td><td class="n">★ 1 each</td><td>Once each: 22</td></tr>
+    <tr><td>S rank on a Cadence song (assist off)</td><td class="n">★ 1 each</td><td>Once each: 29</td></tr>
+    <tr><td>Gold on a puzzle (not Practice)</td><td class="n">★ 1 each</td><td>Once each: 9 (my suggestion)</td></tr>
+    <tr><td>Survive 3 minutes in Survival</td><td class="n">★ 1</td><td>Once (my suggestion)</td></tr>
+    <tr><td>Daily reward, days 5 and 7</td><td class="n">★ 1 each</td><td>Once a cycle: 2 a week. Day 3 changes from a star to 100 coins, and day 5 goes from 2 stars to 1</td></tr>
+    <tr><td>Weekly challenge</td><td class="n">★ 1</td><td>Every week, with 300 coins and a Gilded Crate</td></tr>
+  </tbody></table>
+  <div class="note"><b>Nothing to redo when this goes live.</b> The first time a player opens the updated game, it reads the bests already in their saves. Every stage, puzzle and Cadence song they had already Aced, golded or S-ranked pays its star (and its one-time coins) straight away, in one "Welcome back" card that lists what it found.</div>
+  <div class="note"><b>A thank-you for early players: 3 Gilded Crates.</b> Anyone who played before this update gets 3 Gilded Crates on the same Welcome back card. "Played before" means their saves already hold a clear, best or Cadence score from the old version, or their name has a run on a leaderboard posted before the update went live. New players after the update don't get it.</div>
+  <h3>Every Welcome back reward pays once, ever</h3>
+  <ul>
+    <li><b>Each reward has its own name</b>, such as <code>ace:full-page</code>, <code>s:song-07</code> or <code>gift:early-gilded</code>. When one pays, its name goes into a list of paid rewards kept with the wallet. Before anything pays, the game checks that list, so the same goal or gift can never pay twice, even across many visits.</li>
+    <li><b>The Welcome back card shows once.</b> After it pays, the wallet records that the welcome is done and the card never comes back. Later Aces and S ranks pay through the normal reward, which checks the same list.</li>
+    <li><b>Clearing or editing the browser doesn't bring them back.</b> The paid list is also stored on the server against the player, with one row per reward name and the database refusing a second row with the same name. A player who wipes their browser, switches devices or deletes the wallet gets their wallet back from the server, not a second payout. If the server can't be reached, the card waits and pays when it can, so it never pays offline and then again online.</li>
+    <li><b>The gift can't be farmed with new names.</b> It belongs to the player's saved id and to names that posted runs before launch, so making a new name afterwards gets nothing.</li>
+  </ul>
+  <p class="small">When this gets built, it needs one new table on the leaderboard database (a list of paid rewards per player). I'll give you the SQL to run rather than changing the database myself.</p>
+  <h3>Weekly challenge examples</h3>
+  <p>One a week, the same for everyone, reset on Monday. Each pays a star, 300 coins and a Gilded Crate. A few that fit the game:</p>
+  <div class="rows" id="weekly"></div>
+</div></section>
+
+<section class="band" id="ingame"><div class="wrap">
+  <h2>Where it all lives in the game</h2>
+  <div class="steps">
+    <div><span><b>Menu wallet</b>Coins and stars in the row above the title, as now. The Inventory button opens four tabs: Crates, Daily shop, Collection and Star shop.</span></div>
+    <div><span><b>Crates tab</b>Your unopened crates with Open and Open 10, a button to buy an Ink Crate with coins, the pity counters, and Check contents on every crate.</span></div>
+    <div><span><b>Collection tab</b>Every item as a card, locked ones greyed out but still described, so you know what to chase. The Ink Well bar shows today's coins left.</span></div>
+    <div><span><b>Customisation gets a Loadout</b>Slots for finish, kill burst, trail, ghost skin, title, Cadence hit sound and gate, each with a live preview, next to the weapons and colours tabs it already has.</span></div>
+    <div><span><b>Others see it</b>Your title shows beside your name on every leaderboard, and your ghost skin and trail show to anyone racing your replay. Each posted run carries your loadout.</span></div>
+    <div><span><b>After a run</b>The results card lists what you earned: "+12 ● run, +15 ● new best, ★ Ace!", and the Ink Well bar ticks down.</span></div>
+  </div>
+</div></section>
+
+<section class="band" id="build"><div class="wrap">
+  <h2>Build order</h2>
+  <p class="lead">Each step ships on its own and is tested before the next, as with every version so far.</p>
+  <div class="steps">
+    <div><span><b>Earning</b>Coins and stars from play with the daily cap and per-course limits, shown on the results card. Tests: a bot running the shortest course over and over can't pass 250 a day; each Ace pays once.</span></div>
+    <div><span><b>Crates and the opening</b>The roll with these odds, pity and duplicate refunds, the opening animation from the demo, and Check contents. Tests: odds over 100,000 rolls, pity never broken, a saved wallet still loads.</span></div>
+    <div><span><b>The first items</b>Kill bursts, titles and Cadence hit sounds first: they're the quickest to make and the easiest to notice.</span></div>
+    <div><span><b>Loadout and the rest</b>Weapon finishes, trails, ghost skins and gates, then the Star shop.</span></div>
+    <div><span><b>Weekly challenges and mastery</b>Weekly challenges need shared weeks, and mastery needs per-weapon records of Aces and feats.</span></div>
+  </div>
+</div></section>
+
+<div class="panel" id="panel"><div class="sheet" id="sheet"></div></div>
+
+<script>
+{
+// ---------------- the items ----------------
+const TIERS = { common: { name: 'Common', dupe: 25 }, rare: { name: 'Rare', dupe: 75 }, epic: { name: 'Epic', dupe: 250 }, legendary: { name: 'Legendary', dupe: 750 } };
+const ORDER = ['common', 'rare', 'epic', 'legendary'];
+const COL = { common: '#77736c', rare: '#2f7be0', epic: '#e0301e', legendary: '#e0a91b' };
+const CATS = {
+  finish: { name: 'Weapon finish', when: 'On your weapons, in your hands, in every mode.' },
+  burst: { name: 'Kill burst', when: 'What an enemy bursts into when you kill it, in place of the usual ink splash.' },
+  trail: { name: 'Speed trail', when: 'Shows above about 18 m/s. Others see it on your ghost too.' },
+  ghost: { name: 'Ghost skin', when: 'How your replay looks to anyone racing or watching it.' },
+  title: { name: 'Board title', when: 'Beside your name on every leaderboard.' },
+  sound: { name: 'Cadence hit sound', when: 'Plays on every hit in Cadence, in place of the usual one.' },
+  gate: { name: 'Gate style', when: 'Changes the finish gate on every stage and puzzle.' },
+};
+const ITEMS = [
+  ['graphite', 'finish', 'common', 'Graphite', 'Polished dark graphite with broad bands of heavy pencil hatching and silver sheen; grey ink on every kill.'],
+  ['newsprint', 'finish', 'common', 'Newsprint', 'Cream paper with a huge black headline, big halftone dots and heavy rules; cream gloves, black ink kills.'],
+  ['chalk', 'finish', 'common', 'Chalk', 'Dark slate with thick white chalk loops, arrows and crosses; slate gloves, and kills splash white chalk.'],
+  ['woodcut', 'finish', 'rare', 'Woodcut', 'Pale carved wood with deep dark grain and wide V-grooves; brown ink kills that leave a woodcut print pressed into the floor.'],
+  ['blueprint', 'finish', 'rare', 'Blueprint', 'Bright drawing-office blue with a bold grid, big construction lines and a part number; white grips, blue ink kills.'],
+  ['indigo', 'finish', 'rare', 'Indigo Wash', 'White paper flooded with deep indigo blots that run; indigo gloves, and kills splash blue wash.'],
+  ['goldleaf', 'finish', 'epic', 'Gold Leaf', 'Big bright sheets of hammered gold with black cracks and a strong shine; gold grips, and kills splash gold.'],
+  ['stained', 'finish', 'epic', 'Stained Glass', 'A few big panes of bright glass in heavy lead, glowing; the light slides as you turn, and swings leave a rainbow streak.'],
+  ['living', 'finish', 'legendary', 'Living Ink', 'Wet, glossy black with fat runs of ink sliding down it; it drips as you run and every swing flings ink onto the wall ahead.'],
+  ['tornpaper', 'burst', 'common', 'Torn Paper', 'The enemy rips in two like a page and the halves see-saw down.'],
+  ['inkdots', 'burst', 'common', 'Ink Dots', 'A clean ring of round drops flies out, in place of the splash.'],
+  ['cranes', 'burst', 'rare', 'Paper Cranes', 'Three to five folded cranes flap off the way you were heading.'],
+  ['punch', 'burst', 'rare', 'Hole Punch', 'A burst of punched paper circles in your accent colour, which flutter as they fall.'],
+  ['petals', 'burst', 'epic', 'Petal Storm', 'Petals in your accent colour, swept along with your speed, so a fast chain leaves a river of them behind you.'],
+  ['shatter', 'burst', 'epic', 'Shatter', 'The enemy turns to dark glass, cracks race over it, then it bursts into sharp shards that flash rainbow colours.'],
+  ['stroke', 'burst', 'legendary', 'Final Stroke', 'The enemy is blotted out with ink as a huge, thin brush slash whips across it, crossed by a second fast stroke. Ink flies off the tail and drips down.'],
+  ['hatching', 'trail', 'common', 'Hatching', 'Pencil cross-hatching gathers at the edges of the screen as you speed up.'],
+  ['wake', 'trail', 'rare', 'Brush Wake', 'Dry-brush streaks peel off behind you, thickest on a Dash.'],
+  ['comet', 'trail', 'epic', 'Comet Ink', 'A tail of ink hangs in the air behind you for a second; a Dash splatters it.'],
+  ['ribbon', 'trail', 'legendary', 'Star Ribbon', 'A ribbon of tiny stars traces your exact path and twinkles out a few seconds later.'],
+  ['outline', 'ghost', 'common', 'Outline', 'Just a fine line figure where you are.'],
+  ['cutout', 'ghost', 'rare', 'Paper Cutout', 'A flat paper you, slightly crooked, that flaps as it turns.'],
+  ['origami', 'ghost', 'epic', 'Origami', 'A folded figure that refolds itself into a crane at every jump and back on landing.'],
+  ['puppet', 'ghost', 'legendary', 'Shadow Puppet', 'A jointed black silhouette on sticks, lit from behind with a warm glow.'],
+  ['t-corner', 'title', 'common', 'Corner Cutter', 'In plain ink beside your name.'],
+  ['t-offbeat', 'title', 'common', 'Off-Beat', 'In plain ink beside your name.'],
+  ['t-gate', 'title', 'rare', 'Gatecrasher', 'In blue beside your name.'],
+  ['t-thief', 'title', 'epic', 'Ink Thief', 'In red, with a small drip under the last letter.'],
+  ['t-last', 'title', 'legendary', 'The Last Line', 'In gold, with a slow shine that runs across it.'],
+  ['woodblock', 'sound', 'common', 'Woodblock', 'A dry, bright tock on every hit.'],
+  ['drumskin', 'sound', 'rare', 'Drumskin', 'A deep hand drum, with a slap for Perfect.'],
+  ['chimes', 'sound', 'epic', 'Glass Chimes', 'Each hit rings a chime that climbs the scale as your combo grows.'],
+  ['g-ribbon', 'gate', 'rare', 'Finish Ribbon', 'A ribbon across the gate that snaps as you run through; the ends flutter.'],
+  ['g-press', 'gate', 'legendary', 'Printing Press', 'The gate stamps your time onto the page as you cross, and the stamp stays on your results card.'],
+].map(([id, cat, tier, name, look]) => ({ id, cat, tier, name, look }));
+const ICON = {
+  finish: c => `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M20 82 L70 20 L82 18 L80 30 L28 88 Z" fill="${c}" stroke="#0d0c0b" stroke-width="4" stroke-linejoin="round"/><path d="M14 74 L34 94" stroke="#0d0c0b" stroke-width="9" stroke-linecap="round"/><path d="M8 92 L18 82" stroke="#0d0c0b" stroke-width="7" stroke-linecap="round"/></svg>`,
+  burst: c => `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 8 L58 36 L86 20 L68 46 L94 56 L64 62 L74 90 L50 70 L26 90 L36 62 L6 56 L32 46 L14 20 L42 36 Z" fill="${c}" stroke="#0d0c0b" stroke-width="4" stroke-linejoin="round"/><circle cx="50" cy="52" r="9" fill="#0d0c0b"/></svg>`,
+  trail: c => `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M10 34 H62 M4 52 H74 M14 70 H58" stroke="#0d0c0b" stroke-width="5" stroke-linecap="round"/><circle cx="78" cy="52" r="15" fill="${c}" stroke="#0d0c0b" stroke-width="4"/></svg>`,
+  ghost: c => `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M26 90 V44 a24 24 0 0 1 48 0 V90 l-8 -8 -8 8 -8 -8 -8 8 -8 -8 Z" fill="${c}" stroke="#0d0c0b" stroke-width="4" stroke-linejoin="round"/><circle cx="41" cy="44" r="5" fill="#0d0c0b"/><circle cx="59" cy="44" r="5" fill="#0d0c0b"/></svg>`,
+  title: c => `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M6 36 H94 L84 52 L94 68 H6 L16 52 Z" fill="${c}" stroke="#0d0c0b" stroke-width="4" stroke-linejoin="round"/><path d="M30 52 H70" stroke="#f3f2ef" stroke-width="5" stroke-linecap="round"/></svg>`,
+  sound: c => `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M40 70 V22 L80 14 V62" fill="none" stroke="#0d0c0b" stroke-width="5" stroke-linejoin="round"/><ellipse cx="30" cy="72" rx="13" ry="10" fill="${c}" stroke="#0d0c0b" stroke-width="4"/><ellipse cx="70" cy="64" rx="13" ry="10" fill="${c}" stroke="#0d0c0b" stroke-width="4"/></svg>`,
+  gate: c => `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M18 92 V40 a32 32 0 0 1 64 0 V92 H66 V42 a16 16 0 0 0 -32 0 V92 Z" fill="${c}" stroke="#0d0c0b" stroke-width="4" stroke-linejoin="round"/></svg>`,
+};
+const iconOf = it => ICON[it.cat](COL[it.tier]);
+const CRATES = {
+  ink: { name: 'Ink Crate', odds: { common: 72, rare: 21.5, epic: 5.5, legendary: 1 }, c1: '#dccfb3', c1d: '#c2b394', c2: '#ebe1ca', band: '#e0301e', bandd: '#b5251a', sealc: '#f3f2ef', cost: { coins: 400 } },
+  gilded: { name: 'Gilded Crate', odds: { common: 0, rare: 70, epic: 25, legendary: 5 }, c1: '#34312b', c1d: '#23211d', c2: '#46423a', band: '#e0a91b', bandd: '#a97d12', sealc: '#e0a91b', cost: { stock: true, stars: 3 } },   // the weekly challenge's reward, or 4 stars: reward
+};
+const PITY = { epic: 15, legendary: 60 };
+const PRICE = { common: 250, rare: 700, epic: 1800 };   // the daily shop; Legendaries are never sold
+const SLOTS = [{ rare: 85, epic: 15 }, { common: 75, rare: 20, epic: 5 }, { common: 75, rare: 20, epic: 5 }, { common: 75, rare: 20, epic: 5 }];
+const MASTERY = [
+  ['Ink Blade', 'Inkwell Edge', 'The blade becomes a sheet of flowing ink with your accent colour running down the fuller; every kill flicks a small brush flourish in the air.', '1,500 kills with it'],
+  ['Claws', 'Raptor Script', 'Each hit leaves three thin ink claw lines in the air for a moment.', '150 times: three kills within one second'],
+  ['Mini Scythe', 'Crescent', 'The crescent glows softly pale, and each swing leaves a short moon-white arc.', '600 kills while in the air'],
+  ['Karambit', 'Coil', 'The finger ring spins when idle, and the hook draws a spiral of ink on every cut.', '300 kills straight off a hook'],
+  ['Light Blade', 'Prism', 'The blade splits light into a thin rainbow edge in shades of your accent colour.', 'Reach top style rank 60 times'],
+  ['Kunai', 'Paper Plane', 'Inspecting folds it into a paper plane and back; kills leave a little folded dart spinning away.', '1,000 kills with it'],
+  ['Bare Fists', 'Iron Ink', 'The wraps turn into bands of ink-black iron, and every kill sends a small ripple through the air.', '600 slam kills'],
+  ['Mace', 'Bell', 'The head rings like a bell on a hit, with a visible ring of sound spreading out.', '1,000 kills with it'],
+  ['Baseball Bat', 'Home Run', 'A kill knocks the enemy off as a streak into the sky that ends in a tiny star.', '300 deflect kills'],
+];
+const WEEKLY = [
+  ['Light feet', 'Ace any 3 stages without using Dash.'],
+  ['Long night', 'Survive 4 minutes in Survival.'],
+  ['On the beat', 'Get A or better on 3 Expert songs in Cadence, assist off.'],
+  ['Heavy hitter', 'Clear Switchback under 13 s holding the Mace.'],
+  ['Clean sheet', 'Gold 3 puzzles in one week.'],
+];
+
+// ---------------- the plan sections, from the data ----------------
+const $ = id => document.getElementById(id);
+const oddsBar = O => `<div class="odds">${ORDER.filter(t => O[t] > 0).map(t => `<div style="width:${O[t]}%;background:${COL[t]}" title="${TIERS[t].name} ${O[t]}%">${O[t] >= 8 ? O[t] + '%' : ''}</div>`).join('')}</div>`;
+$('oddRows').innerHTML = Object.values(CRATES).map(C => `<div class="oddrow"><b>${C.name}</b>${oddsBar(C.odds)}</div>`).join('')
+  + `<p class="small">${ORDER.map(t => `<b style="color:${COL[t]}">${TIERS[t].name}</b> Ink ${CRATES.ink.odds[t]}% · Gilded ${CRATES.gilded.odds[t]}%`).join(' &nbsp; ')}</p>`;
+const per = t => (CRATES.ink.odds[t] / ITEMS.filter(i => i.tier === t).length).toFixed(2);
+// expected crates to a Legendary with pity at 60: sum of the chance of not having one yet
+const toLeg = Math.round((1 - 0.99 ** PITY.legendary) / 0.01);
+$('figs').innerHTML = [
+  [`about ${toLeg}`, 'Ink Crates on average for a Legendary (never more than 60)'],
+  [`${per('legendary')}%`, 'chance of one particular Legendary from an Ink Crate'],
+  [`about ${Math.round((1 - 0.935 ** PITY.epic) / 0.065)}`, 'Ink Crates on average for an Epic or better'],
+  ['★ 25', 'buys one Legendary of your choice: two from finishing everything'],
+].map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join('');
+$('itemList').innerHTML = Object.entries(CATS).map(([k, c]) => {
+  const list = ITEMS.filter(i => i.cat === k);
+  return `<div class="cat"><h3>${ICON[k]('var(--red)')}${c.name}s <span class="small">(${list.length})</span></h3><p>${c.when}</p>
+    <div class="rows">${list.map(i => `<div class="row" style="--rc:${COL[i.tier]}"><div><b>${i.name}</b><small>${TIERS[i.tier].name}${PRICE[i.tier] ? ' · ● ' + PRICE[i.tier].toLocaleString() : ''}</small></div><p>${i.look}</p></div>`).join('')}</div></div>`;
+}).join('');
+$('mastList').innerHTML = MASTERY.map(([w, n, look, feat]) => `<div><span class="from">${w} mastery</span><b>${n}</b><p>${look}</p><div class="how">Ace 12 stages holding it, and ${feat.charAt(0).toLowerCase() + feat.slice(1)}.</div></div>`).join('');
+$('weekly').innerHTML = WEEKLY.map(([n, d]) => `<div class="row" style="--rc:var(--red)"><div><b>${n}</b><small>★ 1 + Gilded Crate + 300 ●</small></div><p>${d}</p></div>`).join('');
+
+$('tally').innerHTML = ORDER.map(t => `<div style="border-color:${COL[t]}"><b>${ITEMS.filter(i => i.tier === t).length}</b><span>${TIERS[t].name}${PRICE[t] ? ` · ● ${PRICE[t].toLocaleString()} in the shop` : ''}</span></div>`).join('');
+
+// ---------------- the daily shop: four items picked from the player's id and the date ----------------
+const hash = str => { let h = 2166136261; for (const c of str) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+const rng = seed => () => { seed = (seed + 0x6d2b79f5) >>> 0; let t = seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+// keep: items already bought today stay in their slots; reroll n draws the other slots afresh (the same for that player, day and reroll)
+function dailyShop(playerId, day, owned, keep = [], n = 0) {
+  const r = rng(hash(`${playerId}/${day}${n ? '/reroll' + n : ''}`)), picked = [];
+  for (const [slot, odds] of SLOTS.entries()) {
+    if (keep[slot]) { picked.push(keep[slot]); continue; }
+    // roll the rarity, then fall back to the next rarity down (or up) when nothing of it is left to offer
+    let x = r() * 100, tier = 'common';
+    for (const t of ['epic', 'rare', 'common']) { if ((x -= odds[t] || 0) < 0) { tier = t; break; } }
+    const left = t => ITEMS.filter(i => i.tier === t && !owned.has(i.id) && !picked.includes(i) && !keep.includes(i));
+    const tries = tier === 'epic' ? ['epic', 'rare', 'common'] : tier === 'rare' ? ['rare', 'epic', 'common'] : ['common', 'rare', 'epic'];
+    const t = tries.find(k => left(k).length && (odds[k] || k !== 'common'));
+    if (!t) { picked.push(null); continue; }
+    const pool = left(t); picked.push(pool[Math.floor(r() * pool.length)]);
+  }
+  return picked;
+}
+const REROLL = [100, 200];   // coins for the day's first and second reroll; no third
+const PLAYERS = ['Kai', 'Ro', 'Mika', 'Sol'];   // sample players, to show everyone's shop differs
+const dayName = d => { const t = new Date(); t.setDate(t.getDate() + d); return t.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }); };
+let who = PLAYERS[0], dayOff = 0; const bought = new Set(), shops = {};   // shops: each day's four, fixed once seen
+function paintShop() {
+  $('who').innerHTML = PLAYERS.map(n => `<button class="alt${n === who ? ' on' : ''}" data-who="${n}">${n}</button>`).join('');
+  $('dayName').textContent = dayOff ? dayName(dayOff) : `Today, ${dayName(0)}`;
+  const day = dayName(dayOff), key = `${who}/${day}`;
+  const sh = shops[key] || (shops[key] = { offers: dailyShop(who, day, who === PLAYERS[0] ? S.owned : new Set()), n: 0 }), offers = sh.offers;
+  const cost = REROLL[sh.n], anyLeft = offers.some(i => i && !bought.has(`${key}/${i.id}`));
+  $('reroll').disabled = cost == null || !anyLeft || S.coins < cost;
+  $('reroll').textContent = cost == null ? 'No rerolls left today' : `Reroll ● ${cost}`;
+  $('rerollLeft').textContent = `${REROLL.length - sh.n} of ${REROLL.length} rerolls left today`;
+  $('shopRow').innerHTML = offers.filter(Boolean).map(i => {
+    const k = `${who}/${day}/${i.id}`, sold = bought.has(k);
+    return `<div class="offer${sold ? ' sold' : ''}" style="--rc:${COL[i.tier]}"><span class="rar">${TIERS[i.tier].name}</span>${iconOf(i)}<b>${i.name}</b><span class="k">${CATS[i.cat].name}</span><p>${i.look}</p>
+      <button data-buy="${k}" data-id="${i.id}" data-price="${PRICE[i.tier]}" ${sold || S.coins < PRICE[i.tier] ? 'disabled' : ''}>${sold ? 'Bought' : `Buy ● ${PRICE[i.tier].toLocaleString()}`}</button></div>`;
+  }).join('');
+  $('shopNote').textContent = who === PLAYERS[0] ? 'Buying uses the demo wallet at the top of the page, and skips items you already own from crates there.' : `This is ${who}'s shop for the same day: different items. Buying uses the demo wallet at the top of the page.`;
+}
+$('who').addEventListener('click', e => { const b = e.target.closest('[data-who]'); if (b) { who = b.dataset.who; paintShop(); } });
+$('reroll').onclick = () => {
+  const day = dayName(dayOff), key = `${who}/${day}`, sh = shops[key], cost = REROLL[sh.n];
+  if (cost == null || S.coins < cost) return;
+  S.coins -= cost; sh.n++;
+  const keep = sh.offers.map(i => i && bought.has(`${key}/${i.id}`) ? i : null);   // bought items stay where they are
+  sh.offers = dailyShop(who, day, who === PLAYERS[0] ? S.owned : new Set(), keep, sh.n);
+  paint(); paintShop();
+};
+$('dayPrev').onclick = () => { dayOff--; paintShop(); }; $('dayNext').onclick = () => { dayOff++; paintShop(); };
+$('shopRow').addEventListener('click', e => {
+  const b = e.target.closest('[data-buy]'); if (!b || b.disabled) return;
+  S.coins -= +b.dataset.price; S.owned.add(b.dataset.id); bought.add(b.dataset.buy); paint(); paintShop();
+});
+
+// ---------------- the demo ----------------
+const S = { coins: 5000, stars: 40, gilded: 2, crate: 'ink', owned: new Set(), sinceE: 0, sinceL: 0 };
+let busy = false;
+function paint() {
+  if (typeof paintShop === 'function' && $('shopRow').children.length) setTimeout(paintShop);
+  $('coins').textContent = S.coins.toLocaleString(); $('stars').textContent = S.stars;
+  $('pe').textContent = PITY.epic - S.sinceE; $('peb').style.width = `${S.sinceE / PITY.epic * 100}%`;
+  $('pl').textContent = PITY.legendary - S.sinceL; $('plb').style.width = `${S.sinceL / PITY.legendary * 100}%`;
+  $('have').textContent = S.owned.size; $('total').textContent = ITEMS.length; $('hb').style.width = `${S.owned.size / ITEMS.length * 100}%`;
+  const C = CRATES[S.crate], can = n => C.cost.coins ? S.coins >= C.cost.coins * n : S.gilded + Math.floor(S.stars / C.cost.stars) >= n;
+  const price = n => C.cost.coins ? `● ${(C.cost.coins * n).toLocaleString()}` : S.gilded >= n ? `(${S.gilded} left)` : `★ ${(n - S.gilded) * C.cost.stars}`;
+  $('open1').disabled = busy || !can(1); $('open10').disabled = busy || !can(10);
+  $('open1').textContent = `Open ${price(1)}`; $('open10').textContent = `Open 10 ${price(10)}`;
+}
+function setCrate(id) {
+  S.crate = id; const C = CRATES[id], cr = $('crateSvg');
+  for (const k of ['c1', 'c1d', 'c2', 'band', 'bandd', 'sealc']) cr.style.setProperty('--' + k, C[k]);
+  $('hint').textContent = `${C.name}: press Open`;
+  document.querySelectorAll('.crb').forEach(b => b.classList.toggle('on', b.dataset.crate === id));
+  paint();
+}
+function roll() {
+  const O = CRATES[S.crate].odds; let tier;
+  if (S.sinceL >= PITY.legendary - 1) tier = 'legendary';
+  else if (S.sinceE >= PITY.epic - 1) tier = Math.random() * (O.epic + O.legendary) < O.legendary ? 'legendary' : 'epic';
+  else { let x = Math.random() * 100; for (const t of ['legendary', 'epic', 'rare', 'common']) { if ((x -= O[t]) < 0) { tier = t; break; } } tier = tier || 'rare'; }
+  S.sinceE = tier === 'epic' || tier === 'legendary' ? 0 : S.sinceE + 1;
+  S.sinceL = tier === 'legendary' ? 0 : S.sinceL + 1;
+  const pool = ITEMS.filter(i => i.tier === tier), it = pool[Math.floor(Math.random() * pool.length)];
+  const dupe = S.owned.has(it.id); S.owned.add(it.id); if (dupe) S.coins += TIERS[tier].dupe;
+  return { it, dupe };
+}
+const pay = n => { const C = CRATES[S.crate]; if (C.cost.coins) S.coins -= C.cost.coins * n; else { const own = Math.min(n, S.gilded); S.gilded -= own; S.stars -= (n - own) * C.cost.stars; } };   // crates you have first, then stars
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ink splash particles
+const cv = $('fx'), cx = cv.getContext('2d'); let parts = [];
+function fitCanvas() { const r = cv.getBoundingClientRect(); cv.width = r.width * devicePixelRatio; cv.height = r.height * devicePixelRatio; cx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); }
+const ro = new ResizeObserver(fitCanvas); ro.observe(cv);
+function splash(color, n = 70, power = 1) {
+  if (calm) return;
+  const r = cv.getBoundingClientRect(), f = document.querySelector('.fit').getBoundingClientRect(), x = f.left - r.left + f.width / 2, y = f.top - r.top + f.height * 0.42, k = Math.min(1, r.width / 640);
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, s = (3 + Math.random() * 9) * power * (0.6 + 0.4 * k);
+    parts.push({ x, y, px: x, py: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.8 - 4, r: (1.5 + Math.random() ** 2 * 7) * (0.7 + 0.3 * k), c: Math.random() < 0.55 ? '#0d0c0b' : color, life: 1 });
+  }
+}
+(function tick() {
+  const r = cv.getBoundingClientRect(); cx.clearRect(0, 0, r.width, r.height);
+  for (const p of parts) {
+    p.px = p.x; p.py = p.y; p.vx *= 0.95; p.vy = p.vy * 0.95 + 0.32; p.x += p.vx; p.y += p.vy; p.life -= 0.014;
+    // a drop: a tapered streak back along its path, and a round head
+    cx.globalAlpha = Math.max(0, Math.min(1, p.life * 1.6)); cx.strokeStyle = cx.fillStyle = p.c; cx.lineCap = 'round';
+    cx.lineWidth = p.r * 1.1; cx.beginPath(); cx.moveTo(p.x - p.vx * 1.6, p.y - p.vy * 1.6); cx.lineTo(p.x, p.y); cx.stroke();
+    cx.beginPath(); cx.arc(p.x, p.y, p.r * 0.75, 0, Math.PI * 2); cx.fill();
+  }
+  cx.globalAlpha = 1; parts = parts.filter(p => p.life > 0);
+  requestAnimationFrame(tick);
+})();
+const A = (id, kf, o) => $(id).animate(kf, { fill: 'forwards', easing: 'ease-out', ...o });
+let idle = null;
+function float() {   // at rest: the crate bobs and its shadow breathes with it
+  if (calm) return;
+  idle = [A('crateG', [{ transform: 'translateY(0)' }, { transform: 'translateY(-7px)' }, { transform: 'translateY(0)' }], { duration: 2600, iterations: Infinity, easing: 'ease-in-out' }),
+    A('shadow', [{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(.88)', opacity: .7 }, { transform: 'scale(1)', opacity: 1 }], { duration: 2600, iterations: Infinity, easing: 'ease-in-out' })];
+}
+async function shakes(times, final) {
+  idle?.forEach(a => a.cancel()); idle = null;
+  const glow = $('glow');
+  for (let k = 1; k <= 3; k++) {
+    // each shake harder and quicker; the last lets the rarity's light leak out of the lid
+    const d = 5 * k, n = 2 + k, kf = [{ transform: 'rotate(0) translateX(0)' }];
+    for (let i = 0; i < n; i++) kf.push({ transform: `rotate(${i % 2 ? d : -d}deg) translateX(${i % 2 ? 2 * k : -2 * k}px)` });
+    kf.push({ transform: 'rotate(0) translateX(0)' });
+    if (!calm) A('crateG', kf, { duration: 120 * n, easing: 'ease-in-out' });
+    if (k === 3) { $('crateSvg').style.setProperty('--lc', final); A('leak', [{ opacity: 0 }, { opacity: 1 }], { duration: 300 }); glow.style.setProperty('--glow', final); glow.style.opacity = 0.55; }
+    await wait(times[k - 1]);
+  }
+  if (!calm) { A('crateG', [{ transform: 'scale(1,1)' }, { transform: 'scale(1.07,.88)' }], { duration: 160, easing: 'ease-in' }); await wait(160); }
+}
+async function burst(col, big) {
+  $('stage').style.setProperty('--fc', col);
+  // the lid blows off, light flashes out, ink sprays, and the box sinks away
+  A('crateG', [{ transform: 'scale(1.07,.88)' }, { transform: 'scale(.97,1.06)' }, { transform: 'scale(1,1)' }], { duration: 260 });
+  A('lid', [{ transform: 'translate(0,0) rotate(0)', opacity: 1 }, { transform: 'translate(-30px,-105px) rotate(-26deg)', opacity: 1, offset: 0.5 }, { transform: 'translate(-60px,-150px) rotate(-50deg)', opacity: 0 }], { duration: 700, easing: 'cubic-bezier(.2,.7,.4,1)' });
+  A('leak', [{ opacity: 1 }, { opacity: 0 }], { duration: 250 });
+  A('flash', [{ transform: 'scale(.2)', opacity: 1 }, { transform: `scale(${big ? 9 : 6})`, opacity: 0 }], { duration: 520 });
+  A('ring', [{ transform: 'scale(.3)', opacity: .9 }, { transform: `scale(${big ? 7 : 5})`, opacity: 0 }], { duration: 600 });
+  splash(col, big ? 110 : 70, big ? 1.25 : 1);
+  await wait(260);
+  A('body', [{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(40px)', opacity: 0 }], { duration: 420, easing: 'ease-in' });
+  A('shadow', [{ opacity: 1 }, { opacity: 0 }], { duration: 420 });
+  $('glow').style.opacity = 0.35;
+  await wait(120);
+}
+async function openOne() {
+  if (busy) return; busy = true; pay(1); paint();
+  const res = roll(), tier = res.it.tier, col = COL[tier], T = TIERS[tier];
+  $('hint').textContent = 'Opening…';
+  await shakes(calm ? [80, 80, 80] : [520, 640, 900], col);
+  await burst(col, tier === 'legendary' || tier === 'epic');
+  if (tier === 'legendary') $('rays').style.opacity = 1;
+  const f = $('front');
+  f.style.setProperty('--rc', col);
+  f.innerHTML = `${res.dupe ? '' : '<div class="new">NEW</div>'}<div class="rar">${T.name}</div><div class="art">${iconOf(res.it)}</div><div class="nm">${res.it.name}</div><div class="ct">${CATS[res.it.cat].name}</div><div class="ds">${res.it.look}</div>${res.dupe ? `<div class="dupe">Duplicate: +${T.dupe} ●</div>` : ''}`;
+  const rv = $('reveal'), card = $('card'); card.classList.remove('flip'); rv.classList.remove('up'); void rv.offsetWidth; rv.classList.add('up');
+  await wait(tier === 'common' ? 450 : 750);
+  card.classList.add('flip'); if (tier !== 'common') setTimeout(() => splash(col, 40, 0.7), 300);
+  $('hint').textContent = `${T.name}: ${res.it.name}`;
+  done();
+}
+async function openTen() {
+  if (busy) return; busy = true; pay(10); paint();
+  const got = Array.from({ length: 10 }, roll).sort((a, b) => ORDER.indexOf(a.it.tier) - ORDER.indexOf(b.it.tier));
+  const best = got[9].it.tier; $('hint').textContent = 'Opening 10…';
+  await shakes(calm ? [80, 80, 80] : [420, 420, 520], COL[best]);
+  await burst(COL[best], true);
+  if (best === 'legendary') $('rays').style.opacity = 1;
+  const g = document.createElement('div'); g.className = 'grid'; g.id = 'grid'; $('stage').append(g);
+  g.innerHTML = got.map(r => `<div class="tile" style="--rc:${COL[r.it.tier]}">${iconOf(r.it)}<div><b>${r.it.name}</b><small>${TIERS[r.it.tier].name}</small><div class="small" style="color:#4a4845">${r.dupe ? `Dupe +${TIERS[r.it.tier].dupe} ●` : CATS[r.it.cat].name}</div></div></div>`).join('');
+  const tiles = [...g.children];
+  for (let i = 0; i < tiles.length; i++) { await wait(calm ? 0 : i === 9 ? 500 : 140); tiles[i].classList.add('in'); if (ORDER.indexOf(got[i].it.tier) >= 2) splash(COL[got[i].it.tier], 24, 0.6); }
+  $('hint').textContent = `Best: ${TIERS[best].name}, ${got[9].it.name}`;
+  done();
+}
+function done() { $('open1').hidden = $('open10').hidden = true; $('again').hidden = false; busy = false; paint(); $('again').focus({ preventScroll: true }); }
+function reset() {
+  for (const id of ['crateG', 'lid', 'body', 'leak', 'shadow', 'flash', 'ring']) $(id).getAnimations().forEach(a => a.cancel());
+  $('glow').style.opacity = 0; $('rays').style.opacity = 0; float();
+  $('reveal').classList.remove('up'); $('card').classList.remove('flip'); $('grid')?.remove();
+  $('open1').hidden = $('open10').hidden = false; $('again').hidden = true; $('hint').textContent = `${CRATES[S.crate].name}: press Open`; paint();
+}
+function showContents() {
+  const C = CRATES[S.crate], O = C.odds, tiers = ['legendary', 'epic', 'rare', 'common'].filter(t => O[t] > 0);
+  const each = t => (O[t] / ITEMS.filter(i => i.tier === t).length).toFixed(2);
+  $('sheet').innerHTML = `<button class="alt" id="cClose" style="float:right">Close</button><h2>${C.name}: what's inside</h2>
+    <p class="small">Every item is a look, a sound or a name. Nothing changes how fast you go. Odds are per crate.</p>${oddsBar(O)}
+    ${tiers.map(t => `<div class="tier" style="--rc:${COL[t]}"><h4><i></i>${TIERS[t].name}<span>${O[t]}% · each ${each(t)}% · duplicate ${TIERS[t].dupe} ●</span></h4>
+      <div class="its">${ITEMS.filter(i => i.tier === t).map(i => `<div class="it ${S.owned.has(i.id) ? 'have' : ''}" style="--rc:${COL[t]}">${iconOf(i)}<div><b>${i.name}</b><em>${CATS[i.cat].name}: ${i.look}</em></div></div>`).join('')}</div></div>`).join('')}
+    <p class="small" style="margin-top:14px"><b>Pity:</b> an Epic or better at least every ${PITY.epic} crates, a Legendary at least every ${PITY.legendary}. <b>Earned only:</b> crates are never sold for real money.</p>`;
+  $('panel').classList.add('show'); $('cClose').focus();
+  $('cClose').onclick = () => $('panel').classList.remove('show');
+}
+document.querySelectorAll('.crb').forEach(b => b.addEventListener('click', () => { if (!busy) { reset(); setCrate(b.dataset.crate); } }));
+$('open1').onclick = openOne; $('open10').onclick = openTen; $('again').onclick = reset; $('contentsBtn').onclick = showContents;
+$('panel').addEventListener('click', e => { if (e.target.id === 'panel') $('panel').classList.remove('show'); });
+addEventListener('keydown', e => { if (e.key === 'Escape') $('panel').classList.remove('show'); });
+$('topUp').onclick = () => { S.coins += 4000; S.gilded += 10; paint(); };
+addEventListener('claude:export', e => e.detail.setRows('#itemList', ITEMS.map(i => ({ Item: i.name, Kind: CATS[i.cat].name, Rarity: TIERS[i.tier].name, 'In game': i.look }))));
+setCrate('ink');
+paintShop();
+float();
+}
+</script>
+</body>
+</html>

@@ -2,10 +2,10 @@ import { LOOK } from '../theme.js';
 // Sound effects, all synthesized and randomised: blade swishes, layered hits with a punchy body thump,
 // whooshes for movement. Hits briefly duck the music so they cut through.
 export function createAudio() {
-  let ctx = null, focusGate = null, away = false, master = null, sfxBus = null, musicBus = null, musicDuck = null, noise = null, windF = null, windG = null, lastNoInk = 0;
+  let lastErr = null, ctx = null, focusGate = null, away = false, master = null, sfxBus = null, musicBus = null, musicDuck = null, noise = null, windF = null, windG = null, lastNoInk = 0;
   const vol = { master: 0.8, sfx: 0.9, music: 0.7 };
   let sfxScale = 1, sfxMake = null;   // Cadence turns the effects down so the song comes through
-  const SFX_MAKE = LOOK.sfx === 'grass' ? 1.8 : 1.5;   // leaves and twigs are softer than ink: lifted to match
+  const SFX_MAKE = LOOK.sfx === 'grass' ? 2.1 : 1.8;   // leaves and twigs are softer than ink: lifted to match
   const listeners = [];
   function applyVolumes() {
     if (!ctx) return;
@@ -28,7 +28,17 @@ export function createAudio() {
         const sfxComp = ctx.createDynamicsCompressor();
         sfxComp.threshold.value = -16; sfxComp.knee.value = 4; sfxComp.ratio.value = 6; sfxComp.attack.value = 0.002; sfxComp.release.value = 0.12;
         sfxMake = ctx.createGain(); sfxMake.gain.value = SFX_MAKE * sfxScale;
-        sfxBus = ctx.createGain(); sfxBus.connect(sfxComp).connect(sfxMake).connect(master);
+        // body and bite: a low shelf for weight, a presence lift so hits cut, into the compressor
+        const lowS = ctx.createBiquadFilter(); lowS.type = 'lowshelf'; lowS.frequency.value = 110; lowS.gain.value = 4;
+        const pres = ctx.createBiquadFilter(); pres.type = 'peaking'; pres.frequency.value = 3200; pres.Q.value = 0.9; pres.gain.value = 3;
+        sfxBus = ctx.createGain(); sfxBus.connect(lowS).connect(pres).connect(sfxComp).connect(sfxMake).connect(master);
+        // a short room, so sounds happen somewhere instead of in your head: a stereo impulse of decaying noise
+        const len = Math.floor(ctx.sampleRate * 1.1), ir = ctx.createBuffer(2, len, ctx.sampleRate);
+        for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) { const x = i / len; d[i] = (Math.random() * 2 - 1) * Math.pow(1 - x, 3.2) * (i < 90 ? i / 90 : 1); } }
+        const verb = ctx.createConvolver(); verb.buffer = ir;
+        const verbHp = ctx.createBiquadFilter(); verbHp.type = 'highpass'; verbHp.frequency.value = 260;
+        const verbG = ctx.createGain(); verbG.gain.value = 0.2;
+        pres.connect(verbHp).connect(verb).connect(verbG).connect(sfxMake);
         musicDuck = ctx.createGain(); musicDuck.connect(master);
         musicBus = ctx.createGain(); musicBus.connect(musicDuck);
         applyVolumes();
@@ -152,6 +162,7 @@ export function createAudio() {
     KILLS[i]();
     thump(R(85, 100), 32, 0.3, 0.75 * big);            // sub boom that you feel
     thump(R(150, 175), 70, 0.07, 0.4 * big, 0.002);     // tight punch on top of it
+    for (let k = 0; k < 6; k++) crunchBurst(R(1800, 4200), R(0.012, 0.025), R(0.15, 0.35), R(0.07, 0.3), 3);   // bits of ink and debris landing after
     duck(0.55, 0.3);
   }
 
@@ -326,6 +337,87 @@ export function createAudio() {
     });
   }
 
+  // ---------- realistic building blocks for the Mythic sounds ----------
+  /** a growl or roar: a buzzy voice (saws, wobbling) through two vocal formants, with breath and grit */
+  function roar(f0, f1, dur, vol, delay = 0) {
+    const t = ctx.currentTime + delay, g = ctx.createGain(), mix = ctx.createGain();
+    for (const [fc, q, v] of [[R(550, 700), 5, 1], [R(1100, 1400), 6, 0.6], [R(2400, 2800), 8, 0.25]]) { const b = ctx.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = fc; b.Q.value = q; const bg = ctx.createGain(); bg.gain.value = v; mix.connect(b).connect(bg).connect(g); }
+    for (const det of [1, 1.013, 0.497]) {
+      const o = ctx.createOscillator(), lfo = ctx.createOscillator(), lg = ctx.createGain(); o.type = 'sawtooth';
+      o.frequency.setValueAtTime(f0 * det, t); o.frequency.linearRampToValueAtTime(f0 * 1.25 * det, t + dur * 0.3); o.frequency.exponentialRampToValueAtTime(f1 * det, t + dur);
+      lfo.frequency.value = R(18, 30); lg.gain.value = f0 * 0.08; lfo.connect(lg).connect(o.frequency);
+      o.connect(mix); o.start(t); o.stop(t + dur + 0.05); lfo.start(t); lfo.stop(t + dur + 0.05);
+    }
+    const n = ctx.createBufferSource(), nf = ctx.createBiquadFilter(), ng = ctx.createGain(); n.buffer = noise; nf.type = 'bandpass'; nf.frequency.value = 900; nf.Q.value = 0.8; ng.gain.value = 0.5; n.connect(nf).connect(ng).connect(mix); n.start(t, Math.random()); n.stop(t + dur + 0.05);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.08, dur * 0.2)); g.gain.setTargetAtTime(vol * 0.7, t + dur * 0.4, dur * 0.2); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    g.connect(grit()); g.connect(sfxBus);
+  }
+  /** thunder: a sharp broadband crack, then a low rumble that rolls in uneven waves */
+  function thunder(vol, dur, delay = 0) {
+    sweep('highpass', 3000, 1200, 0.06, vol * 3, 0.7, delay, true, 0.02, 1); click(vol, 900, delay); thump(70, 28, 0.5, vol * 0.8, delay);
+    const t = ctx.currentTime + delay + 0.04, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = noise; s.loop = true; s.playbackRate.value = 0.5; f.type = 'lowpass'; f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(140, t + dur);
+    g.gain.setValueAtTime(0.0001, t); let tt = t; g.gain.exponentialRampToValueAtTime(vol * 1.4, t + 0.05);
+    while (tt < t + dur) { tt += R(0.08, 0.25); const k = 1 - (tt - t) / dur; g.gain.linearRampToValueAtTime(Math.max(0.0001, vol * k * R(0.4, 1.3)), tt); }
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.1);
+    s.connect(f).connect(g).connect(sfxBus); s.start(t); s.stop(t + dur + 0.2);
+  }
+  /** fire: a low breathy roar with crackles and pops scattered through it */
+  function fire(dur, vol, delay = 0, pops = 14) {
+    sweep('lowpass', 300, 1400, dur, vol * 2.4, 0.7, delay, false, 0.25, 1);
+    sweep('bandpass', 700, 2600, dur * 0.8, vol * 1.2, 0.9, delay, false, 0.3, 1);
+    for (let i = 0; i < pops; i++) { const d = delay + R(0, dur); crunchBurst(R(2500, 6500), R(0.006, 0.018), vol * R(0.8, 2), d, 4); if (Math.random() < 0.3) click(vol * 0.6, R(900, 1600), d); }
+  }
+  /** searing: a hot, hissing sizzle that flutters like fat on a pan, quick to start and gone fast */
+  function sizzle(dur, vol, delay = 0) {
+    const t = ctx.currentTime + delay, s = ctx.createBufferSource(), hp = ctx.createBiquadFilter(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = noise; s.playbackRate.value = R(0.9, 1.1); hp.type = 'highpass'; hp.frequency.value = 2200; bp.type = 'peaking'; bp.frequency.setValueAtTime(R(5500, 7000), t); bp.frequency.exponentialRampToValueAtTime(R(3500, 4500), t + dur); bp.gain.value = 9; bp.Q.value = 0.8;
+    const n = 48, c = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i / (n - 1); c[i] = vol * Math.min(1, x * 14) * Math.pow(1 - x, 1.6) * (0.55 + 0.45 * Math.random()); } c[n - 1] = 0;
+    g.gain.setValueAtTime(0, t); g.gain.setValueCurveAtTime(c, t, dur);
+    s.connect(hp).connect(bp).connect(g).connect(sfxBus); s.start(t, Math.random()); s.stop(t + dur + 0.02);
+    for (let i = 0; i < 6; i++) crunchBurst(R(3500, 7000), R(0.005, 0.012), vol * R(1, 2.5), delay + R(0, dur * 0.7), 4);   // spits
+  }
+  /** a glassy chime: a bell-like note with a shimmer above it */
+  function chime(f, vol, delay = 0, dur = 1.2) { for (const [m, v] of [[1, 1], [2.0, 0.35], [3.01, 0.2], [4.2, 0.1]]) tone('sine', f * m, f * m * 0.999, dur / Math.sqrt(m), vol * v, delay); }
+  /** a heavy, sucking implosion: air pulled in, then a sub drop */
+  function implode(vol, delay = 0) {
+    sweep('bandpass', 400, 3200, 0.3, vol * 2, 1.5, delay, false, 0.9, 1);
+    thump(110, 22, 0.7, vol * 1.2, delay + 0.28); tone('sine', 70, 26, 0.9, vol * 0.7, delay + 0.28); sweep('lowpass', 2000, 80, 0.6, vol * 1.6, 1, delay + 0.28, true, 0.02, 1);
+  }
+  const mythT = { kill: -9, hit: -9 };
+  const MYTH = {
+    'x-dragon': {
+      swing: () => { swoosh(R(300, 380), R(1100, 1300), R(350, 420), 0.24, 0.6, 1); roar(R(95, 115), 70, 0.35, 0.09); },
+      hit: () => { roar(R(110, 130), 75, 0.3, 0.12); click(0.7, R(1300, 1600), 0.07); thump(200, 70, 0.1, 0.9, 0.07); crunchBurst(R(900, 1300), 0.07, 1.0, 0.075, 0.9); crunchBurst(R(2200, 3000), 0.04, 0.7, 0.09, 1.5); },   // a growl, then the jaws crunch shut
+      kill: after => { if (!after) roar(R(90, 105), 60, 0.42, 0.15); thump(140, 50, 0.12, 0.8, 0.04); crunchBurst(R(900, 1200), 0.06, 0.9, 0.05, 0.9); chime(1175, 0.02, 0.12, 0.4); },
+      finish: () => { roar(80, 45, 2.2, 0.2); roar(120, 60, 1.6, 0.1, 0.2); for (const [k, v] of [[1, 0.22], [2.02, 0.1], [2.76, 0.07], [4.1, 0.04]]) tone('sine', 98 * k, 98 * k * 0.99, 3.2 / Math.sqrt(k), v); [784, 988, 1175, 1568].forEach((f, i) => chime(f, 0.035, 0.6 + i * 0.08)); },
+    },
+    'x-night': {
+      swing: () => { swoosh(R(1500, 1800), R(4500, 5500), R(2000, 2500), 0.22, 0.25, 2); chime(R(1700, 1800), 0.025, 0.02, 0.7); },
+      hit: () => { click(0.5, 2600); chime(1318.5, 0.06); chime(1975.5, 0.04, 0.03); sweep('highpass', 8000, 4000, 0.4, 0.12, 1, 0, false, 0.05, 1); },
+      kill: () => { [1318.5, 1760, 2093].forEach((f, i) => chime(f, 0.06, i * 0.06, 1.5)); tone('sine', 440, 440, 1.6, 0.05, 0, 0.3, 1.5); },
+      finish: () => { [659, 784, 880, 1047, 1175, 1319, 1568, 1760, 2093].forEach((f, i) => chime(f, 0.05, i * 0.09, 1.8)); tone('sine', 220, 220, 2.6, 0.07, 0, 0.3, 1.5); tone('sine', 329.6, 329.6, 2.6, 0.05, 0.1, 0.4, 1.5); },
+    },
+    'x-storm': {
+      swing: () => { swoosh(R(800, 1000), R(3500, 4500), R(1200, 1500), 0.16, 0.45, 1.6); crackle(0.14, 0.14); },
+      hit: () => { thunder(0.22, 0.6); crackle(0.2, 0.22); },
+      kill: () => thunder(0.32, 1.3),
+      finish: () => { for (const d of [0, 0.3, 0.62, 0.95]) thunder(0.3, 1.6, d); },
+    },
+    'x-ember': {
+      swing: () => { swoosh(R(250, 320), R(1000, 1200), R(300, 380), 0.24, 0.6, 0.9); sizzle(0.18, 0.12, 0.03); },
+      hit: () => { thump(130, 55, 0.1, 0.6); sizzle(0.26, 0.2); },   // the blade sears in
+      kill: after => { sweep('lowpass', 150, 2600, 0.12, 0.8, 0.7, 0, true, 0.1, 1); thump(100, 40, 0.18, 0.8); if (!after) sizzle(0.42, 0.26, 0.02); else sizzle(0.2, 0.14, 0.18); },   // a whump as it catches, then a searing hiss
+      finish: () => { sweep('lowpass', 120, 3000, 0.4, 1.0, 0.7, 0, true, 0.3, 1); fire(2.6, 0.13, 0, 70); },
+    },
+    'x-void': {
+      swing: () => { swoosh(R(250, 300), R(900, 1100), R(150, 200), 0.3, 0.55, 1); tone('sine', 220, 55, 0.3, 0.08); },
+      hit: () => { implode(0.16); },
+      kill: () => { implode(0.24); tone('sine', 190, 38, 0.6, 0.18, 0.28); },
+      finish: () => { tone('sine', 45, 420, 1.1, 0.12); sweep('bandpass', 200, 3000, 1.1, 0.5, 2, 0, false, 0.95, 1); implode(0.35, 0.9); hiss('lowpass', 2400, 60, 1.6, 0.14, 0.7, 1.2); },
+    },
+  };
+
   return {
     unlock,
     /** fn(ctx, musicBus) runs once the audio context exists */
@@ -344,9 +436,45 @@ export function createAudio() {
     setVolumes(v) { vol.master = v.masterVolume; vol.sfx = v.sfxVolume; vol.music = v.musicVolume; applyVolumes(); },
     /** for checking in the console: play every effect, return the ones that throw */
     selfTest() { if (!ctx) return ['no audio yet']; const bad = []; for (const k of Object.keys(SFX)) { try { SFX[k](); } catch (e) { bad.push(`${k}: ${e.message}`); } }
-      for (const k of Object.keys(WEAPON_SFX)) for (const h of [false, true]) { try { WEAPON_SFX[k](h); } catch (e) { bad.push(`weapon ${k}: ${e.message}`); } } return bad; },
+      for (const k of Object.keys(WEAPON_SFX)) for (const h of [false, true]) { try { WEAPON_SFX[k](h); } catch (e) { bad.push(`weapon ${k}: ${e.message}`); } }
+      for (const [id, set] of Object.entries(MYTH)) for (const [kind, fn] of Object.entries(set)) { try { fn(); } catch (e) { bad.push(`mythic ${id} ${kind}: ${e.message}`); } } return bad; },
     /** a weapon's own sound layer: kind from movesets.js; hit = it connected */
     weapon(kind, hit) { if (!ctx || ctx.state !== 'running' || !WEAPON_SFX[kind]) return; try { WEAPON_SFX[kind](hit); } catch { /* ignore */ } },
-    play(name) { if (!ctx || ctx.state !== 'running' || !SFX[name]) return; try { SFX[name](); } catch { /* ignore */ } },
+    play(name) { if (!ctx || ctx.state !== 'running' || !SFX[name]) return; try { SFX[name](); } catch (err) { lastErr = String(err); } },
+    /** the last error a sound threw (sounds never break the game, but tests can see them) */
+    lastError: () => lastErr,
+    /** a Cadence hit in the equipped hit sound (cosmetics.js): id, grade ('perfect', 'great', 'good'), the combo so far */
+    playHit(id, grade, combo = 0) {
+      if (!ctx || ctx.state !== 'running') return;
+      const top = grade === 'perfect' || grade === 'great';
+      try {
+        if (id === 'woodblock') { xylo(top ? 1240 : 1050, 0, top ? 0.3 : 0.22); click(top ? 0.45 : 0.3, 4200); }
+        else if (id === 'drumskin') {   // a deep hand drum; a slap on top for Perfect
+          thump(R(118, 124), 62, 0.22, 0.9); tone('sine', 96, 70, 0.25, 0.25);
+          if (grade === 'perfect') hiss('bandpass', 2400, 1600, 0.06, 0.35, 1.4);
+        } else if (id === 'chimes') {   // a glass chime that climbs the scale with the combo
+          const SC = [0, 2, 4, 7, 9], st = combo % 15, f = 880 * Math.pow(2, (SC[st % 5] + 12 * Math.floor(st / 5)) / 12) / 2;
+          tone('sine', f, f, 0.9, top ? 0.2 : 0.14); tone('sine', f * 2.76, f * 2.76, 0.35, 0.05); tone('triangle', f * 5.4, f * 5.4, 0.12, 0.03);
+        } else SFX[top ? 'cadHit' : 'cadGood']();
+      } catch { /* ignore */ }
+    },
+    /** the Bell mastery: a struck bell on a hit */
+    /** a Mythic set's own sound: kind 'kill' on every kill, 'finish' for its finisher at the gate */
+    /**
+     * each Mythic's own sounds. kind: 'swing' (a miss), 'hit' (the blade connects), 'kill', 'finish' (crossing the line).
+     * Built from realistic parts: a formant-filtered roar, a thunder crack and rolling rumble, the roar and crackle
+     * of fire, glassy chimes and a collapsing sub, all through the room.
+     */
+    mythic(id, kind = 'kill') {
+      if (!ctx || ctx.state !== 'running') return;
+      // fast chains: a kill hard on the heels of the last one plays the short hit instead, and hits don't stack
+      // a kill that lands with a hit (the usual case) only adds its own tail, so the two don't stack up
+      const now = ctx.currentTime, afterHit = now - mythT.hit < 0.2;
+      if (kind === 'kill' && now - mythT.kill < 0.45) { if (afterHit) return; kind = 'hit'; }
+      if (kind === 'hit' && now - mythT.hit < 0.12) return;
+      if (kind === 'kill' || kind === 'hit') mythT[kind] = now;
+      try { (MYTH[id]?.[kind] || MYTH[id]?.kill)?.(afterHit); } catch (err) { lastErr = String(err); }
+    },
+    bell() { if (!ctx || ctx.state !== 'running') return; try { for (const [k, v] of [[1, 0.2], [2.4, 0.09], [3.9, 0.05], [5.4, 0.03]]) tone('sine', 392 * k, 392 * k * 0.998, 1.4 / Math.sqrt(k), v); click(0.3, 2600); } catch { /* ignore */ } },
   };
 }

@@ -1,0 +1,138 @@
+// Cosmetic items: looks, sounds and names only. Nothing here touches the sim, so no item makes anyone faster.
+// Each item belongs to one slot; the loadout holds at most one item per slot (or none: the game's usual look).
+// The catalogue is the same list the crate plan shows. Mastery finishes belong to one weapon each and are earned,
+// never found in crates or sold.
+
+export const TIERS = ['common', 'rare', 'epic', 'legendary'];
+export const SLOTS = {
+  finish: { name: 'Weapon finish', when: 'On your weapons, in your hands, in every mode.' },
+  burst: { name: 'Kill burst', when: 'What an enemy bursts into when you kill it.' },
+  trail: { name: 'Speed trail', when: 'Shows when you move fast.' },
+  ghost: { name: 'Ghost skin', when: 'How your replay looks to anyone racing or watching it.' },
+  title: { name: 'Board title', when: 'Beside your name on the leaderboards.' },
+  sound: { name: 'Cadence hit sound', when: 'Plays on every hit in Cadence, in place of the usual one.' },
+  gate: { name: 'Gate style', when: 'Changes the finish gate on every stage and puzzle.' },
+};
+
+export const ITEMS = [
+  ['graphite', 'finish', 'common', 'Graphite', 'Matte pencil grey with soft edges; each swing leaves a faint smudge of graphite dust.'],
+  ['newsprint', 'finish', 'common', 'Newsprint', 'Halftone dots and narrow columns of tiny type wrap the weapon, and the type scrolls slowly along it.'],
+  ['chalk', 'finish', 'common', 'Chalk', 'Dusty white; every swing leaves a puff of chalk in the air for half a second.'],
+  ['woodcut', 'finish', 'rare', 'Woodcut', 'Carved grooves and wood grain like a printing block; a hit stamps the pattern onto the enemy just before it bursts.'],
+  ['blueprint', 'finish', 'rare', 'Blueprint', 'Cyan with white measure lines and a part number on the grip; inspecting it draws dimension arrows round it.'],
+  ['indigo', 'finish', 'rare', 'Indigo Wash', 'Watercolour that bleeds darker toward the edge, and runs a little at full speed.'],
+  ['goldleaf', 'finish', 'epic', 'Gold Leaf', 'Hammered gold over black ink, worn away at the grip; kills flick off tiny flakes of gold.'],
+  ['stained', 'finish', 'epic', 'Stained Glass', 'Panes of colour in lead lines; the sky shines through them, and the light slides across as you turn.'],
+  ['living', 'finish', 'legendary', 'Living Ink', 'The weapon never dries: ink runs down it and drips as you run, and every swing flings a thin arc of ink that clings to walls for a few seconds.'],
+  ['tornpaper', 'burst', 'common', 'Torn Paper', 'The enemy rips in two like a page and the halves see-saw down.'],
+  ['inkdots', 'burst', 'common', 'Ink Dots', 'A clean ring of round drops flies out, in place of the splash.'],
+  ['cranes', 'burst', 'rare', 'Paper Cranes', 'Three to five folded cranes flap off the way you were heading.'],
+  ['punch', 'burst', 'rare', 'Hole Punch', 'A burst of punched paper circles in your accent colour, which flutter as they fall.'],
+  ['petals', 'burst', 'epic', 'Petal Storm', 'Petals in your accent colour, swept along with your speed, so a fast chain leaves a river of them behind you.'],
+  ['shatter', 'burst', 'epic', 'Shatter', 'The enemy cracks like a window and falls in shards that catch the light.'],
+  ['stroke', 'burst', 'legendary', 'Final Stroke', 'One huge brush stroke slashes across the sky where the enemy was and fades over a second; a fast chain of kills overlaps into calligraphy.'],
+  ['hatching', 'trail', 'common', 'Hatching', 'Pencil cross-hatching gathers at the edges of the screen as you speed up.'],
+  ['wake', 'trail', 'rare', 'Brush Wake', 'Dry-brush streaks peel off behind you, thickest on a Dash.'],
+  ['comet', 'trail', 'epic', 'Comet Ink', 'A tail of ink hangs in the air behind you for a second; a Dash splatters it.'],
+  ['ribbon', 'trail', 'legendary', 'Star Ribbon', 'A ribbon of tiny stars traces your exact path and twinkles out a few seconds later.'],
+  ['outline', 'ghost', 'common', 'Outline', 'Just a fine line figure where you are.'],
+  ['cutout', 'ghost', 'rare', 'Paper Cutout', 'A flat paper you, slightly crooked, that flaps as it turns.'],
+  ['origami', 'ghost', 'epic', 'Origami', 'A folded figure that refolds itself into a crane at every jump and back on landing.'],
+  ['puppet', 'ghost', 'legendary', 'Shadow Puppet', 'A jointed black silhouette on sticks, lit from behind with a warm glow.'],
+  ['t-corner', 'title', 'common', 'Corner Cutter', 'In plain ink beside your name.'],
+  ['t-offbeat', 'title', 'common', 'Off-Beat', 'In plain ink beside your name.'],
+  ['t-gate', 'title', 'rare', 'Gatecrasher', 'In blue beside your name.'],
+  ['t-thief', 'title', 'epic', 'Ink Thief', 'In red, with a small drip under the last letter.'],
+  ['t-last', 'title', 'legendary', 'The Last Line', 'In gold, with a slow shine that runs across it.'],
+  ['woodblock', 'sound', 'common', 'Woodblock', 'A dry, bright tock on every hit.'],
+  ['drumskin', 'sound', 'rare', 'Drumskin', 'A deep hand drum, with a slap for Perfect.'],
+  ['chimes', 'sound', 'epic', 'Glass Chimes', 'Each hit rings a chime that climbs the scale as your combo grows.'],
+  ['g-ribbon', 'gate', 'rare', 'Finish Ribbon', 'A ribbon across the gate that snaps as you run through; the ends flutter.'],
+  ['g-press', 'gate', 'legendary', 'Printing Press', 'The gate stamps your time onto the page as you cross, and the stamp stays on your results card.'],
+].map(([id, slot, tier, name, look]) => ({ id, slot, tier, name, look }));
+
+/** mastery finishes: one per weapon, earned with it (Ace 12 stages holding it, plus its feat) */
+export const MASTERY = [
+  ['m-blade', 'blade', 'Inkwell Edge', 'The blade becomes a sheet of flowing ink with your accent colour running down the fuller; every kill flicks a small brush flourish in the air.', '1,500 kills with it'],
+  ['m-claws', 'claws', 'Raptor Script', 'Each hit leaves three thin ink claw lines in the air for a moment.', '150 times: three kills within one second'],
+  ['m-scythe', 'scythe', 'Crescent', 'The crescent glows softly pale, and each swing leaves a short moon-white arc.', '600 kills while in the air'],
+  ['m-karambit', 'karambit', 'Coil', 'The finger ring spins when idle, and the hook draws a spiral of ink on every cut.', '300 kills straight off a hook'],
+  ['m-lightblade', 'lightblade', 'Prism', 'The blade splits light into a thin rainbow edge in shades of your accent colour.', 'Reach top style rank 60 times'],
+  ['m-kunai', 'kunai', 'Paper Plane', 'Kills leave a little folded dart spinning away.', '1,000 kills with it'],
+  ['m-fists', 'fists', 'Iron Ink', 'The wraps turn into bands of ink-black iron, and every kill sends a small ripple through the air.', '600 slam kills'],
+  ['m-mace', 'mace', 'Bell', 'The head rings like a bell on every hit, and the ring shows as a ripple.', '1,000 kills with it'],
+  ['m-bat', 'bat', 'Home Run', 'Chalk-white tape and stitched seams; a deflect leaves a streak like a ball leaving the park.', '300 deflect kills'],
+].map(([id, weapon, name, look, feat]) => ({ id, slot: 'mastery', tier: 'mastery', weapon, name, look, feat }));
+
+/** Mythic: five secret sets, never listed, priced or shown anywhere until someone owns one. Each one is a whole
+ *  matching look (finish + kill burst + speed trail + an animated title) and wears over those slots while equipped.
+ *  They only ever come as a hidden extra on top of a crate's normal drop (rollMythicBonus). */
+export const MYTHIC = [
+  ['x-dragon', 'Ink Dragon', 'Black lacquer with gold scales, and a shimmer of gold that ripples down the blade. Kills release a brush-drawn dragon that coils out of the enemy and climbs into the sky. At speed, gold embers and scales swirl in your wake.'],
+  ['x-night', 'Night Sky', 'The weapon is a window onto deep space: stars and nebula drift inside it as you turn. Kills crush the enemy into a point of light that bursts into a constellation, with lines drawn between the stars. Your path leaves stardust and nebula clouds.'],
+  ['x-storm', 'Stormwriter', 'Slate-dark metal with lightning crawling through it. Kills call a bolt down from the sky onto the enemy, with a white flash and a scorch mark on the ground. At speed, sparks of lightning arc off you to the floor.'],
+  ['x-ember', 'Burning Page', 'Paper that is always burning: a glowing edge eats along the blade and the paper renews behind it. Kills burn the enemy away like a page held to a flame, with ash rising. Embers and little flames trail behind you.'],
+  ['x-void', 'Event Horizon', 'Darker than ink, with a bright ring of light swirling round it. Kills open a tiny black hole that drags the pieces in, collapses and throws out a shockwave. Your path drags dark wisps after you.'],
+].map(([id, name, look]) => ({ id, slot: 'mythic', tier: 'mythic', name, look }));
+
+/** the hidden chance, per crate opened, of a Mythic as an extra reward; never shown in the game */
+export const MYTHIC_CHANCE = { gilded: 0.001, ink: 0.0001 };
+/** roll the hidden Mythic extra for one crate: an id the player doesn't own yet, or null (also null once they own all five) */
+export function rollMythicBonus(crate, rng = Math.random, owned = new Set()) {
+  if (!(rng() < (MYTHIC_CHANCE[crate] || 0))) return null;
+  const left = MYTHIC.filter(m => !owned.has(m.id));
+  return left.length ? left[Math.floor(rng() * left.length)].id : null;
+}
+
+const BY_ID = new Map([...ITEMS, ...MASTERY, ...MYTHIC].map(i => [i.id, i]));
+export const itemById = id => BY_ID.get(id) || null;
+export const itemsIn = slot => ITEMS.filter(i => i.slot === slot);
+export const masteryFor = weapon => MASTERY.find(m => m.weapon === weapon) || null;
+
+const KEY = 'inkline.cosmetics';
+const EMPTY = () => ({ finish: null, burst: null, trail: null, ghost: null, title: null, sound: null, gate: null, mythic: null, mastery: {} });
+
+/** the equipped items, by slot (null = the usual look); anything unknown or in the wrong slot is dropped */
+export function loadCosmetics(storage) {
+  const L = EMPTY();
+  let raw = null;
+  try { raw = JSON.parse(storage?.getItem(KEY) || 'null'); } catch { raw = null; }
+  if (!raw || typeof raw !== 'object') return L;
+  for (const slot of Object.keys(SLOTS)) { const it = itemById(raw[slot]); if (it && it.slot === slot) L[slot] = it.id; }
+  { const m = itemById(raw.mythic); if (m && m.slot === 'mythic') L.mythic = m.id; }
+  for (const [w, id] of Object.entries(raw.mastery || {})) { const m = itemById(id); if (m && m.slot === 'mastery' && m.weapon === w) L.mastery[w] = id; }
+  return L;
+}
+export function saveCosmetics(L, storage) { try { storage?.setItem(KEY, JSON.stringify(L)); } catch { /* blocked */ } }
+
+/** equip item id (or clear the slot with equip(L, slot, null)); returns a new loadout */
+export function equip(L, idOrSlot, maybeNull) {
+  const next = { ...L, mastery: { ...L.mastery } };
+  if (maybeNull === null) { if (idOrSlot in SLOTS || idOrSlot === 'mythic') next[idOrSlot] = null; else delete next.mastery[idOrSlot]; return next; }
+  const it = itemById(idOrSlot);
+  if (!it) return next;
+  if (it.slot === 'mastery') next.mastery[it.weapon] = it.id; else next[it.slot] = it.id;
+  return next;
+}
+
+/** the finish a hand holding weapon shows: a Mythic wears over everything, then the weapon's mastery look, then the loadout's finish */
+export const finishFor = (L, weapon) => L.mythic || L.mastery?.[weapon] || L.finish || null;
+/** what actually plays, with a Mythic wearing over its slots: { burst, trail, title } */
+export const worn = L => ({ burst: L.mythic || L.burst, trail: L.mythic || L.trail, title: L.title || L.mythic || null });
+
+// ---------- what a player owns ----------
+const OWN = 'inkline.owned';
+/** the ids a player owns (a Set); unknown ids are dropped */
+export function loadOwned(storage) {
+  let raw = null; try { raw = JSON.parse(storage?.getItem(OWN) || '[]'); } catch { raw = []; }
+  return new Set((Array.isArray(raw) ? raw : []).filter(id => BY_ID.has(id)));
+}
+export function saveOwned(owned, storage) { try { storage?.setItem(OWN, JSON.stringify([...owned])); } catch { /* blocked */ } }
+/** every id in the game, Mythics included: what a tester owns */
+export const ALL_IDS = () => new Set(BY_ID.keys());
+
+/** the Collection tab: every crate item and mastery weapon, owned or not, but a Mythic only once it's owned */
+export function collection(owned) {
+  const row = it => ({ ...it, owned: owned.has(it.id) });
+  return [...ITEMS.map(row), ...MASTERY.map(row), ...MYTHIC.filter(m => owned.has(m.id)).map(row)];
+}

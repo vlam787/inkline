@@ -5,6 +5,7 @@ import { TUNE } from '../sim/config.js';
 import { GF, ghostAt, ghostFlags, ghostPath } from '../sim/ghost.js';
 import { accent } from '../accent.js';
 import { LOOK } from '../theme.js';
+import { craneMesh } from './itemfx.js';
 
 const GOLD = 0xc9a45c;
 const cGold = new THREE.Color(GOLD);
@@ -36,12 +37,63 @@ export function createGhostView(scene) {
   };
   const L = side(1), R = side(-1);
 
+  // ---------- skins (cosmetics.js): the same rig, dressed differently ----------
+  const body = []; root.traverse(m => { if (m.isMesh) { body.push(m); m.userData.base = m.material; } });
+  const skinBits = new THREE.Group(); root.add(skinBits);
+  let skin = null, skinMats = [], sticks = [], crane = null, glow = null, yawPrev = null, flap = 0;
+  const facet = col => new THREE.ShaderMaterial({   // folded paper: each face lit flat, so the folds show
+    uniforms: { col: { value: new THREE.Color(col) }, opacity: { value: 1 } }, transparent: true,
+    vertexShader: 'varying vec3 vV; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = mv.xyz; gl_Position = projectionMatrix * mv; }',
+    fragmentShader: 'uniform vec3 col; uniform float opacity; varying vec3 vV; void main(){ vec3 n = normalize(cross(dFdx(vV), dFdy(vV))); float d = 0.55 + 0.45 * abs(dot(n, normalize(vec3(0.4, 0.8, 0.5)))); gl_FragColor = vec4(col * d, opacity); }',
+  });
+  function hulls(colour, grow = 1.18) {   // an outline: a slightly bigger back-facing copy of every limb
+    const m = new THREE.MeshBasicMaterial({ color: colour, side: THREE.BackSide, transparent: true, fog: false });
+    for (const b of body) { const h = new THREE.Mesh(b.geometry, m); h.scale.setScalar(grow); h.userData.hull = true; b.add(h); }
+    return m;
+  }
+  function setSkin(id) {
+    skin = id; skinMats = [];
+    for (const b of body) { b.material = b.userData.base; for (const c of [...b.children]) if (c.userData.hull) b.remove(c); }
+    skinBits.clear(); for (const st of sticks) st.parent?.remove(st); sticks = []; crane = glow = null; root.scale.set(1, 1, 1); hips.rotation.z = 0;
+    const ink = LOOK.col.ink, paper = LOOK.col.white;
+    if (id === 'outline') {
+      // the body only writes depth, so just the rim of each limb's outline shows: a fine line figure
+      const hide = new THREE.MeshBasicMaterial({ colorWrite: false });
+      for (const b of body) { b.material = hide; b.renderOrder = 1; }
+      skinMats.push([hulls(accent.num, 1.12), 0.9]);
+    } else if (id === 'cutout') {
+      const m = new THREE.MeshBasicMaterial({ color: paper, transparent: true, fog: false });
+      for (const b of body) b.material = m;
+      skinMats.push([m, 1], [hulls(ink, 1.14), 1]);
+    } else if (id === 'origami') {
+      const m = facet(paper); for (const b of body) b.material = m;
+      skinMats.push([m, 1]);
+      const cm = facet(paper); crane = craneMesh(cm); crane.scale.setScalar(3.2); crane.position.y = 1.1; crane.visible = false; skinBits.add(crane);
+      skinMats.push([cm, 1]);
+    } else if (id === 'puppet') {
+      const m = new THREE.MeshBasicMaterial({ color: 0x050403, transparent: true, fog: false });
+      for (const b of body) b.material = m;
+      skinMats.push([m, 1]);
+      // the sticks it is worked on, from each hand and the head down out of sight
+      const stickM = new THREE.MeshBasicMaterial({ color: 0x2a1c10, transparent: true, fog: false });
+      for (const j of [L.hand, R.hand, head]) { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.6, 5), stickM); st.position.y = j === head ? -1.0 : -0.8; st.rotation.x = 0.35; j.add(st); sticks.push(st); }
+      skinMats.push([stickM, 1]);
+      // the lamp behind it
+      const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 4, 64, 64, 64);
+      gr.addColorStop(0, 'rgba(255,214,140,.95)'); gr.addColorStop(0.5, 'rgba(255,160,70,.45)'); gr.addColorStop(1, 'rgba(255,120,40,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+      glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, fog: false })); glow.scale.set(3.4, 3.4, 1); glow.position.y = 1.1; glow.renderOrder = -1;
+      skinBits.add(glow); skinMats.push([glow.material, 1]);
+    }
+  }
+
   // live pose values (radians), eased toward a target each frame so actions blend
   const KEYS = ['lean', 'twist', 'hipL', 'kneeL', 'hipR', 'kneeR', 'shLx', 'shLz', 'elL', 'shRx', 'shRz', 'elR', 'bob', 'roll'];
   const pose = Object.fromEntries(KEYS.map(k => [k, 0])), T = { ...pose };
 
   const pathMat = new THREE.LineDashedMaterial({ color: accent.num, dashSize: 0.6, gapSize: 0.9, transparent: true, opacity: 0.35, depthWrite: false, fog: false });
   let line = null, shown = null;
+  const trailSrc = { pos: null, vel: null, dash: false, on: false };
   let phase = 0, lastI = -1, slashT = 9, slashArm = 1, prevPos = null, prevE = 0, vy = 0, flipT = 9, bonusT = 9;
 
   function setPath(g) {
@@ -105,6 +157,8 @@ export function createGhostView(scene) {
   }
 
   return {
+    /** dress the runner in skin id (cosmetics.js ghost slot), or null for the usual look */
+    setSkin,
     /** on = the ghost setting; returns the point above its head for the time label, or null */
     update(world, camPos, dt, on = true) {
       const g = on ? world.ghost : null;
@@ -124,8 +178,8 @@ export function createGhostView(scene) {
       slashT += dt; flipT += dt; bonusT += dt;
       // speeds from the replayed motion
       const step = Math.max(dt, 1e-3);
-      let hs = 0;
-      if (prevPos) { hs = Math.hypot(p.x - prevPos.x, p.z - prevPos.z) / step; vy = damp(vy, (p.y - prevPos.y) / step, 20, dt); }
+      let hs = 0, gvx = 0, gvz = 0;
+      if (prevPos) { hs = Math.hypot(p.x - prevPos.x, p.z - prevPos.z) / step; gvx = (p.x - prevPos.x) / step; gvz = (p.z - prevPos.z) / step; vy = damp(vy, (p.y - prevPos.y) / step, 20, dt); }
       prevPos = { x: p.x, y: p.y, z: p.z };
       if (world.state === 'ready') hs = 0;
 
@@ -143,7 +197,32 @@ export function createGhostView(scene) {
       const gk = bonusT < 0.9 ? Math.max(0, 1 - bonusT / 0.9) : 0;
       mat.color.setHex(accent.num).lerp(cGold, gk);
       mat.opacity = (0.42 + 0.4 * gk) * Math.max(a, gk * 0.8); steel.opacity = 0.6 * a;
-      return { x: p.x, y: p.y + 1.3, z: p.z, done: p.done, bonusT };
+      if (skin) {
+        for (const [m, k] of skinMats) { if (m.uniforms) m.uniforms.opacity.value = k * a; else m.opacity = k * a; }
+        if (skin === 'cutout' || skin === 'puppet') {
+          // flat, a little crooked; turning flips it like a card, with a flap
+          let dy = yawPrev === null ? 0 : p.yaw - yawPrev; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); yawPrev = p.yaw;
+          flap = damp(flap, Math.max(-1, Math.min(1, dy / Math.max(dt, 1e-3) * 0.25)), 10, dt);
+          root.scale.set(1, 1, skin === 'cutout' ? 0.06 : 0.12); hips.rotation.z = skin === 'cutout' ? 0.07 : 0;
+          root.rotation.y += flap * 0.6;
+        }
+        if (crane) {   // folds into a crane in the air and back on landing
+          const air = !p.done && !(p.flags & GF.ground);
+          crane.userData.k = damp(crane.userData.k || 0, air ? 1 : 0, 12, dt);
+          const k = crane.userData.k; crane.visible = k > 0.05; crane.scale.setScalar(3.2 * k);
+          for (const b of body) b.visible = k < 0.95;
+          hips.scale.setScalar(1 - k * 0.9);
+          const f = Math.sin(performance.now() / 90) * 0.8; crane.userData.wings[0].rotation.z = f; crane.userData.wings[1].rotation.z = -f;
+        }
+        if (glow) {   // the lamp sits behind the figure, seen from wherever you are
+          const toCam = new THREE.Vector3(camPos.x - p.x, 0, camPos.z - p.z).normalize();
+          root.updateMatrixWorld(); glow.position.copy(root.worldToLocal(new THREE.Vector3(p.x - toCam.x * 0.8, p.y - TUNE.bodyHalf.y + 1.1, p.z - toCam.z * 0.8)));
+        }
+      }
+      // for the trail it leaves: where it is, how fast it moves, whether it is dashing
+      const gv = { x: gvx, z: gvz };
+      trailSrc.pos = { x: p.x, y: p.y, z: p.z }; trailSrc.vel = gv; trailSrc.dash = !!(p.flags & GF.dash); trailSrc.on = !p.done && world.state !== 'ready';
+      return { x: p.x, y: p.y + 1.3, z: p.z, done: p.done, bonusT, trail: trailSrc };
     },
   };
 }

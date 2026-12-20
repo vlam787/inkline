@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:search" content="INKLINE items preview: every cosmetic item and mastery weapon, recorded from the game">
+<title>INKLINE items preview</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ecebe7,#14130f);--card:light-dark(#f6f5f1,#1d1c18);--ink:light-dark(#0d0c0b,#f0eee8);--ink2:light-dark(#55524c,#b3afa6);--line:light-dark(#0d0c0b,#f0eee8);--red:#e0301e;
+  --common:#7c7972;--rare:#2f6fd6;--epic:#d8342a;--legendary:#c9a03c;--mastery:#7b4fc9}
+[data-theme=light]{color-scheme:light}[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 18px 60px}
+h1{font:800 clamp(30px,6vw,48px)/1.05 system-ui;margin:0 0 10px;letter-spacing:-.01em}h1 b{color:var(--red)}
+h2{font:800 26px/1.15 system-ui;margin:40px 0 6px}
+.lead{color:var(--ink2);max-width:720px;margin:0 0 6px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0 8px;position:sticky;top:0;background:var(--bg);padding:10px 0;z-index:5}
+.tabs button,.sw button,.pl{font:700 14px system-ui;border:2px solid var(--line);background:var(--card);color:var(--ink);padding:7px 12px;cursor:pointer;border-radius:0}
+.tabs button.on,.sw button.on{background:var(--ink);color:var(--bg)}
+.tabs button:focus-visible,.sw button:focus-visible,.pl:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:18px}
+.it{background:var(--card);border:2px solid var(--line);box-shadow:inset 0 0 0 4px var(--card),inset 0 0 0 7px var(--rc);padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.top b{font:800 20px/1.1 system-ui}
+.rar{font:700 12px system-ui;color:#fff;background:var(--rc);padding:2px 7px;text-transform:uppercase;letter-spacing:.04em}
+.kind{font:600 13px ui-monospace,monospace;color:var(--ink2)}
+.vid{position:relative;aspect-ratio:16/9;background:#000;border:2px solid var(--line);overflow:hidden}
+.vid video{width:100%;height:100%;object-fit:cover;display:block}
+.vid .tag{position:absolute;left:8px;top:8px;font:700 12px system-ui;background:rgba(13,12,11,.75);color:#fff;padding:2px 7px}
+.sw{display:flex;gap:6px}
+.sw button{padding:4px 10px;font-size:13px}
+.look{margin:0;font-size:15px}
+.how{margin:0;font-size:14px;color:var(--ink2)}
+.how b{color:var(--ink)}
+.feat{font:600 13px ui-monospace,monospace;color:var(--mastery)}
+.board{background:var(--card);border:2px solid var(--line);padding:6px 0;max-width:620px}
+.board li{display:flex;gap:12px;align-items:center;padding:8px 14px;border-top:1px solid color-mix(in srgb,var(--ink) 15%,transparent);list-style:none}
+.board li:first-child{border-top:0}.board ol{margin:0;padding:0}
+.board .pos{width:22px;font-weight:800}.board .who{flex:1;min-width:0}.board .tm{font:700 15px ui-monospace,monospace}
+.btitle{display:inline-block;margin-left:.5em;padding:0 .35em;font:700 .72em/1.5 system-ui;letter-spacing:.04em;text-transform:uppercase;vertical-align:middle;white-space:nowrap;border:1.5px solid currentColor;color:var(--ink)}
+.btitle.rare{color:#2f6fd6}
+.btitle.epic{color:var(--red);position:relative}
+.btitle.epic::after{content:'';position:absolute;right:.45em;bottom:-.45em;width:.28em;height:.5em;background:currentColor;border-radius:0 0 50% 50%/0 0 70% 70%}
+.btitle.legendary{color:#9a7420;border-color:#c9a45c;background:linear-gradient(100deg,#f6e7b8 0 40%,#fffaf0 48%,#f6e7b8 56% 100%) 0 0/300% 100%;animation:btshine 3.2s linear infinite}
+@keyframes btshine{from{background-position:150% 0}to{background-position:-150% 0}}
+.beat{display:flex;gap:6px;margin:4px 0}
+.beat i{flex:1;height:10px;background:color-mix(in srgb,var(--ink) 15%,transparent)}
+.beat i.on{background:var(--rc)}
+.pl{align-self:flex-start}
+.note{border-left:6px solid var(--red);padding:10px 14px;background:var(--card);max-width:760px;margin:14px 0}
+section[hidden]{display:none}
+@media(prefers-reduced-motion:reduce){.btitle.legendary{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>INKLINE <b>items</b>, in the game</h1>
+  <p class="lead">Every item and mastery weapon is now built into the game. Each clip below was recorded from the real game: a real leaderboard run replayed with the item on. Press <b>Without</b> to see the same moment with the usual look.</p>
+  <div class="note">Still to come on this page: the inventory with its Collection tab, and tester mode. Nothing here changes how fast you go. Items are looks, sounds and names only, and none of it reaches the leaderboard times.</div>
+  <div class="tabs" id="tabs" role="tablist"></div>
+  <div id="sections"></div>
+</div>
+<script>
+const COL = { common: 'var(--common)', rare: 'var(--rare)', epic: 'var(--epic)', legendary: 'var(--legendary)', mastery: 'var(--mastery)' };
+const TIER = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary', mastery: 'Mastery' };
+const SLOT = {
+  finish: ['Weapon finishes', 'What your weapons are made of. A finish covers whichever weapon you hold. Each is bold enough to read mid-run. A finish also tints your gloves and grips, colours your kill splashes, and leaves a thin streak of its own behind the tip of each swing; the usual swing smear and kill slash marks are left out so nothing covers it.'],
+  burst: ['Kill bursts', 'What an enemy bursts into when you kill it. With a burst on, the usual cut marks and splash are switched off, so the burst is the whole moment.'],
+  trail: ['Speed trails', 'What you leave behind at speed. It restyles your own speed lines, so you see it while running, and your ghost leaves it as a ribbon in the world for anyone racing you.'],
+  ghost: ['Ghost skins', 'How your replay runner looks to anyone racing or watching it.'],
+  title: ['Board titles', 'A tag beside your name on the leaderboards.'],
+  sound: ['Cadence hit sounds', 'Plays on every hit in Cadence, in place of the usual one.'],
+  gate: ['Gate styles', 'Changes the finish gate on every stage and puzzle.'],
+  mastery: ['Mastery weapons', 'One per weapon, never from a crate: Ace 12 stages holding the weapon, plus a long feat. Their effects are deliberately a step below a Legendary: smaller and shorter, a badge that you earned it.'],
+};
+// id, slot, tier, name, how it looks, how it works in the game
+const ITEMS = [
+  ['graphite', 'finish', 'common', 'Graphite', 'Polished dark graphite with broad bands of heavy pencil hatching and silver sheen; grey ink on every kill.', 'Dark grey metal with wide bands of hatching. Fast swings shed grey dust and leave a grey streak; dark grey gloves, silver grips.'],
+  ['newsprint', 'finish', 'common', 'Newsprint', 'Cream paper with a huge black headline, big halftone dots and heavy rules; cream gloves, black ink kills.', 'Bold black-on-cream print that creeps slowly along the blade. Black streak on swings; cream gloves, black grips.'],
+  ['chalk', 'finish', 'common', 'Chalk', 'Dark slate with thick white chalk loops, arrows and crosses; slate gloves, and kills splash white chalk.', 'A slate-dark blade covered in chalk marks. Every swing puffs chalk and leaves a white streak, and kills splash white.'],
+  ['woodcut', 'finish', 'rare', 'Woodcut', 'Pale carved wood with deep dark grain and wide V-grooves; brown ink kills that leave a woodcut print pressed into the floor.', 'Light wood with dark grain and carved grooves. On a kill, a ring-cut woodblock print presses into the floor and curls of wood shaving spin out.'],
+  ['blueprint', 'finish', 'rare', 'Blueprint', 'Bright drawing-office blue with a bold grid, big construction lines and a part number; white grips, blue ink kills.', 'Blue with white grid and construction lines. Inspect draws white dimension arrows along the weapon, with its length in millimetres.'],
+  ['indigo', 'finish', 'rare', 'Indigo Wash', 'White paper flooded with deep indigo blots that run; indigo gloves, and kills splash blue wash.', 'White and deep indigo, darker toward the cutting edge. At speed the wash runs and blue drips fall; kills splash blue.'],
+  ['goldleaf', 'finish', 'epic', 'Gold Leaf', 'Big bright sheets of hammered gold with black cracks and a strong shine; gold grips, and kills splash gold.', 'Bright hammered gold with a strong shine. Every kill throws gold flakes off the blade and splashes gold ink; gold grips.'],
+  ['stained', 'finish', 'epic', 'Stained Glass', 'A few big panes of bright glass in heavy lead, glowing; the light slides as you turn, and swings leave a rainbow streak.', 'Glowing panes that slide across the blade as you turn it, like light through glass. Swings leave a streak cycling through the colours.'],
+  ['living', 'finish', 'legendary', 'Living Ink', 'Wet, glossy black with fat runs of ink sliding down it; it drips as you run and every swing flings ink onto the wall ahead.', 'Glossy black that keeps flowing. Running drips ink from the blade; each swing flings an arc of ink onto the nearest wall ahead for about three seconds.'],
+  ['tornpaper', 'burst', 'common', 'Torn Paper', 'The enemy rips in two like a page and the halves see-saw down.', 'The enemy becomes a drawing on paper that tears down the middle; the two halves rock back and forth as they fall.'],
+  ['inkdots', 'burst', 'common', 'Ink Dots', 'A clean ring of round drops flies out, in place of the splash.', 'One neat ring of round drops, in place of the usual splash and floor splats.'],
+  ['cranes', 'burst', 'rare', 'Paper Cranes', 'Three to five folded cranes flap off the way you were heading.', 'Three to five folded paper cranes burst out and fly off in the direction you were moving, flapping as they climb.'],
+  ['punch', 'burst', 'rare', 'Hole Punch', 'A burst of punched paper circles in your accent colour, which flutter as they fall.', 'A pop of paper dots in your accent colour that drift and flutter slowly down.'],
+  ['petals', 'burst', 'epic', 'Petal Storm', 'Petals in your accent colour, swept along with your speed, so a fast chain leaves a river of them behind you.', 'Petals take on your speed when they burst, so a fast chain of kills leaves a stream of them along your route.'],
+  ['shatter', 'burst', 'epic', 'Shatter', 'The enemy turns to dark glass, cracks race over it, then it bursts into sharp shards that flash rainbow colours.', 'A web of cracks spreads across the enemy, then it blows apart into fast, dark glass shards. Each one flashes a colour of the spectrum as it turns toward you, then bounces and glints on the floor.'],
+  ['stroke', 'burst', 'legendary', 'Final Stroke', 'The enemy is blotted out with ink as a huge, thin brush slash whips across it, crossed by a second fast stroke. Ink flies off the tail and drips down.', 'A dry-brush slash over ten metres long is written across the sky in a tenth of a second, with a quick cross stroke. Ink flings off the tail and drips from the line. Kills within a second of each other carry the stroke on, so a chain writes a line of calligraphy.'],
+  ['hatching', 'trail', 'common', 'Hatching', 'Fine pencil hatching gathers softly at the very edges of the screen as you speed up.', 'Light pencil hatching fades in around the outer edge of your screen above about 12 m/s, settling in gently as you get faster.'],
+  ['wake', 'trail', 'rare', 'Brush Wake', 'Dry-brush streaks peel off behind you, thickest on a Dash.', 'Your speed lines become bundles of dry bristle strokes. In the world: two dry-brush ribbons either side of your line with an accent stroke between, and flecks flicked off to the sides, much bigger on a Dash.'],
+  ['comet', 'trail', 'epic', 'Comet Ink', 'A tail of ink hangs in the air behind you for a second; a Dash splatters it.', 'Your speed lines turn to wet ink with drops at the tips. In the world: a thick wet brush stroke with an accent core hangs along your line, dripping as it goes; a Dash bursts the whole tail into a spray.'],
+  ['ribbon', 'trail', 'legendary', 'Star Ribbon', 'A ribbon of tiny stars traces your exact path and twinkles out a few seconds later.', 'Your speed lines turn gold with stars at their tips. In the world: a gold ribbon follows your exact line with two white strands twisting round it and stars sparkling along it, fading after about three seconds.'],
+  ['outline', 'ghost', 'common', 'Outline', 'Just a fine line figure where you are.', 'The runner turns into just its outline in your accent colour: see-through, so it never blocks your view.'],
+  ['cutout', 'ghost', 'rare', 'Paper Cutout', 'A flat paper you, slightly crooked, that flaps as it turns.', 'A flat paper runner with an ink edge, a little crooked, that swings round like a card when it turns.'],
+  ['origami', 'ghost', 'epic', 'Origami', 'A folded figure that refolds itself into a crane at every jump and back on landing.', 'A folded paper runner. In the air it folds into a crane and flaps, then unfolds as it lands.'],
+  ['puppet', 'ghost', 'legendary', 'Shadow Puppet', 'A jointed black silhouette on sticks, lit from behind with a warm glow.', 'A flat black silhouette worked on sticks, with a warm lamp glowing behind it from wherever you watch.'],
+  ['t-corner', 'title', 'common', 'Corner Cutter', 'In plain ink beside your name.', ''],
+  ['t-offbeat', 'title', 'common', 'Off-Beat', 'In plain ink beside your name.', ''],
+  ['t-gate', 'title', 'rare', 'Gatecrasher', 'In blue beside your name.', ''],
+  ['t-thief', 'title', 'epic', 'Ink Thief', 'In red, with a small drip under the last letter.', ''],
+  ['t-last', 'title', 'legendary', 'The Last Line', 'In gold, with a slow shine that runs across it.', ''],
+  ['woodblock', 'sound', 'common', 'Woodblock', 'A dry, bright tock on every hit.', ''],
+  ['drumskin', 'sound', 'rare', 'Drumskin', 'A deep hand drum, with a slap for Perfect.', ''],
+  ['chimes', 'sound', 'epic', 'Glass Chimes', 'Each hit rings a chime that climbs the scale as your combo grows.', ''],
+  ['g-ribbon', 'gate', 'rare', 'Finish Ribbon', 'A ribbon across the gate that snaps as you run through; the ends flutter.', 'A white ribbon with ink edges and an accent stripe hangs across the gate. Crossing snaps it: the two ends swing out to the posts and flutter.'],
+  ['g-press', 'gate', 'legendary', 'Printing Press', 'The gate stamps your time onto the page as you cross, and the stamp stays on your results card.', 'A press head under the lintel slams down as you cross and lifts away, leaving your time stamped on the gate. The same stamp is pressed onto your results card.'],
+  ['m-blade', 'mastery', 'mastery', 'Inkwell Edge', 'The blade becomes a sheet of flowing ink with your accent colour running down the fuller; every kill flicks a small brush flourish in the air.', 'Ink Blade. Slowly flowing black with an accent stripe; each kill flicks a small accent flourish.', 'blade', '1,500 kills with it'],
+  ['m-claws', 'mastery', 'mastery', 'Raptor Script', 'Each hit leaves three thin ink claw lines in the air for a moment.', 'Claws. Dark metal with accent claw lines; each hit flashes three thin ink claw marks in front of you.', 'claws', '150 times: three kills within one second'],
+  ['m-scythe', 'mastery', 'mastery', 'Crescent', 'The crescent glows softly pale, and each swing leaves a short moon-white arc.', 'Mini Scythe. A softly glowing moon surface; swings leave a short white arc and a little moon dust.', 'scythe', '600 kills while in the air'],
+  ['m-karambit', 'mastery', 'mastery', 'Coil', 'The hook draws a spiral of ink on every cut.', 'Karambit. Black with an accent spiral; kills spin an ink spiral in the air.', 'karambit', '300 kills straight off a hook'],
+  ['m-lightblade', 'mastery', 'mastery', 'Prism', 'The blade splits light into a thin rainbow edge.', 'Light Blade. The blade glows in rainbow bands that slide as it turns.', 'lightblade', 'Reach top style rank 60 times'],
+  ['m-kunai', 'mastery', 'mastery', 'Paper Plane', 'Kills leave a little folded dart spinning away.', 'Kunai. Folded white paper; every kill sends a paper dart spinning off the way you were going.', 'kunai', '1,000 kills with it'],
+  ['m-fists', 'mastery', 'mastery', 'Iron Ink', 'The wraps turn into bands of ink-black iron, and every kill sends a small ripple through the air.', 'Bare Fists. Riveted ink-black iron with a blue shine; kills send a small ring rippling out.', 'fists', '600 slam kills'],
+  ['m-mace', 'mastery', 'mastery', 'Bell', 'The head rings like a bell on every hit, and the ring shows as a ripple.', 'Mace. Polished bell bronze; every kill strikes a bell note (in the game, not in these silent clips) and sends a small golden ripple out.', 'mace', '1,000 kills with it'],
+  ['m-bat', 'mastery', 'mastery', 'Home Run', 'Chalk-white tape and stitched seams; a deflect leaves a streak like a ball leaving the park.', 'Baseball Bat. White with red stitching like a ball; a deflect sends a short white streak arcing away.', 'bat', '300 deflect kills'],
+].map(([id, slot, tier, name, look, how, weapon, feat]) => ({ id, slot, tier, name, look, how, weapon, feat }));
+const PLAIN = it => it.slot === 'mastery' ? (it.weapon === 'blade' ? 'plain-run' : `plain-${it.weapon}`)
+  : it.slot === 'gate' ? 'plain-gate' : it.slot === 'ghost' ? 'plain-ghost' : 'plain-run';
+const $ = id => document.getElementById(id);
+const ORDER = ['finish', 'burst', 'trail', 'ghost', 'gate', 'mastery', 'title', 'sound'];
+
+$('tabs').innerHTML = `<button class="on" data-s="all" role="tab" aria-selected="true">All</button>` + ORDER.map(s => `<button data-s="${s}" role="tab" aria-selected="false">${SLOT[s][0]}</button>`).join('');
+$('sections').innerHTML = ORDER.map(s => {
+  const list = ITEMS.filter(i => i.slot === s);
+  let body = '';
+  if (s === 'title') body = `<div class="board"><ol>${list.map((it, i) => `<li><span class="pos">${i + 1}</span><span class="who">${['Kai', 'Ro', 'Mika', 'Sol', 'You'][i]}<span class="btitle ${it.tier}">${it.name}</span></span><span class="tm">0:${(11.97 + i * 0.41).toFixed(2).padStart(5, '0')}</span></li>`).join('')}</ol></div>
+    <div class="grid" style="margin-top:14px">${list.map(it => card(it, false)).join('')}</div>`;
+  else if (s === 'sound') body = `<div class="grid">${list.map(it => card(it, false, true)).join('')}</div>`;
+  else body = `<div class="grid">${list.map(it => card(it, true)).join('')}</div>`;
+  return `<section data-s="${s}"><h2>${SLOT[s][0]}</h2><p class="lead">${SLOT[s][1]}</p>${body}</section>`;
+}).join('');
+
+function card(it, video, sound) {
+  const v = video ? `<div class="vid"><video src="clips/${it.id}.mp4" poster="clips/${it.id}.jpg" muted loop playsinline preload="none" aria-label="${it.name}, recorded in the game"></video><span class="tag">With ${it.name}</span></div>
+    <div class="sw" role="group" aria-label="Compare"><button class="on" data-v="${it.id}">With</button><button data-v="${PLAIN(it)}">Without</button>${it.slot === 'trail' && it.id !== 'hatching' ? `<button data-v="${it.id}-ghost">On your ghost</button>` : ''}</div>` : '';
+  const s = sound ? `<div class="beat" aria-hidden="true">${'<i></i>'.repeat(8)}</div><button class="pl" data-sound="${it.id}">Play 8 hits</button>` : '';
+  return `<article class="it" style="--rc:${COL[it.tier]}" data-id="${it.id}">
+    <div class="top"><span class="rar">${TIER[it.tier]}</span><b>${it.name}</b><span class="kind">${it.slot === 'mastery' ? 'Mastery weapon' : SLOT[it.slot][0].replace(/s$/, '')}</span></div>
+    ${it.feat ? `<span class="feat">Unlock: Ace 12 stages holding it + ${it.feat}</span>` : ''}
+    ${v}${s}
+    <p class="look">${it.look}</p>${it.how ? `<p class="how"><b>In the game:</b> ${it.how}</p>` : ''}
+  </article>`;
+}
+
+// tabs
+$('tabs').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  for (const x of $('tabs').children) { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); }
+  for (const sec of document.querySelectorAll('section')) sec.hidden = b.dataset.s !== 'all' && sec.dataset.s !== b.dataset.s;
+});
+// with / without
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-v]'); if (!b) return;
+  const art = b.closest('.it'), vid = art.querySelector('video'), it = ITEMS.find(i => i.id === art.dataset.id);
+  for (const x of b.parentNode.children) x.classList.toggle('on', x === b);
+  vid.src = `clips/${b.dataset.v}.mp4`; vid.poster = `clips/${b.dataset.v}.jpg`; vid.play().catch(() => {});
+  art.querySelector('.tag').textContent = b.dataset.v === it.id ? `With ${it.name}` : b.dataset.v === it.id + '-ghost' ? `${it.name} behind your ghost` : 'Without (the usual look)';
+});
+// play clips while on screen, pause them off screen
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const io = new IntersectionObserver(es => { for (const en of es) { const v = en.target; if (en.isIntersecting) { if (v.preload === 'none') v.preload = 'auto'; if (!calm) v.play().catch(() => {}); } else v.pause(); } }, { threshold: 0.35 });
+document.querySelectorAll('video').forEach(v => { io.observe(v); if (calm) v.controls = true; });
+
+// ---------- the hit sounds, made the same way the game makes them ----------
+let ctx = null, bus = null, noise = null;
+function audio() {
+  if (ctx) return ctx;
+  ctx = new (window.AudioContext || window.webkitAudioContext)(); bus = ctx.createGain(); bus.gain.value = 0.8; bus.connect(ctx.destination);
+  noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return ctx;
+}
+const env = (g, t, a, v, dur) => { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); };
+function tone(type, f0, f1, dur, vol, at) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f0, at); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), at + dur); env(g, at, 0.01, vol, dur); o.connect(g).connect(bus); o.start(at); o.stop(at + dur + 0.05); }
+function hiss(f0, f1, dur, vol, q, at) { const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise; f.type = 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(f0, at); f.frequency.exponentialRampToValueAtTime(f1, at + dur); env(g, at, 0.004, vol, dur); s.connect(f).connect(g).connect(bus); s.start(at); s.stop(at + dur + 0.02); }
+const click = (vol, f, at) => hiss(f, f * 0.7, 0.03, vol, 2, at);
+const thump = (f0, f1, dur, vol, at) => { tone('sine', f0, f1, dur, vol * 0.5, at); hiss(400, 120, dur * 0.4, vol * 0.2, 0.8, at); };
+const xylo = (f, at, vol) => { tone('triangle', f, f, 0.22, vol, at); tone('sine', f * 4, f * 4, 0.05, vol * 0.3, at); };
+function hit(id, grade, combo, at) {
+  const top = grade === 'perfect' || grade === 'great';
+  if (id === 'woodblock') { xylo(top ? 1240 : 1050, at, top ? 0.3 : 0.22); click(top ? 0.45 : 0.3, 4200, at); }
+  else if (id === 'drumskin') { thump(121, 62, 0.22, 0.9, at); tone('sine', 96, 70, 0.25, 0.25, at); if (grade === 'perfect') hiss(2400, 1600, 0.06, 0.35, 1.4, at); }
+  else if (id === 'chimes') { const SC = [0, 2, 4, 7, 9], st = combo % 15, f = 880 * Math.pow(2, (SC[st % 5] + 12 * Math.floor(st / 5)) / 12) / 2; tone('sine', f, f, 0.9, top ? 0.2 : 0.14, at); tone('sine', f * 2.76, f * 2.76, 0.35, 0.05, at); tone('triangle', f * 5.4, f * 5.4, 0.12, 0.03, at); }
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-sound]'); if (!b) return;
+  const c = audio(); c.resume();
+  const id = b.dataset.sound, beats = b.closest('.it').querySelectorAll('.beat i'), t0 = c.currentTime + 0.08, gap = 60 / 128;
+  const grades = ['perfect', 'great', 'perfect', 'good', 'perfect', 'perfect', 'great', 'perfect'];
+  grades.forEach((g, i) => { hit(id, g, i, t0 + i * gap); setTimeout(() => beats.forEach((x, k) => x.classList.toggle('on', k <= i)), (0.08 + i * gap) * 1000); });
+  setTimeout(() => beats.forEach(x => x.classList.remove('on')), (0.5 + 8 * gap) * 1000);
+});
+</script>
+</body>
+</html>
