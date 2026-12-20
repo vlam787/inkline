@@ -82,3 +82,4 @@ and `git checkout main` to come back to the latest.
 | v4.32 | Cadence: weapon swings and hit sounds play at about half their usual level so the song comes through |
 | v4.33 | Survival: you run at about 10 m/s (was 14) and mites aim where you are heading, so running laps round the edge no longer outruns them. Cadence: timing is more forgiving (Perfect within 70 ms, Great 130, Good 200, Bad 280; was 50/100/160/240) and grade cut-offs a little lower |
 | v4.34 | Customisation (weapons, colours, theme) can be opened from the pause menu too; Done or Esc goes back to the pause menu |
+| v4.35 | Puzzles get replays like stages: a puzzle run posts its replay, so you can race your own best, race or watch anyone else's from the puzzle's leaderboard, and watch your run from the results |

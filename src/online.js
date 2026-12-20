@@ -7,7 +7,7 @@ import { ARENAS } from './sim/survival.js';
 import { STORMS } from './sim/inkstorm.js';
 import { TRACKS } from './tracks.js';
 
-const IDS = new Set(LEVELS.map(l => l.id)), PUZZLE_IDS = new Set(PUZZLES.filter(p => !p.puzzle.practice).map(p => p.id));   // real puzzles: times only
+const IDS = new Set(LEVELS.map(l => l.id));
 
 // Survival and Inkstorm boards rank the longest time survived; Cadence boards rank the score (kept in the time column
 // as score / 100, so it fits the table as it is). Neither carries a replay.
@@ -60,7 +60,7 @@ export function createBoard(cfg, fetchImpl = (...a) => globalThis.fetch(...a)) {
       if (kind !== 'time') ghost = null;
       if (!n || !IDS_ALL.has(level) || !(time > 0 && time < 3600)) return { ok: false, reason: 'invalid' };
       const row = { level: boardOf(level), name: n, time: Math.round(time * 1000) / 1000, medal, rank, combo: Math.max(0, Math.min(999, combo | 0)) };
-      const g = ghost && !PUZZLE_IDS.has(level) && parseGhost(ghost);   // real puzzles post a time, never a replay; Practice posts one like a stage
+      const g = ghost && parseGhost(ghost);   // stages and puzzles post their replay, so others can race and watch it
       if (g) row.ghost = { v: g.v, time: g.time, f: g.f, hooks: g.hooks };   // the replay, so others can race it
       try {
         const res = await fetchImpl(`${url}/rest/v1/runs`, { method: 'POST', headers: { ...headers, Prefer: 'return=minimal' }, body: JSON.stringify(row) });

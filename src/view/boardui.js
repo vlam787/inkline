@@ -10,7 +10,6 @@ const NAME_KEY = 'inkline.name';
 export function createBoardUI({ board, levels, puzzles = [], puzzleLabel = (p, i) => `P${i + 1}`, modes = [], storage, onClose, onRace, onWatch }) {
   // modes: more boards after the puzzles, as [{ group, boards: [{ id, name }] }] (Survival, Inkstorm, Cadence: scores, no replays)
   // a real puzzle shows times only; Practice levels race and watch like stages
-  const timesOnly = id => puzzles.some(p => p.id === id && !p.puzzle.practice);
   const $ = id => document.getElementById(id);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
   let name = '';
@@ -42,7 +41,7 @@ export function createBoardUI({ board, levels, puzzles = [], puzzleLabel = (p, i
         : kind === 'score' ? [r.rank || '', r.combo ? `\u00d7${r.combo}` : '', r.assist ? 'ASSIST' : '']
         : [r.medal ? r.medal.toUpperCase() : '', r.rank || '', r.combo ? `\u00d7${r.combo}` : '']).filter(Boolean).join(' \u00b7 ');
       li.append(el('span', 'ex', extra));
-      if (r.hasGhost && levelId && kind === 'time' && !timesOnly(levelId) && onRace) {
+      if (r.hasGhost && levelId && kind === 'time' && onRace) {
         const b = el('button', 'race', 'Race');
         b.title = `Race ${r.name}'s ghost`;
         b.addEventListener('click', () => race(levelId, r, b));
@@ -74,7 +73,7 @@ export function createBoardUI({ board, levels, puzzles = [], puzzleLabel = (p, i
     const go = async () => {
       if (input && !saveName(input.value)) { note.textContent = 'Use letters, numbers, spaces, - or _.'; return; }
       btn.disabled = true; note.textContent = 'Posting your best\u2026';
-      const r = await board.submit({ level: level.id, name, time: best.time, medal: best.medal, ghost: timesOnly(level.id) ? null : loadGhost(level.id, storage) });
+      const r = await board.submit({ level: level.id, name, time: best.time, medal: best.medal, ghost: loadGhost(level.id, storage) });
       if (r.ok) { row.remove(); note.textContent = `Posted as ${name}.`; refresh(); }
       else { btn.disabled = false; note.textContent = r.reason === 'rejected' ? 'The leaderboard did not accept that time.' : 'Could not post: leaderboard offline.'; }
     };
@@ -90,7 +89,7 @@ export function createBoardUI({ board, levels, puzzles = [], puzzleLabel = (p, i
     const kind = boardKind(level.id);
     if (kind === 'survive') return { level: level.id, name, time: result.time, combo: result.kills };
     if (kind === 'score') return { level: level.id, name, score: result.score, rank: result.rank, combo: result.bestCombo, assist: !!result.assist };
-    return { level: level.id, name, time: result.time, medal: result.medal, rank: result.rank, combo: result.bestCombo, ghost: timesOnly(level.id) ? null : result.ghost };
+    return { level: level.id, name, time: result.time, medal: result.medal, rank: result.rank, combo: result.bestCombo, ghost: result.ghost };
   };
   async function postAndShow(level, result, box = $('resBoard')) {
     box.replaceChildren();
