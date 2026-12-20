@@ -306,24 +306,24 @@ td.n{font-family:"JetBrains Mono",monospace;font-weight:700;white-space:nowrap}
 
 <section class="band" id="coins"><div class="wrap">
   <h2>Coins: paid for playing, capped against grinding</h2>
-  <p class="lead">Three rules stop anyone farming a short course: a run pays by the course's length, repeats of the same course pay less each time, and all play earnings stop at 250 coins a day.</p>
+  <p class="lead">Three rules stop anyone farming a short course: a run pays by the course's length, repeats of the same course pay less each time, and all play earnings stop at 600 coins a day.</p>
   <div class="figs">
-    <div><b>250</b><span>coins a day at most from play, then the Ink Well is dry until midnight</span></div>
-    <div><b>80%</b><span>each replay of a course pays 80% of the one before, so a course runs dry after about 5 times its first run a day</span></div>
+    <div><b>600</b><span>coins a day at most from play, then the Ink Well is dry until midnight</span></div>
+    <div><b>85%</b><span>each replay of a course pays 85% of the one before, so a course runs dry after about 6 times its first run a day</span></div>
     <div><b>~1 crate</b><span>a day for someone who plays daily and fills the well</span></div>
   </div>
   <table class="stack"><thead><tr><th>Source</th><th>Coins</th><th>Limit</th></tr></thead><tbody>
-    <tr><td>Finishing a stage run</td><td class="n">gold time ÷ 2</td><td>A 9 s course pays 4, a 40 s course pays 20. Each replay of a course the same day pays 80% of the one before (20, 16, 12, 10, 8…), so a course gives about 5 times its first run a day; playing other courses in between doesn't reset it, a new day does. Quits and deaths pay nothing</td></tr>
-    <tr><td>New personal best</td><td class="n">+15</td><td>Only if at least 0.1 s faster; at most 3 a course a day</td></tr>
+    <tr><td>Finishing a stage run</td><td class="n">gold time</td><td>A 9 s course pays 9, a 40 s course pays 40. Each replay of a course the same day pays 85% of the one before (40, 34, 28, 24, 20…), so a course gives about 6 times its first run a day; playing other courses in between doesn't reset it, a new day does. Quits and deaths pay nothing</td></tr>
+    <tr><td>New personal best</td><td class="n">+25</td><td>Only if at least 0.1 s faster; at most 3 a course a day</td></tr>
     <tr><td>First clear of a stage</td><td class="n">40</td><td>Once per stage (22 stages: 880)</td></tr>
     <tr><td>Medals: Bronze, Silver, Gold, Ace</td><td class="n">20 / 30 / 50 / 80</td><td>A stage's best medal is worth that much in all, not added up: moving up a medal pays only the difference (Gold to Ace: 30). Up to 1,760</td></tr>
     <tr><td>Puzzle first clear</td><td class="n">60 (Practice 20)</td><td>Once per puzzle (660)</td></tr>
-    <tr><td>Cadence song</td><td class="n">D 10 · C 20 · B 30 · A 45 · S 60</td><td>Full for the first full play of a song each day, half for the second, then 0. A failed song pays nothing; assist halves it</td></tr>
-    <tr><td>Survival and Inkstorm</td><td class="n">1 per 5 s</td><td>After the first 30 s; only your best run of the day in each mode pays</td></tr>
+    <tr><td>Cadence song</td><td class="n">D 20 · C 35 · B 50 · A 75 · S 100</td><td>Each replay of a song the same day pays 85% of the one before. A failed song pays nothing; assist halves it</td></tr>
+    <tr><td>Survival and Inkstorm</td><td class="n">1 per 2 s</td><td>After the first 20 s; only your best run of the day in each mode pays</td></tr>
     <tr><td>Daily reward</td><td class="n">20 to 60</td><td>The 7-day cycle: 200 coins a week</td></tr>
     <tr><td>Weekly challenge</td><td class="n">300</td><td>Once a week, with a star and a Gilded Crate</td></tr>
   </tbody></table>
-  <p class="small">Runs, personal bests, Cadence and Survival count toward the 250 a day. First clears, medals, daily rewards and weekly challenges don't, so a new player gets a big early boost of about 3,300 coins (around 3 crates).</p>
+  <p class="small">Runs, personal bests, Cadence and Survival count toward the 600 a day. First clears, medals, daily rewards and weekly challenges don't, so a new player gets a big early boost of about 3,300 coins (around 3 crates).</p>
   <div class="note"><b>One honest limit:</b> day-to-day coins live in the player's browser, as saves do now, so someone determined could edit them. That's acceptable while everything is cosmetic. One-time rewards (Welcome back, the early-player gift, each Ace and S rank) are also recorded on the server, so those can't be claimed twice.</div>
 </div></section>
 
@@ -375,7 +375,7 @@ td.n{font-family:"JetBrains Mono",monospace;font-weight:700;white-space:nowrap}
   <h2>Build order</h2>
   <p class="lead">Each step ships on its own and is tested before the next, as with every version so far.</p>
   <div class="steps">
-    <div><span><b>Earning</b>Coins and stars from play with the daily cap and per-course limits, shown on the results card. Tests: a bot running the shortest course over and over can't pass 250 a day; each Ace pays once.</span></div>
+    <div><span><b>Earning</b>Coins and stars from play with the daily cap and per-course limits, shown on the results card. Tests: a bot running the shortest course over and over can't pass 600 a day; each Ace pays once.</span></div>
     <div><span><b>Crates and the opening</b>The roll with these odds, pity and duplicate refunds, the opening animation from the demo, and Check contents. Tests: odds over 100,000 rolls, pity never broken, a saved wallet still loads.</span></div>
     <div><span><b>The first items</b>Kill bursts, titles and Cadence hit sounds first: they're the quickest to make and the easiest to notice.</span></div>
     <div><span><b>Loadout and the rest</b>Weapon finishes, trails, ghost skins and gates, then the Star shop.</span></div>

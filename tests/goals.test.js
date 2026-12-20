@@ -100,3 +100,10 @@ test('claimMany posts every name at once and reads back only the rows that were 
   assert.match(calls[0].opt.headers.Prefer, /resolution=ignore-duplicates/); assert.match(calls[0].opt.headers.Prefer, /return=representation/);
   assert.deepEqual(JSON.parse(calls[0].opt.body), [{ name: 'Old Hand', reward: 'ace:a' }, { name: 'Old Hand', reward: 'ace:b' }]);
 });
+
+test('a level\'s own rewards can be picked out to pay on its results screen: its clear, medals, star, or a puzzle clear', async () => {
+  const { goalsFor } = await import('../src/goals.js');
+  const G = ['clear:a', 'medal:a:bronze', 'medal:a:gold', 'ace:a', 'clear:ab', 'medal:b:ace', 'pclear:p1', 'srank:a'].map(id => ({ id }));
+  assert.deepEqual(goalsFor(G, 'a').map(g => g.id), ['clear:a', 'medal:a:bronze', 'medal:a:gold', 'ace:a']);
+  assert.deepEqual(goalsFor(G, 'p1').map(g => g.id), ['pclear:p1']);
+});

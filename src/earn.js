@@ -4,9 +4,9 @@
 // The day's counters live in the wallet (w.earn) and start over each local day.
 import { dayKey } from './rewards.js';
 
-export const DAY_CAP = 250;
-export const PB_BONUS = 15, PB_MIN = 0.1, PB_PER_DAY = 3;
-export const CADENCE_PAY = { D: 10, C: 20, B: 30, A: 45, S: 60 };
+export const DAY_CAP = 600;
+export const PB_BONUS = 25, PB_MIN = 0.1, PB_PER_DAY = 3;
+export const CADENCE_PAY = { D: 20, C: 35, B: 50, A: 75, S: 100 };
 
 /** today's counters, fresh if the day changed */
 function today(w, date) {
@@ -22,16 +22,14 @@ function pay(w, E, parts) {
   E.total += coins; w.coins = (w.coins | 0) + coins;
   return { coins, parts: parts.filter(p => p.coins > 0), capped: want > room || room === 0, left: DAY_CAP - E.total };
 }
-// the nth repeat of the day: full for the first `full`, half for the next `half`, then nothing
-const repeatShare = (n, full, half) => n < full ? 1 : n < full + half ? 0.5 : 0;
-// each replay of a course the same day pays this much of the one before, so a course gives about 5x its first run a day
-export const RUN_FADE = 0.8;
+// each replay of a course (or song) the same day pays this much of the one before, so a course gives about 6x its first run a day
+export const RUN_FADE = 0.85;
 
 /** a finished stage run: { course, gold (the gold time), time, prev (the best before this run, or null) } */
 export function earnRun(w, { course, gold, time, prev }, date = new Date()) {
   const E = today(w, date), n = E.runs[course] | 0;
   E.runs[course] = n + 1;
-  const parts = [{ what: 'run', coins: Math.floor(Math.floor(gold / 2) * RUN_FADE ** n) }];
+  const parts = [{ what: 'run', coins: Math.floor(Math.floor(gold) * RUN_FADE ** n) }];
   if (prev != null && time <= prev - PB_MIN + 1e-9 && (E.pbs[course] | 0) < PB_PER_DAY) { E.pbs[course] = (E.pbs[course] | 0) + 1; parts.push({ what: 'best', coins: PB_BONUS }); }
   return pay(w, E, parts);
 }
@@ -41,12 +39,12 @@ export function earnCadence(w, { song, grade, assist = false, failed = false }, 
   const E = today(w, date);
   if (failed || !CADENCE_PAY[grade]) return pay(w, E, []);
   const n = E.songs[song] | 0; E.songs[song] = n + 1;
-  return pay(w, E, [{ what: 'song', coins: Math.floor(CADENCE_PAY[grade] * repeatShare(n, 1, 1) * (assist ? 0.5 : 1)) }]);
+  return pay(w, E, [{ what: 'song', coins: Math.floor(CADENCE_PAY[grade] * RUN_FADE ** n * (assist ? 0.5 : 1)) }]);
 }
 
-/** a Survival or Inkstorm run of secs: 1 coin per 5 s after the first 30, and only the day's best run in each mode pays */
+/** a Survival or Inkstorm run of secs: 1 coin per 2 s after the first 20, and only the day's best run in each mode pays */
 export function earnSurvive(w, { mode, secs }, date = new Date()) {
-  const E = today(w, date), worth = s => Math.max(0, Math.floor((s - 30) / 5));
+  const E = today(w, date), worth = s => Math.max(0, Math.floor((s - 20) / 2));
   const had = E.modes[mode] || 0;
   if (secs <= had) return pay(w, E, []);
   E.modes[mode] = secs;

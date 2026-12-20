@@ -42,3 +42,7 @@ test('sound mutes when the game is hidden or loses focus, unless that setting is
   assert.equal(mutedWhenAway({ muteUnfocused: true }, { hidden: true, focused: true }), true);
   assert.equal(mutedWhenAway({ muteUnfocused: false }, { hidden: true, focused: false }), false);
 });
+
+test('finishers (a Mythic finish, the ribbon and the stamp) can be turned off; they are on by default', () => {
+  assert.equal(SPEC.finishers.type, 'bool'); assert.equal(DEFAULTS.finishers, true);
+});

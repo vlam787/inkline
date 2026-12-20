@@ -394,20 +394,26 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     try { document.exitPointerLock(); } catch { /* not locked */ }
     // coins for a stage run (puzzles pay once for a clear instead, on the menu's rewards card)
     if (world.result && world.index < LEVELS.length && world.level.medals) walletUI.earn('run', { course: world.level.id, gold: world.level.medals.gold, time: world.result.time, prev: world.result.prev });
-    // a Mythic set plays its finisher first (no input in the meantime, so the run always posts); then the card
-    if (cos.mythic && world.result) {
+    // a Mythic set plays its finisher first (unless finishers are off), then the card; Enter skips to the card and
+    // Restart to a new run, and either way showFinish() runs first, so the run always posts
+    if (cos.mythic && world.result && settings.finishers) {
       mode = 'finisher'; itemFx.finisher(cos.mythic, world); audio.mythic(cos.mythic, 'finish');
       const w0 = world; clearTimeout(finisherT);
-      finisherT = setTimeout(() => { if (world === w0 && mode === 'finisher') { mode = 'results'; showFinish(); } }, 1800);
+      finisherT = setTimeout(() => endFinisher(w0), 1800);
       return;
     }
     showFinish();
   }
+  function endFinisher(w0) {
+    clearTimeout(finisherT);
+    if (world === w0 && mode === 'finisher') { mode = 'results'; showFinish(); }
+  }
   function showFinish() {
     const hasNext = isPuzzle(world.index) ? world.index < LEVELS.length + PUZZLES.length - 1 : world.index < LEVELS.length - 1 && !ALL[world.index + 1].race && !world.level.race;
     hud.showResults(world.result, world.level, world.best, hasNext);
-    cardFinish(document.querySelector('#results .card'), cos.gate, world.result?.time ? fmt(world.result.time) : '', n => audio.play(n));
+    cardFinish(document.querySelector('#results .card'), settings.finishers ? cos.gate : null, world.result?.time ? fmt(world.result.time) : '', n => audio.play(n));
     boardUI.onFinish(world.level, { ...world.result, rank: RANKS[world.result.topRank]?.letter });
+    if (world.result) walletUI.collectFor(world.level.id);   // its first clear, medal, Ace star or puzzle clear, paid now
   }
   function openSettings(from) {
     audio.unlock();
@@ -569,6 +575,9 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
       for (const e of stepWorld(world, inp, stepDt)) safely(handle, e);
       if (world.state === 'dead' && deadT > 0) { deadT -= dt; if (deadT <= 0) doRestart(); }
       if (world.state === 'finished') finish();
+    } else if (mode === 'finisher') {
+      if (inp.enter) endFinisher(world);
+      else if (inp.restart) { endFinisher(world); begin(world.index); }
     } else if (mode === 'results') {
       if ((inp.restart || inp.enter) && !world.cad) begin(world.index);
       else if (inp.restart && world.cad) again();

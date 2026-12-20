@@ -21,6 +21,7 @@ export const SPEC = {
   quality:       { group: 'Display', label: 'Render quality', type: 'choice', options: ['low', 'medium', 'high'], def: 'high' },
   styleMeter:    { group: 'Display', label: 'Style, speed and combo meter', type: 'bool', def: true },
   ghost:         { group: 'Display', label: 'Ghost of your best run', type: 'bool', def: true },
+  finishers:     { group: 'Display', label: 'Finishers: Mythic finish, ribbon and stamp (Enter skips one)', type: 'bool', def: true },
 };
 /** Silence everything while the tab is hidden or the window has lost focus (if that setting is on). */
 export const mutedWhenAway = (settings, { hidden, focused }) => !!settings.muteUnfocused && (hidden || !focused);

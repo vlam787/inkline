@@ -47,6 +47,9 @@ export function coinGoals(storage) {
   }
   return out;
 }
+/** the goals that belong to one stage or puzzle (its clear, medals and Ace star, or its puzzle clear), to pay on its results */
+const LEVEL_KINDS = new Set(['clear', 'medal', 'ace', 'pclear']);
+export const goalsFor = (goals, levelId) => goals.filter(g => { const [k, id] = g.id.split(':'); return LEVEL_KINDS.has(k) && id === levelId; });
 const isPaid = (w, id) => Array.isArray(w.paid) && w.paid.includes(id);
 /** the goals met but not yet paid */
 export const unpaidGoals = (w, storage) => [...starGoals(storage).map(g => ({ coins: 0, ...g })), ...coinGoals(storage)].filter(g => !isPaid(w, g.id));

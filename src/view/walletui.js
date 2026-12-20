@@ -4,7 +4,7 @@
 import { DAILY, loadWallet, saveWallet, canClaim, claimDaily, streakDay, BOX_PRICE, buyBox } from '../rewards.js';
 import { BOX_ODDS, BOX_NAMES, PITY, openBox } from '../boxes.js';
 import { EARLY_GIFT, markEarly, giftReady, collectGift } from '../gift.js';
-import { unpaidGoals, payGoals } from '../goals.js';
+import { unpaidGoals, payGoals, goalsFor } from '../goals.js';
 import { earnRun, earnCadence, earnSurvive, DAY_CAP } from '../earn.js';
 import { SLOTS, ITEMS, MASTERY, MYTHIC, itemById, loadOwned, saveOwned, ALL_IDS, loadCosmetics, saveCosmetics, equip } from '../cosmetics.js';
 
@@ -56,15 +56,55 @@ export function createWalletUI({ storage, audio, board, onOpen, onClose, onEquip
     tab = id;
     for (const t of document.querySelectorAll('#inventory .ctab')) { const on = t.dataset.itab === id; t.classList.toggle('on', on); t.setAttribute('aria-selected', String(on)); }
     for (const p of document.querySelectorAll('#inventory [data-ipane]')) p.hidden = p.dataset.ipane !== id;
-    if (id === 'coll') paintCollection(); else paintBoxes();
+    if (id === 'coll') paintCollection(); else if (id === 'shop') paintShop(); else paintBoxes();
+  }
+  // the shop: what's on the shelf, with its price, its odds and a buy button
+  const TIER_HEX_S = { common: '#7d7a73', rare: '#2f7be0', epic: '#8a3cf0', legendary: '#e6a800' };
+  const SHOP = [
+    { kind: 'ink', blurb: 'The everyday box. Anything can come out of it, from a Common to a Legendary.', price: BOX_PRICE },
+    { kind: 'gilded', blurb: 'No Commons, and five times the Legendary chance. Not sold: it comes as a gift.', price: null },
+  ];
+  let shopMsg = '';
+  function paintShop() {
+    $('shCoins').textContent = $('invCoins').textContent = w.coins.toLocaleString(); $('shStars').textContent = $('invStars').textContent = w.stars.toLocaleString();
+    const shelf = $('shShelf'); shelf.replaceChildren();
+    for (const P of SHOP) {
+      const it = el('div', `shItem${P.price ? '' : ' sold'}`);
+      const stage = el('div', 'shStage'), crate = el('div', `bx3 ${P.kind}`), c = el('div', 'bxCrate');
+      for (const f of ['front', 'back', 'right', 'left', 'bottom']) c.append(el('div', `bxFace f-${f}`));
+      const lid = el('div', 'bxLid'), top = el('div', 'bxFace f-top'); top.append(el('div', 'cross'), el('div', 'bxSeal', P.kind === 'gilded' ? 'G' : 'I'));
+      lid.append(top); c.append(lid); crate.append(c); stage.append(crate);
+      it.append(el('span', `shTag${P.price ? '' : ' no'}`, P.price ? `${COIN} ${P.price.toLocaleString()}` : 'Not for sale'), stage, el('h4', null, BOX_NAMES[P.kind]), el('p', null, P.blurb));
+      const bar = el('div', 'shOdds'), O = BOX_ODDS[P.kind];
+      for (const [t, p] of Object.entries(O)) if (p > 0) { const seg = el('i'); seg.style.width = `${p}%`; seg.style.background = TIER_HEX_S[t]; seg.title = `${TIER_NAME[t]} ${p}%`; bar.append(seg); }
+      it.append(bar, el('span', 'shOddsKey', oddsText(P.kind)));
+      if (P.price) {
+        const buy = el('button', 'primary shBuy', 'Buy'); buy.disabled = w.coins < P.price;
+        buy.addEventListener('click', () => {
+          w = loadWallet(storage);
+          if (!buyBox(w)) { paintShop(); return; }
+          saveWallet(w, storage); audio?.play('catch'); audio?.play('woodKnock'); refresh();
+          crate.classList.remove('shaking'); void crate.offsetWidth; crate.classList.add('shaking');
+          shopMsg = 'bought'; paintShop();
+        });
+        it.append(buy);
+        if (buy.disabled) it.append(el('span', 'shNeed', `${(P.price - w.coins).toLocaleString()} more coins needed`));
+      }
+      shelf.append(it);
+    }
+    const msg = $('shMsg'); msg.replaceChildren();
+    if (shopMsg === 'bought') {
+      msg.append(`An Ink Box is yours (${w.boxes.length} waiting).`);
+      const go = el('button', null, 'Open it'); go.addEventListener('click', () => { shopMsg = ''; const b = w.boxes[w.boxes.length - 1]; if (b) openFlow(b.id); }); msg.append(go);
+    }
+    const p = w.pity || { epic: 0, legendary: 0 };
+    $('shPity').textContent = `Bad luck has a floor: an Epic or better within ${PITY.epic - p.epic} more boxes, and a Legendary within ${PITY.legendary - p.legendary}. Something you already have turns into coins.`;
   }
   function paintBoxes() {
     $('invStars').textContent = w.stars.toLocaleString(); $('invCoins').textContent = w.coins.toLocaleString();
-    const buy = $('invBuy'); buy.textContent = `Buy an Ink Box \u00b7 ${COIN} ${BOX_PRICE.toLocaleString()}`;
-    buy.disabled = w.coins < BOX_PRICE; buy.title = buy.disabled ? `You need ${(BOX_PRICE - w.coins).toLocaleString()} more coins` : '';
     $('invTest').hidden = !tester;
     const box = $('invBoxes'); box.replaceChildren();
-    if (!w.boxes.length) box.append(el('p', 'note', 'No loot boxes yet. Day 7 of the daily rewards has one, or buy one with coins.'));
+    if (!w.boxes.length) box.append(el('p', 'note', 'No loot boxes yet. Day 7 of the daily rewards has one, or buy one in the shop.'));
     for (const b of w.boxes) {
       const kind = BOX_ODDS[b.kind] ? b.kind : 'ink';
       const t = el('div', `invBox ${kind}`);
@@ -73,10 +113,6 @@ export function createWalletUI({ storage, audio, board, onOpen, onClose, onEquip
       t.append(art, el('b', null, BOX_NAMES[kind]), el('span', 'note', `from ${b.got}`), open);
       box.append(t);
     }
-    const p = w.pity || { epic: 0, legendary: 0 };
-    $('invOdds').textContent = `Ink Box odds: ${oddsText('ink')}. Gilded Box odds: ${oddsText('gilded')}. `
-      + `Bad luck has a floor: an Epic or better within ${PITY.epic - p.epic} more boxes, and a Legendary within ${PITY.legendary - p.legendary}. `
-      + 'Something you already have turns into coins.';
   }
   function paintCollection() {
     const L = loadCosmetics(storage), list = $('coll'); list.replaceChildren();
@@ -323,7 +359,8 @@ export function createWalletUI({ storage, audio, board, onOpen, onClose, onEquip
   $('wInv').addEventListener('click', () => showInventory('boxes'));
   for (const t of document.querySelectorAll('#inventory .ctab')) t.addEventListener('click', () => showTab(t.dataset.itab));
   // read the save first, so a purchase in another open tab is never spent twice
-  $('invBuy').addEventListener('click', () => { w = loadWallet(storage); if (buyBox(w)) { saveWallet(w, storage); audio?.play('catch'); } refresh(); paintBoxes(); });
+  $('invToShop').addEventListener('click', () => showTab('shop'));
+  $('wShop').addEventListener('click', () => { shopMsg = ''; showInventory('shop'); });
   $('invTest').addEventListener('click', () => {
     w = loadWallet(storage);
     const day = new Date().toISOString().slice(0, 10);
@@ -331,6 +368,16 @@ export function createWalletUI({ storage, audio, board, onOpen, onClose, onEquip
     saveWallet(w, storage); refresh(); paintBoxes();
   });
   $('invClose').addEventListener('click', () => { $('inventory').classList.remove('show'); onClose?.(); });
+  // Escape backs out: a finished box opening back to the Inventory, the Inventory or the rewards card closes
+  addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    const on = id => $(id).classList.contains('show');
+    if (on('boxOpen')) { if (!busy) closeOpen(); }
+    else if (on('inventory')) $('invClose').click();
+    else if (on('welcome')) $('welClose').click();
+    else return;
+    e.preventDefault(); e.stopPropagation();
+  }, true);
   refresh();
   return {
     /** on the menu: keep the wallet current, and offer today's reward the first time the menu opens that day */
@@ -349,6 +396,34 @@ export function createWalletUI({ storage, audio, board, onOpen, onClose, onEquip
      * pay coins for play: kind 'run' | 'song' | 'survive' with that earner's details (earn.js). Saves at once and
      * shows a note of what it paid on the results screen; returns the earner's result.
      */
+    /**
+     * pay a stage's or puzzle's one-time rewards (first clear, medals, its Ace star, a puzzle clear) as soon as the
+     * results show, instead of waiting for the menu's rewards card; adds a line to the coin note
+     */
+    async collectFor(levelId) {
+      w = loadWallet(storage);
+      const goals = goalsFor(unpaidGoals(w, storage), levelId);
+      if (!goals.length) return null;
+      let r;
+      try { r = await payGoals(w, goals, { board, name: myName(), local: tester }); } catch { return null; }
+      if (!r.ok) return null;   // offline: the menu's rewards card asks again later
+      saveWallet(w, storage); refresh();
+      const got = [r.coins && `${COIN} +${r.coins} coin${r.coins === 1 ? '' : 's'}`, r.stars && `${STAR} +${r.stars}`].filter(Boolean).join(' ');
+      if (got) {
+        const n = $('coinNote'), line = el('div', 'cnGoal');
+        // one short line: "Puzzle cleared: X", or "first clear and Gold medal on X"
+        const ids = r.paid.map(g => g.id), pc = r.paid.find(g => g.id.startsWith('pclear:'));
+        const best = ['ace', 'gold', 'silver', 'bronze'].find(m => ids.some(id => id.endsWith(`:${m}`)));
+        const level = (r.paid[0]?.label || '').replace(/^(First clear of |Ace on |(Bronze|Silver|Gold|Ace) on )/, '');
+        const what = [ids.some(id => id.startsWith('clear:')) && 'first clear', best && `${best[0].toUpperCase()}${best.slice(1)} medal`].filter(Boolean).join(' and ');
+        const names = pc ? pc.label : `${what ? `${what[0].toUpperCase()}${what.slice(1)}` : 'Ace star'} on ${level}`;
+        line.append(el('b', null, got), el('span', null, ` · ${names}`));
+        if (!n.classList.contains('show')) n.replaceChildren();
+        n.append(line); clearTimeout(noteT); n.classList.add('show'); audio?.play('catch');
+        noteT = setTimeout(() => n.classList.remove('show'), 7000);
+      }
+      return r;
+    },
     earn(kind, args) {
       w = loadWallet(storage);
       const r = (kind === 'run' ? earnRun : kind === 'song' ? earnCadence : earnSurvive)(w, args);
