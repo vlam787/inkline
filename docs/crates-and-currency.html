@@ -220,7 +220,7 @@ td.n{font-family:"JetBrains Mono",monospace;font-weight:700;white-space:nowrap}
       <div class="acts"><button id="open1">Open</button><button class="alt" id="open10">Open 10</button><button class="alt" id="again" hidden>Back</button></div>
     </div>
     <div class="side">
-      <button class="crb on" data-crate="ink"><div class="mini" style="--c1:#d8d2c4;--band:#e0301e"><i></i></div><div><b>Ink Crate</b><small>400 coins, or the day-7 reward</small></div></button>
+      <button class="crb on" data-crate="ink"><div class="mini" style="--c1:#d8d2c4;--band:#e0301e"><i></i></div><div><b>Ink Crate</b><small>1,000 coins, or the day-7 reward</small></div></button>
       <button class="crb" data-crate="gilded"><div class="mini" style="--c1:#2a2824;--band:#e0a91b"><i></i></div><div><b>Gilded Crate</b><small>Weekly challenge reward, or ★ 3: no Commons</small></div></button>
       <div class="box"><b class="h">Pity</b>Epic or better within <b id="pe">15</b> crates<div class="bar"><i id="peb" style="width:0"></i></div>Legendary within <b id="pl">60</b> crates<div class="bar"><i id="plb" style="width:0;background:var(--legendary)"></i></div></div>
       <div class="box"><b class="h">Collection</b><b id="have">0</b> of <span id="total">0</span> items<div class="bar"><i id="hb" style="width:0;background:var(--ink)"></i></div><span class="small">A duplicate turns into coins.</span></div>
@@ -292,7 +292,7 @@ td.n{font-family:"JetBrains Mono",monospace;font-weight:700;white-space:nowrap}
   <p><b>Things you don't have first:</b> the shop picks from items you don't own yet, and the day's four are fixed the first time you open it. Once you own every item of a rarity, the shop stops offering that rarity in its slots. Each slot can be bought once a day.</p>
   <h3>Prices</h3>
   <table class="stack"><thead><tr><th>Rarity</th><th>Shop price</th><th>Compared with</th></tr></thead><tbody>
-    <tr><td>Common</td><td class="n">● 250</td><td>Less than an Ink Crate (400), but you choose exactly what you get</td></tr>
+    <tr><td>Common</td><td class="n">● 250</td><td>Much less than an Ink Crate (1,000), and you choose exactly what you get</td></tr>
     <tr><td>Rare</td><td class="n">● 700</td><td>About two days of full play</td></tr>
     <tr><td>Epic</td><td class="n">● 1,800</td><td>About five days of full play, or 10 stars in the Star shop</td></tr>
   </tbody></table>
@@ -320,10 +320,10 @@ td.n{font-family:"JetBrains Mono",monospace;font-weight:700;white-space:nowrap}
     <tr><td>Puzzle first clear</td><td class="n">60 (Practice 20)</td><td>Once per puzzle (660)</td></tr>
     <tr><td>Cadence song</td><td class="n">D 10 · C 20 · B 30 · A 45 · S 60</td><td>Full for the first full play of a song each day, half for the second, then 0. A failed song pays nothing; assist halves it</td></tr>
     <tr><td>Survival and Inkstorm</td><td class="n">1 per 5 s</td><td>After the first 30 s; only your best run of the day in each mode pays</td></tr>
-    <tr><td>Daily reward</td><td class="n">50 to 200</td><td>The existing 7-day cycle</td></tr>
+    <tr><td>Daily reward</td><td class="n">20 to 60</td><td>The 7-day cycle: 200 coins a week</td></tr>
     <tr><td>Weekly challenge</td><td class="n">300</td><td>Once a week, with a star and a Gilded Crate</td></tr>
   </tbody></table>
-  <p class="small">Runs, personal bests, Cadence and Survival count toward the 250 a day. First clears, medals, daily rewards and weekly challenges don't, so a new player gets a big early boost of about 5,500 coins (around 14 crates).</p>
+  <p class="small">Runs, personal bests, Cadence and Survival count toward the 250 a day. First clears, medals, daily rewards and weekly challenges don't, so a new player gets a big early boost of about 5,500 coins (around 5 crates).</p>
   <div class="note"><b>One honest limit:</b> day-to-day coins live in the player's browser, as saves do now, so someone determined could edit them. That's acceptable while everything is cosmetic. One-time rewards (Welcome back, the early-player gift, each Ace and S rank) are also recorded on the server, so those can't be claimed twice.</div>
 </div></section>
 
@@ -341,7 +341,7 @@ td.n{font-family:"JetBrains Mono",monospace;font-weight:700;white-space:nowrap}
     <tr><td>S rank on a Cadence song (assist off)</td><td class="n">★ 1 each</td><td>Once each: 29</td></tr>
     <tr><td>Gold on a puzzle (not Practice)</td><td class="n">★ 1 each</td><td>Once each: 9 (my suggestion)</td></tr>
     <tr><td>Survive 3 minutes in Survival</td><td class="n">★ 1</td><td>Once (my suggestion)</td></tr>
-    <tr><td>Daily reward, days 5 and 7</td><td class="n">★ 1 each</td><td>Once a cycle: 2 a week. Day 3 changes from a star to 100 coins, and day 5 goes from 2 stars to 1</td></tr>
+    <tr><td>Daily reward, days 5 and 7</td><td class="n">★ 1 each</td><td>Once a cycle: 2 a week</td></tr>
     <tr><td>Weekly challenge</td><td class="n">★ 1</td><td>Every week, with 300 coins and a Gilded Crate</td></tr>
   </tbody></table>
   <div class="note"><b>Nothing to redo when this goes live.</b> The first time a player opens the updated game, it reads the bests already in their saves. Every stage, puzzle and Cadence song they had already Aced, golded or S-ranked pays its star (and its one-time coins) straight away, in one "Welcome back" card that lists what it found.</div>
@@ -447,7 +447,7 @@ const ICON = {
 };
 const iconOf = it => ICON[it.cat](COL[it.tier]);
 const CRATES = {
-  ink: { name: 'Ink Crate', odds: { common: 72, rare: 21.5, epic: 5.5, legendary: 1 }, c1: '#dccfb3', c1d: '#c2b394', c2: '#ebe1ca', band: '#e0301e', bandd: '#b5251a', sealc: '#f3f2ef', cost: { coins: 400 } },
+  ink: { name: 'Ink Crate', odds: { common: 72, rare: 21.5, epic: 5.5, legendary: 1 }, c1: '#dccfb3', c1d: '#c2b394', c2: '#ebe1ca', band: '#e0301e', bandd: '#b5251a', sealc: '#f3f2ef', cost: { coins: 1000 } },
   gilded: { name: 'Gilded Crate', odds: { common: 0, rare: 70, epic: 25, legendary: 5 }, c1: '#34312b', c1d: '#23211d', c2: '#46423a', band: '#e0a91b', bandd: '#a97d12', sealc: '#e0a91b', cost: { stock: true, stars: 3 } },   // the weekly challenge's reward, or 4 stars: reward
 };
 const PITY = { epic: 15, legendary: 60 };

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DAILY, dayKey, loadWallet, saveWallet, canClaim, claimDaily, streakDay } from '../src/rewards.js';
+import { DAILY, dayKey, loadWallet, saveWallet, canClaim, claimDaily, streakDay, BOX_PRICE, buyBox } from '../src/rewards.js';
 
 const mem = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
 const d = s => new Date(`${s}T12:00:00`);
@@ -51,4 +51,28 @@ test('missing a day starts the streak over; after day 7 it goes round again', ()
 test('a broken save starts fresh instead of crashing', () => {
   const s = mem(); s.setItem('inkline.wallet', '{oops');
   assert.equal(loadWallet(s).coins, 0);
+});
+
+test('a week of daily rewards is modest: 200 coins and 2 stars, plus the day-7 box', () => {
+  const sum = k => DAILY.reduce((n, r) => n + (r[k] || 0), 0);
+  assert.equal(sum('coins'), 200);
+  assert.equal(sum('stars'), 2);
+  assert.equal(sum('boxes'), 1);
+});
+
+test('an Ink Box costs 1000 coins: buying takes the coins and adds a shut box', () => {
+  assert.equal(BOX_PRICE, 1000);
+  const w = loadWallet(mem()); w.coins = 1500;
+  const b = buyBox(w, d('2026-12-20'));
+  assert.ok(b); assert.equal(w.coins, 500);
+  assert.equal(w.boxes.length, 1); assert.equal(w.boxes[0].kind, 'ink'); assert.equal(w.boxes[0].opened, false);
+  assert.equal(buyBox(w, d('2026-12-20')), null, 'not enough coins left');
+  assert.equal(w.coins, 500); assert.equal(w.boxes.length, 1);
+});
+
+test('bought boxes get ids that never clash, even several in a day', () => {
+  const w = loadWallet(mem()); w.coins = 3000;
+  for (let i = 0; i < 3; i++) buyBox(w, d('2026-12-20'));
+  claimDaily(w, d('2026-12-20'));
+  assert.equal(new Set(w.boxes.map(b => b.id)).size, w.boxes.length);
 });

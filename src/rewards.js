@@ -4,14 +4,16 @@
 
 /** the week's rewards, day 1 to day 7 */
 export const DAILY = [
+  { coins: 20 },
+  { coins: 30 },
+  { coins: 40 },
   { coins: 50 },
-  { coins: 75 },
   { stars: 1 },
-  { coins: 125 },
-  { stars: 2 },
-  { coins: 200 },
-  { stars: 3, boxes: 1 },
+  { coins: 60 },
+  { stars: 1, boxes: 1 },
 ];
+/** an Ink Box bought with coins */
+export const BOX_PRICE = 1000;
 
 const KEY = 'inkline.wallet';
 const pad = n => String(n).padStart(2, '0');
@@ -45,6 +47,13 @@ export function claimDaily(w, date = new Date()) {
   w.lastClaim = dayKey(date);
   w.coins += reward.coins || 0;
   w.stars += reward.stars || 0;
-  for (let i = 0; i < (reward.boxes || 0); i++) w.boxes.push({ id: `box-${w.lastClaim}-${i}`, kind: 'ink', got: w.lastClaim, opened: false });
+  for (let i = 0; i < (reward.boxes || 0); i++) addBox(w, w.lastClaim);
   return { day, reward };
+}
+const addBox = (w, day) => { let n = w.boxes.length, id; do id = `box-${day}-${n++}`; while (w.boxes.some(b => b.id === id)); const b = { id, kind: 'ink', got: day, opened: false }; w.boxes.push(b); return b; };
+/** spend BOX_PRICE coins on an Ink Box; null (and nothing spent) if there aren't enough */
+export function buyBox(w, date = new Date()) {
+  if (w.coins < BOX_PRICE) return null;
+  w.coins -= BOX_PRICE;
+  return addBox(w, dayKey(date));
 }

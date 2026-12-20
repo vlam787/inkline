@@ -1,6 +1,6 @@
 // The wallet in the menu's top right (stars, coins, the inventory), the daily reward card, and the inventory itself
 // (a work in progress: loot boxes are kept, but cannot be opened yet).
-import { DAILY, loadWallet, saveWallet, canClaim, claimDaily, streakDay } from '../rewards.js';
+import { DAILY, loadWallet, saveWallet, canClaim, claimDaily, streakDay, BOX_PRICE, buyBox } from '../rewards.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -30,9 +30,12 @@ export function createWalletUI({ storage, onOpen, onClose }) {
     $('daily').classList.add('show'); onOpen?.();
   }
   function showInventory() {
+    w = loadWallet(storage); refresh();   // what's saved now (another tab may have spent or claimed)
     $('invStars').textContent = w.stars.toLocaleString(); $('invCoins').textContent = w.coins.toLocaleString();
     const box = $('invBoxes'); box.replaceChildren();
-    if (!w.boxes.length) box.append(el('p', 'note', 'No loot boxes yet. Day 7 of the daily rewards has one.'));
+    const buy = $('invBuy'); buy.textContent = `Buy an Ink Box \u00b7 ${COIN} ${BOX_PRICE.toLocaleString()}`;
+    buy.disabled = w.coins < BOX_PRICE; buy.title = buy.disabled ? `You need ${(BOX_PRICE - w.coins).toLocaleString()} more coins` : '';
+    if (!w.boxes.length) box.append(el('p', 'note', 'No loot boxes yet. Day 7 of the daily rewards has one, or buy one with coins.'));
     for (const b of w.boxes) {
       const t = el('div', 'invBox');
       t.append(el('span', 'invIcon', '\u25a3'), el('b', null, 'Ink Box'), el('span', 'note', `from ${b.got}`));
@@ -58,6 +61,8 @@ export function createWalletUI({ storage, onOpen, onClose }) {
   $('dyClose').addEventListener('click', () => { take(); $('daily').classList.remove('show'); onClose?.(); });
   $('wDaily').addEventListener('click', showDaily);
   $('wInv').addEventListener('click', showInventory);
+  // read the save first, so a purchase in another open tab is never spent twice
+  $('invBuy').addEventListener('click', () => { w = loadWallet(storage); if (!buyBox(w)) { showInventory(); return; } saveWallet(w, storage); refresh(); showInventory(); });
   $('invClose').addEventListener('click', () => { $('inventory').classList.remove('show'); onClose?.(); });
   refresh();
   return {
