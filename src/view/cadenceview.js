@@ -2,11 +2,13 @@
 // a ring round each note's enemy closing in on the beat, and a fine outline on its edge to aim for. Over it, the
 // score, accuracy, combo and health, each judgement as it lands, the how-to card and the results.
 import * as THREE from 'three';
-import { CAD, ringRadius, accuracyOf, gradeOf, loadCadenceBest, saveCadenceBest, DIFFICULTIES, difficultyOf } from '../sim/cadence.js';
+import { CAD, ringRadius, pathAt, accuracyOf, gradeOf, loadCadenceBest, saveCadenceBest, DIFFICULTIES, difficultyOf } from '../sim/cadence.js';
 import { accent } from '../accent.js';
 import { LOOK } from '../theme.js';
 
 const RING = '#f2b705';   // gold: stands out from red and blue bodies, and from the sky
+const HOLD = { slash: '#d9342b', deflect: '#2f7be0' };   // a hold's line: the colour of its enemy, so of its button
+const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 const NAMES = { perfect: 'PERFECT', great: 'GREAT', good: 'GOOD', bad: 'BAD', miss: 'MISS' };
 
 /** the closing rings, drawn in the game's scene */
@@ -20,10 +22,42 @@ export function createCadenceRings(scene) {
     edge.material.color.set(LOOK.col.ink);
     scene.add(ring, edge); const r = { ring, edge }; pool.push(r); return r;
   };
+  // a hold's line: from its enemy along the road to where the hold ends, used up as you hold; a gold ring marks its end
+  const lines = [];
+  const lineMat = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.8, depthWrite: false });
+  const makeLine = () => {
+    const mesh = new THREE.Mesh(new THREE.BufferGeometry(), lineMat('#fff')), cap = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: RING, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }));
+    mesh.renderOrder = cap.renderOrder = 4; scene.add(mesh, cap); const l = { mesh, cap }; lines.push(l); return l;
+  };
+  function drawHold(l, C, n, sA, sB, holding, camera) {
+    const pts = [], steps = Math.max(2, Math.ceil((sB - sA) / 1.2));
+    for (let j = 0; j <= steps; j++) {
+      const p = pathAt(C, sA + (sB - sA) * j / steps), [rx, rz] = DIRS[(p.d + 1) % 4];
+      pts.push(new THREE.Vector3(p.x + rx * n.off, p.top + n.y, p.z + rz * n.off));
+    }
+    l.mesh.geometry.dispose();
+    l.mesh.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), steps * 2, holding ? 0.24 : 0.18, 10, false);
+    l.mesh.material.color.set(HOLD[n.kind]); l.mesh.material.opacity = holding ? 0.95 : 0.7;
+    l.mesh.visible = l.cap.visible = true;
+    l.cap.position.copy(pts[pts.length - 1]); l.cap.lookAt(camera.position); l.cap.scale.setScalar(0.42);
+  }
   return {
     update(world, camera) {
-      let k = 0;
+      let k = 0, hk = 0;
       const K = world?.cad;
+      if (K && world.state !== 'dead') {
+        const now = world.elapsed, C = K.C, sOfT = t => C.sOff + CAD.run * t + CAD.ahead;
+        for (let i = Math.max(0, K.next - 2); i < C.notes.length; i++) {
+          const n = C.notes[i], e = world.enemies[i];
+          if (n.t - C.lead > now) break;
+          if (!n.hold) continue;
+          const holding = K.hold?.i === i;
+          if (!holding && (!e.alive || now > n.t + CAD.judge.bad)) continue;
+          const sB = sOfT(n.t + n.hold), sA = holding ? Math.min(sB - 0.05, Math.max(sOfT(n.t), sOfT(now))) : sOfT(n.t);
+          drawHold(lines[hk] || makeLine(), C, n, sA, sB, holding, camera); hk++;
+        }
+      }
+      for (; hk < lines.length; hk++) lines[hk].mesh.visible = lines[hk].cap.visible = false;
       if (K && world.state !== 'dead') {
         const now = world.elapsed, C = K.C;
         for (let i = Math.max(0, K.next - 2); i < C.notes.length; i++) {
@@ -85,7 +119,7 @@ export function createCadenceHud({ storage, onStart, onRetry, onBack }) {
     update(K, dt) {
       if (!K) return;
       E.cdScore.textContent = K.score.toLocaleString();
-      E.cdCombo.textContent = K.combo > 1 ? `${K.combo} combo` : '';
+      E.cdCombo.textContent = (K.combo > 1 ? `${K.combo} combo` : '') + (K.hold ? `${K.combo > 1 ? ' \u00b7 ' : ''}HOLD` : '');
       const judged = Object.values(K.counts).reduce((a, b) => a + b, 0);
       E.cdAcc.textContent = `${(judged ? accuracyOf(K) * 100 : 100).toFixed(1)}%`;   // 100% until the first note is judged
       E.cdHpFill.style.width = `${K.hp / CAD.hp * 100}%`;

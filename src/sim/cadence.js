@@ -30,6 +30,9 @@ export const CAD = {
   gap: 5,
   sOff: 6,                     // m of road behind where you start
   catchUp: 4,                  // m/s at most that keeping to the song adds or takes off
+  holdDeflect: 0.35,           // this share of hold notes are deflect holds (the rest slash holds)
+  letGo: 0.2,                  // s: letting go of a hold this close to its end still finishes it
+  holdMin: 0.75,               // s: a hold lasts at least this long (a beat at a fast tempo is too short to feel or see)
 };
 const POINTS = { perfect: 300, great: 200, good: 100, bad: 30 };
 const BARS = 8;
@@ -180,13 +183,17 @@ export function makeCadenceLevel(track) {
     // room to breathe: a beat between notes where the song is busy, two where it is calm
     const e = chart.energies[Math.floor(n.t / (barT * 8))] ?? 0.5;
     if (n.t - lastT < Math.max(CAD.minGap, beat * (e >= 0.7 ? CAD.spacing : CAD.calmSpacing)) - 1e-6) continue;
-    lastT = n.t;
-    const kind = n.type === 'air' || n.type === 'slam' || n.type === 'barrier' ? 'deflect' : 'slash';
+    let hold = n.type === 'hold' ? Math.max(n.dur, CAD.holdMin) : 0;
+    if (hold && n.t + hold > chart.length) hold = 0;   // no hold runs past the end of the song
+    lastT = n.t + hold;   // nothing else comes until a hold is over
+    const kind = n.type === 'air' || n.type === 'slam' || n.type === 'barrier' || (hold && r() < CAD.holdDeflect) ? 'deflect' : 'slash';
     const at = pathAt({ segs }, sOfT(n.t) + CAD.ahead);
     side = -side;
     const [rx, rz] = DIRS[(at.d + 1) % 4], off = kind === 'deflect' ? 0 : side * 0.9;
     const pos = [at.x + rx * off, at.top + (kind === 'deflect' ? CAD.orb : CAD.low), at.z + rz * off];
-    notes.push({ t: n.t, kind }); enemies.push({ type: kind === 'deflect' ? 'floater' : 'blot', pos });
+    const note = { t: n.t, kind };
+    if (hold) { note.hold = hold; note.off = off; note.y = pos[1] - at.top; }   // a hold: its length (s), and where its line runs beside the road
+    notes.push(note); enemies.push({ type: kind === 'deflect' ? 'floater' : 'blot', pos });
   }
   const lowTop = Math.min(...segs.map(g => Math.min(g.top0, g.top1)));
   const start = pathAt({ segs }, CAD.sOff);
@@ -200,10 +207,23 @@ export function makeCadenceLevel(track) {
 }
 
 // ---- the run: hooks the world calls around each step ----
+/** a judged hit (a press, or a hold held to its end): counts, combo, health, score */
+function tally(K, grade) {
+  K.counts[grade]++;
+  if (grade === 'bad') { K.combo = 0; K.hp = Math.max(0, K.hp - CAD.hurt.bad); }
+  else { K.combo++; K.maxCombo = Math.max(K.maxCombo, K.combo); K.hp = Math.min(CAD.hp, K.hp + CAD.heal[grade]); }
+  K.missRun = 0;
+  K.score += Math.round(POINTS[grade] * (1 + Math.min(K.combo, 100) / 100));
+}
+/** a miss: misses in a row cost more and more */
+function missOne(K) {
+  K.counts.miss++; K.combo = 0;
+  K.hp = Math.max(0, K.hp - (CAD.hurt.miss + CAD.hurt.missStep * K.missRun)); K.missRun++;
+}
 export function initCadence(world) {
   const C = world.level.cadence;
   world.cad = { C, t: 0, started: false, hp: CAD.hp, score: 0, combo: 0, maxCombo: 0, counts: { perfect: 0, great: 0, good: 0, bad: 0, miss: 0 },
-    next: 0, failed: false, done: false, assist: false, missRun: 0 };   // assist: set before the song starts (the start card's switch)
+    next: 0, failed: false, done: false, assist: false, missRun: 0, hold: null };   // hold: the hold note being held { i, kind, end }   // assist: set before the song starts (the start card's switch)
   world.player.ink = 0;
   world.gateOpen = true;
 }
@@ -232,6 +252,12 @@ export function cadenceBefore(world, stepIn, h) {
   const sp = Math.min(pace, Math.max(0, ((K.C.stop ?? Infinity) - at) * 3));   // easing to a stop over the last few metres
   b.vel.x = mx * sp; b.vel.z = mz * sp;
   const press = stepIn.strikePressed ? 'slash' : stepIn.deflectPressed ? 'deflect' : null;   // hitting is always yours, assist or not
+  if (K.hold) {
+    // a hold: keep its button down to the end (letting go a moment early is fine); letting go sooner misses its end
+    const Hd = K.hold, down = Hd.kind === 'slash' ? stepIn.strikeHeld : stepIn.deflectHeld;
+    if (t >= Hd.end || (!down && t >= Hd.end - CAD.letGo)) { K.hold = null; tally(K, 'perfect'); out.push({ type: 'cadHit', grade: 'perfect', hold: 'end', i: Hd.i }); }
+    else if (!down) { K.hold = null; missOne(K); out.push({ type: 'cadMiss', hold: 'end', i: Hd.i }); }
+  }
   for (const k of ['jumpPressed', 'dashPressed', 'slamPressed', 'grapplePressed', 'deflectPressed', 'strikePressed']) stepIn[k] = false;
   stepIn.grappleHeld = false; stepIn.jumpHeld = false;
   if (press) {
@@ -248,13 +274,10 @@ export function cadenceBefore(world, stepIn, h) {
       if (Math.abs(d) < bd) { bd = Math.abs(d); best = { i, d, e }; }
     }
     if (best) {
-      const grade = gradeFor(best.d);
-      best.e.alive = false; K.counts[grade]++;
-      if (grade === 'bad') { K.combo = 0; K.hp = Math.max(0, K.hp - CAD.hurt.bad); }
-      else { K.combo++; K.maxCombo = Math.max(K.maxCombo, K.combo); K.hp = Math.min(CAD.hp, K.hp + CAD.heal[grade]); }
-      K.missRun = 0;
-      K.score += Math.round(POINTS[grade] * (1 + Math.min(K.combo, 100) / 100));
-      out.push({ type: 'cadHit', grade, off: best.d, enemy: best.e });
+      const grade = gradeFor(best.d), n = K.C.notes[best.i];
+      best.e.alive = false; tally(K, grade);
+      if (n.hold) K.hold = { i: best.i, kind: n.kind, end: n.t + n.hold };
+      out.push({ type: 'cadHit', grade, off: best.d, enemy: best.e, hold: n.hold ? 'start' : undefined });
       if (press === 'deflect') out.push({ type: 'deflectSwing' });
       out.push({ type: 'kill', enemy: best.e, via: press === 'deflect' ? 'deflect' : 'cadence', quiet: true });
     } else out.push({ type: press === 'deflect' ? 'deflectSwing' : 'whiff' });
@@ -268,7 +291,7 @@ export function cadenceAfter(world, h) {
   while (K.next < C.notes.length) {
     const n = C.notes[K.next], e = world.enemies[K.next];
     if (e.alive && t <= n.t + CAD.judge.bad) break;
-    if (e.alive) { e.alive = false; K.counts.miss++; K.combo = 0; K.hp = Math.max(0, K.hp - (CAD.hurt.miss + CAD.hurt.missStep * K.missRun)); K.missRun++; out.push({ type: 'cadMiss', enemy: e }); }
+    if (e.alive) { e.alive = false; missOne(K); if (n.hold) K.counts.miss++; out.push({ type: 'cadMiss', enemy: e }); }   // a missed hold misses its end too
     K.next++;
   }
   const songS = Math.min(C.sOff + CAD.run * t, C.stop ?? Infinity), here = pathAt(C, songS);

@@ -13,9 +13,10 @@ const idle = (o = {}) => ({ move: { x: 0, z: 0 }, forward: { x: 0, y: 0, z: -1 }
  * A bot that follows the path: it looks along the path at the point a little ahead of where the song says it should be,
  * and slashes or deflects each note (as it asks, or with `wrong` the other button) `offset` seconds from its beat.
  */
-function play(level, { offset = 0, slash = true, steer = true, upTo = Infinity, wrong = false, jump = false, skip = 0 } = {}) {
+function play(level, { offset = 0, slash = true, steer = true, upTo = Infinity, wrong = false, jump = false, skip = 0, release = 1, tough = false } = {}) {
   const w = createWorld(level, null), C = level.cadence, h = 1 / 120, evs = [];
-  let ni = 0;
+  if (tough) w.cad.hp = 1e9;   // never fails, so a test can count misses past where a run would end
+  let ni = 0, held = null;   // held: { key, until } while the bot keeps a hold's button down
   for (let k = 0; k < (C.length + 3) * 120 && w.state !== 'finished' && k * h < upTo; k++) {
     const t = w.state === 'running' ? w.elapsed : 0, p = w.player.body.pos;
     const ahead = pathAt(C, C.sOff + CAD.run * (t + 0.35));
@@ -23,7 +24,16 @@ function play(level, { offset = 0, slash = true, steer = true, upTo = Infinity, 
     if (!steer) { fx = 0; fz = -1; }
     const inp = idle({ forward: { x: fx, y: 0, z: fz }, move: { x: fx, z: fz } });
     if (jump && k % 60 === 0) { inp.jumpPressed = true; inp.jumpHeld = true; inp.dashPressed = true; }
-    while (ni < C.notes.length && C.notes[ni].t + offset <= t + 1e-9) { if (slash && ni >= skip) inp[(C.notes[ni].kind === 'deflect') !== wrong ? 'deflectPressed' : 'strikePressed'] = true; ni++; }
+    while (ni < C.notes.length && C.notes[ni].t + offset <= t + 1e-9) {
+      const n = C.notes[ni];
+      if (slash && ni >= skip) {
+        const key = (n.kind === 'deflect') !== wrong ? 'deflect' : 'strike';
+        inp[key + 'Pressed'] = true;
+        if (n.hold) held = { key, until: n.t + offset + n.hold * release };
+      }
+      ni++;
+    }
+    if (held && t <= held.until) inp[held.key + 'Held'] = true; else held = null;
     evs.push(...stepWorld(w, inp, h));
   }
   return { w, evs };
@@ -92,7 +102,8 @@ test('slashes never dash you: no lunge, and your speed stays near the run speed'
 test('late slashes grade lower, and notes you never slash are misses that cost health and combo', () => {
   const lvl = makeCadenceLevel(track);
   const late = play(lvl, { offset: 0.13, upTo: 30 }).w.cad;
-  assert.ok(late.counts.good > 5 && late.counts.perfect === 0, JSON.stringify(late.counts));
+  const holdEnds = lvl.cadence.notes.filter(n => n.hold && n.t < 30).length;   // a hold held to its end counts Perfect, however late it was pressed
+  assert.ok(late.counts.good > 5 && late.counts.perfect <= holdEnds, JSON.stringify(late.counts));
   const none = play(lvl, { slash: false, upTo: 30 }).w.cad;
   assert.ok(none.counts.miss > 5 && none.combo === 0 && none.hp < CAD.hp, JSON.stringify(none.counts));
 });
@@ -200,4 +211,41 @@ test('at the end of the song you come to rest just short of the gate: no running
       assert.ok(!(p.x > g.min[0] && p.x < g.max[0] && p.z > g.min[2] && p.z < g.max[2]), `${tr.id}: ran into the gate`);
     }
   }
+});
+
+const holdSong = () => TRACKS.map(makeCadenceLevel).find(l => l.cadence.notes.filter(n => n.hold).length >= 3);
+
+test('hold notes: some notes are holds, slash or deflect, and nothing else comes until a hold is over', () => {
+  const levels = TRACKS.slice(0, 8).map(makeCadenceLevel);
+  const holds = levels.flatMap(l => l.cadence.notes.filter(n => n.hold));
+  assert.ok(holds.length >= 10, `holds across 8 songs: ${holds.length}`);
+  assert.ok(holds.some(n => n.kind === 'slash') && holds.some(n => n.kind === 'deflect'), 'both buttons have holds');
+  for (const l of levels) {
+    const N = l.cadence.notes, beat = 60 / l.cadence.bpm;
+    for (let i = 0; i < N.length; i++) {
+      if (!N[i].hold) continue;
+      assert.ok(N[i].hold >= CAD.holdMin - 1e-6 && N[i].hold <= Math.max(2 * beat, CAD.holdMin) + 1e-6, `a hold lasts a beat or two, and never under ${CAD.holdMin} s: ${N[i].hold}`);
+      if (N[i + 1]) assert.ok(N[i + 1].t >= N[i].t + N[i].hold + CAD.minGap - 1e-6, `${l.id}: note ${i + 1} comes during the hold`);
+      assert.ok(N[i].t + N[i].hold <= l.cadence.length, 'a hold ends before the song does');
+    }
+  }
+});
+
+test('holding through a hold scores it twice (press and end); letting go early breaks the combo; missing it misses both', () => {
+  const L = holdSong(), C = L.cadence, nh = C.notes.filter(n => n.hold).length, n = C.notes.length;
+  const full = play(L).w.cad;
+  assert.equal(full.counts.miss, 0, 'held right through: no misses');
+  assert.equal(full.counts.perfect, n + nh, 'every press and every hold end is Perfect');
+  assert.equal(full.maxCombo, n + nh, 'the combo counts hold ends too');
+  const early = play(L, { release: 0.3 }).w.cad;
+  assert.equal(early.counts.miss, nh, 'letting go a third of the way in misses each hold end');
+  assert.equal(early.counts.perfect, n, 'the presses still count');
+  assert.ok(early.maxCombo < full.maxCombo);
+  // letting go just before the end is fine
+  const nearly = play(L, { release: 0.97 }).w.cad;
+  assert.equal(nearly.counts.miss, 0, 'letting go a moment early still finishes the hold');
+  // pressing nothing up to the end of the first hold: each tap is one miss, the hold two (its press and its end)
+  const firstHold = C.notes.findIndex(x => x.hold);
+  const r = play(L, { upTo: C.notes[firstHold].t + C.notes[firstHold].hold + 0.4, slash: false, tough: true });
+  assert.equal(r.w.cad.counts.miss, firstHold + 2);
 });

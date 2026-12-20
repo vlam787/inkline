@@ -198,6 +198,7 @@ body.cadenceOn #timer,body.cadenceOn #medalLine,body.cadenceOn #ghostDelta,body.
 .cdI.orb{border-radius:50%;background:#d9342b;box-shadow:0 0 0 2.5px #f2b705}
 .cdI.high{border-radius:50%;background:var(--red);box-shadow:0 0 0 2px var(--ink);transform:translateY(-5px)}
 .cdI.ring{border-radius:50%;background:#2f7be0;box-shadow:0 0 0 2.5px #f2b705}
+.cdI.hold{width:44px;background:radial-gradient(circle at 11px 50%,#d9342b 9px,transparent 9.5px),linear-gradient(#d9342b,#d9342b) 11px 50%/26px 5px no-repeat,radial-gradient(circle at 38px 50%,transparent 3px,#f2b705 3.5px,#f2b705 5.5px,transparent 6px)}
 .cdI.long{border-radius:11px;background:linear-gradient(90deg,var(--red) 40%,rgba(var(--red-rgb),.35) 40%);width:44px;box-shadow:0 0 0 2px var(--ink)}
 .cdI.wall{background:repeating-linear-gradient(60deg,var(--ink) 0 6px,var(--red) 6px 9px)}
 .cdGo{margin:12px 0 0;cursor:pointer;border:2px solid var(--red);background:var(--paper);padding:8px 22px;font:700 15px "Oxanium",sans-serif;letter-spacing:2px;text-transform:uppercase;color:var(--red);animation:cdPulse 1.2s ease-in-out infinite}
@@ -367,6 +368,7 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
       <ul class="cdRules">
         <li><i class="cdI orb"></i><b>Red enemy</b><span>slash it: <kbd data-act="strike"></kbd></span></li>
         <li><i class="cdI ring"></i><b>Blue enemy</b><span>deflect it: <kbd data-act="deflect"></kbd></span></li>
+        <li><i class="cdI hold"></i><b>Enemy with a line</b><span>a hold: hit it, then keep the button down until the line runs out</span></li>
       </ul>
       <p class="note">Two buttons only: no jumping, dashing, hook or slam here. Falling off costs health and puts you back on the road.</p>
       <label class="cdAssistRow"><input type="checkbox" id="cdAssist"> <b>Assist</b><span>moves you along the road and turns you with it; you still slash and deflect every note. Your score is marked ASSIST on the leaderboard.</span></label>
@@ -393,7 +395,7 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
       <button id="wDaily" class="wDaily" hidden>Daily reward</button>
       <button id="wInv">Inventory <i id="wBoxes"></i></button>
     </div>
-    <div class="seal" aria-hidden="true">v4.36</div>
+    <div class="seal" aria-hidden="true">v4.37</div>
     </div>
     <p class="presents">// SPEED · INK · KILL</p>
     <h1>INK<span>LINE</span></h1>

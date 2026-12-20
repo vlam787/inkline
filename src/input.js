@@ -101,7 +101,7 @@ export function createInput(canvas, settings = { sensitivity: 1, invertY: false,
         jumpPressed: !!pressed.jump, jumpHeld: isHeld('jump'),
         strikePressed: !!pressed.strike, strikeHeld: isHeld('strike'), leftPressed: !!pressed.left, rightPressed: !!pressed.right, pressedAt,
         dashPressed: !!pressed.dash, slamPressed: !!pressed.slam,
-        grapplePressed: !!pressed.grapple, grappleHeld: isHeld('grapple'), deflectPressed: !!pressed.deflect,
+        grapplePressed: !!pressed.grapple, grappleHeld: isHeld('grapple'), deflectPressed: !!pressed.deflect, deflectHeld: isHeld('deflect'),
         forward: { x: Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: Math.cos(yaw) * Math.cos(pitch) },
         restart: !!pressed.restart, next: !!pressed.next, enter: !!pressed.enter, inspect: !!pressed.inspect,
       };
