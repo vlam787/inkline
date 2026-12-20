@@ -92,3 +92,4 @@ and `git checkout main` to come back to the latest.
 | v4.42 | Medal coins no longer stack: a stage's best medal is worth 20 / 30 / 50 / 80 in all, and moving up a medal pays only the difference (an Ace stage is 120 with its first clear, not 220). The rewards card shows one line per stage |
 | v4.43 | Boxes open as a 3D crate (Ink, and black-and-gold Gilded): three shakes, the seal cracks, the lid flies off in a splash of ink, and the item card rises out and flips. Wearing something takes off what it covers: a Mythic takes off the finish, kill burst, speed trail, title and Mastery finishes; any of those takes the Mythic off |
 | v4.44 | Finish gate styles play on the results card too: Finish Ribbon stretches across your time and snaps, its ends swinging off the card; Printing Press stamps your time onto the card with a jolt |
+| v4.45 | Printing Press stamps the big time itself on the results card, in red ink, instead of a small stamp in the corner |

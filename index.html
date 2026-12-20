@@ -337,9 +337,10 @@ body.cadenceOn #timer,body.cadenceOn #medalLine,body.cadenceOn #ghostDelta,body.
 @keyframes cfSwingL{0%{transform:none}12%{transform:rotate(-6deg) scaleX(1.04)}55%{transform:rotate(80deg)}75%{transform:rotate(70deg)}100%{transform:rotate(76deg)}}
 @keyframes cfSwingR{0%{transform:none}12%{transform:rotate(6deg) scaleX(1.04)}55%{transform:rotate(-80deg)}75%{transform:rotate(-70deg)}100%{transform:rotate(-76deg)}}
 .cfRibbon.gone{transition:opacity .5s,transform .6s ease-in;opacity:0;transform:translateY(60px)}
-#pressStamp{position:absolute;right:22px;top:18px;transform:rotate(-8deg);border:5px double var(--red,#e0301e);color:var(--red,#e0301e);font:800 30px/1 "Oxanium",monospace;padding:9px 14px;opacity:.88;pointer-events:none;z-index:3;mix-blend-mode:multiply;animation:pressIn .38s cubic-bezier(.6,0,.9,.4) both}
+#pressStamp{position:absolute;transform:rotate(-3deg);transform-origin:30% 50%;border:6px double var(--red,#e0301e);color:var(--red,#e0301e);font:700 64px/1 "JetBrains Mono",monospace;letter-spacing:-2px;padding:6px 14px;opacity:.92;pointer-events:none;z-index:3;mix-blend-mode:multiply;white-space:nowrap;animation:pressIn .38s cubic-bezier(.6,0,.9,.4) both}
+#resTime.cfStamped{visibility:hidden;margin:18px 0 22px 16px}
 #pressStamp::after{content:"";position:absolute;inset:-9px;border:2px dashed color-mix(in srgb,var(--red,#e0301e) 40%,transparent);border-radius:4px}
-@keyframes pressIn{0%{transform:rotate(-14deg) scale(3);opacity:0;filter:blur(3px)}85%{opacity:.95;filter:none}100%{transform:rotate(-8deg) scale(1)}}
+@keyframes pressIn{0%{transform:rotate(-9deg) scale(2.6);opacity:0;filter:blur(3px)}85%{opacity:.95;filter:none}100%{transform:rotate(-3deg) scale(1)}}
 .card.cfJolt{animation:cfJolt .32s cubic-bezier(.3,1.8,.5,1)}
 @keyframes cfJolt{0%{transform:translateY(0)}30%{transform:translateY(6px) scale(.992)}100%{transform:none}}
 @media (prefers-reduced-motion:reduce){.cfRibbon i,.cfRibbon.cut i,#pressStamp,.card.cfJolt{animation-duration:.01s}}
@@ -508,7 +509,7 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
       <button id="wDaily" class="wDaily" hidden>Daily reward</button>
       <button id="wInv">Inventory <i id="wBoxes"></i></button>
     </div>
-    <div class="seal" aria-hidden="true">v4.44</div>
+    <div class="seal" aria-hidden="true">v4.45</div>
     </div>
     <p class="presents">// SPEED · INK · KILL</p>
     <h1>INK<span>LINE</span></h1>
