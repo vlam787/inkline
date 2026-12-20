@@ -93,3 +93,4 @@ and `git checkout main` to come back to the latest.
 | v4.43 | Boxes open as a 3D crate (Ink, and black-and-gold Gilded): three shakes, the seal cracks, the lid flies off in a splash of ink, and the item card rises out and flips. Wearing something takes off what it covers: a Mythic takes off the finish, kill burst, speed trail, title and Mastery finishes; any of those takes the Mythic off |
 | v4.44 | Finish gate styles play on the results card too: Finish Ribbon stretches across your time and snaps, its ends swinging off the card; Printing Press stamps your time onto the card with a jolt |
 | v4.45 | Printing Press stamps the big time itself on the results card, in red ink, instead of a small stamp in the corner |
+| v4.46 | Replaying a course pays a little less each time: each run of the same course in a day pays 80% of the one before (20, 16, 12, 10…), about 5 times the first run in all; other courses in between don't reset it, a new day does |

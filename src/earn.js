@@ -24,12 +24,14 @@ function pay(w, E, parts) {
 }
 // the nth repeat of the day: full for the first `full`, half for the next `half`, then nothing
 const repeatShare = (n, full, half) => n < full ? 1 : n < full + half ? 0.5 : 0;
+// each replay of a course the same day pays this much of the one before, so a course gives about 5x its first run a day
+export const RUN_FADE = 0.8;
 
 /** a finished stage run: { course, gold (the gold time), time, prev (the best before this run, or null) } */
 export function earnRun(w, { course, gold, time, prev }, date = new Date()) {
   const E = today(w, date), n = E.runs[course] | 0;
   E.runs[course] = n + 1;
-  const parts = [{ what: 'run', coins: Math.floor(Math.floor(gold / 2) * repeatShare(n, 3, 3)) }];
+  const parts = [{ what: 'run', coins: Math.floor(Math.floor(gold / 2) * RUN_FADE ** n) }];
   if (prev != null && time <= prev - PB_MIN + 1e-9 && (E.pbs[course] | 0) < PB_PER_DAY) { E.pbs[course] = (E.pbs[course] | 0) + 1; parts.push({ what: 'best', coins: PB_BONUS }); }
   return pay(w, E, parts);
 }

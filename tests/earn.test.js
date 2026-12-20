@@ -8,20 +8,26 @@ const D1 = d('2026-12-21'), D2 = d('2026-12-22');
 
 test('the daily cap is 250 coins from play', () => { assert.equal(DAY_CAP, 250); assert.equal(wellLeft(w0(), D1), 250); });
 
-test('a run pays half its gold time: 3 runs a course in full, the next 3 half, then nothing', () => {
+test('a run pays half its gold time, and each replay of that course the same day pays 80% of the one before', () => {
   const w = w0(), pays = [];
   for (let i = 0; i < 8; i++) pays.push(earnRun(w, { course: 'kerning', gold: 40, time: 50, prev: 45 }, D1).coins);
-  assert.deepEqual(pays, [20, 20, 20, 10, 10, 10, 0, 0]);
-  assert.equal(w.coins, 90);
+  assert.deepEqual(pays, [20, 16, 12, 10, 8, 6, 5, 4]);
   assert.equal(earnRun(w, { course: 'folio', gold: 9, time: 12, prev: 10 }, D1).coins, 4, 'another course pays in full (9 / 2, rounded down)');
+  assert.equal(earnRun(w, { course: 'kerning', gold: 40, time: 50, prev: 45 }, D1).coins, 3, 'playing another course in between does not reset it');
   assert.equal(earnRun(w, { course: 'kerning', gold: 40, time: 50, prev: 45 }, D2).coins, 20, 'a new day starts again');
+});
+
+test('a course runs dry for the day after about 5 times its first run', () => {
+  const w = w0(); let total = 0, last = -1;
+  for (let i = 0; i < 40; i++) { last = earnRun(w, { course: 'kerning', gold: 40, time: 50, prev: 45 }, D1).coins; total += last; }
+  assert.equal(total, 91); assert.equal(last, 0);
 });
 
 test('a personal best at least 0.1 s faster adds 15, at most 3 times a course a day', () => {
   const w = w0();
   const r = earnRun(w, { course: 'kerning', gold: 40, time: 44.85, prev: 45 }, D1);
   assert.equal(r.coins, 35); assert.deepEqual(r.parts.map(p => p.what), ['run', 'best']);
-  assert.equal(earnRun(w, { course: 'kerning', gold: 40, time: 44.8, prev: 44.85 }, D1).coins, 20, 'only 0.05 s faster');
+  assert.equal(earnRun(w, { course: 'kerning', gold: 40, time: 44.8, prev: 44.85 }, D1).coins, 16, 'only 0.05 s faster (the second run pays 80%)');
   earnRun(w, { course: 'kerning', gold: 40, time: 44, prev: 44.8 }, D1); earnRun(w, { course: 'kerning', gold: 40, time: 43, prev: 44 }, D1);
   assert.equal(earnRun(w, { course: 'kerning', gold: 40, time: 42, prev: 43 }, D1).parts.some(p => p.what === 'best'), false, 'a 4th best that day pays no bonus');
   assert.equal(earnRun(w0(), { course: 'kerning', gold: 40, time: 50, prev: null }, D1).parts.some(p => p.what === 'best'), false, 'a first clear is paid as a one-time reward instead');
