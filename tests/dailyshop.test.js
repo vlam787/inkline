@@ -75,3 +75,10 @@ test('a player gets a lasting id the first time', () => {
   assert.ok(typeof w.sid === 'string' && w.sid.length >= 8);
   const sid = w.sid; todaysShop(w, new Set(), D2); assert.equal(w.sid, sid);
 });
+
+test('world themes are box rewards only: the daily shop never offers one', () => {
+  for (let i = 0; i < 300; i++) {
+    const s = todaysShop(wallet(0, `p${i}`), new Set(), D);
+    for (const id of s.items) if (id) assert.notEqual(itemById(id).slot, 'theme', id);
+  }
+});

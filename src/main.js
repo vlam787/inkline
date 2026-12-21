@@ -93,7 +93,8 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   let themeId = LOOK.id;
   let stepRun = 0, birdT = 3;
   const applyTheme = () => view.post.setTheme(themeId, { glow: settings.quality !== 'low' });
-  const customUI = createCustomUI({ storage, arms, onClose: () => hud.show('menu', true), onTheme: id => { if (needsReload(themeId, id)) { location.reload(); return; } themeId = id; applyTheme(); } });
+  const switchTheme = id => { if (needsReload(themeId, id)) { location.reload(); return; } themeId = id; applyTheme(); };
+  const customUI = createCustomUI({ storage, arms, onClose: () => hud.show('menu', true), onTheme: switchTheme });
 
   // ---------- jukebox: each stage's own track, or one track for every stage ----------
   let jukebox = loadJukebox(storage);
@@ -194,7 +195,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   }
   const again = () => (world.cad ? playCadence(world.cad.C.track) : begin(world.index));
   // daily login rewards and the inventory (top right of the menu)
-  const walletUI = createWalletUI({ storage, audio, board: onlineBoard, onEquip: () => { cos = wearing(); applyCosmetics(); } });
+  const walletUI = createWalletUI({ storage, audio, board: onlineBoard, onTheme: switchTheme, onEquip: () => { cos = wearing(); applyCosmetics(); } });
   // the controls list on the menu shows your keys
   function showBinds() {
     for (const el of document.querySelectorAll('kbd[data-act]')) el.textContent = bindLabel(binds, el.dataset.act);
@@ -636,6 +637,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
       if (b.onGround && hs > 2.5) { stepRun += hs * dt; if (stepRun > 2.4) { stepRun = 0; audio.play('step'); } } else stepRun = 1.6;
     }
     if (LOOK.sfx === 'grass' && (birdT -= dt) <= 0) { birdT = 4 + Math.random() * 9; if (mode === 'play' || mode === 'menu') audio.play('bird'); }
+    if (LOOK.sfx === 'concrete' && (birdT -= dt) <= 0) { birdT = 7 + Math.random() * 12; if (mode === 'play' || mode === 'menu') audio.play('city'); }   // the city, far off
     view.render((mode === 'play' && world.state !== 'dead') || mode === 'replay' ? arms : null);
     requestAnimationFrame(frame);
   }

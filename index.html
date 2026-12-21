@@ -361,6 +361,19 @@ body.cadenceOn #timer,body.cadenceOn #medalLine,body.cadenceOn #ghostDelta,body.
 .boSlot{font:600 11px "JetBrains Mono",monospace;letter-spacing:1px;text-transform:uppercase;color:var(--ink2)}
 .boLook{margin:10px 0 0;font-size:13.5px;line-height:1.45;overflow:auto}
 .boDupe{margin-top:auto;align-self:flex-start;font:700 12px "JetBrains Mono",monospace;background:var(--ink);color:var(--paper);padding:4px 9px}
+.invAll{margin:0 0 10px}
+.bxBatch{position:absolute;inset:0;display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:10px;z-index:4;overflow:auto;padding:6px}
+.bxBatch[hidden]{display:none}
+.bxMini{width:118px;height:158px;perspective:700px;opacity:0;animation:bxRise .45s cubic-bezier(.2,1.4,.4,1) forwards}
+.bxBatch.many .bxMini{width:92px;height:124px}
+.bxMini .bxBack{font-size:22px}.bxMini .bxBack span{padding:4px 9px}
+.bxMini .boCard{padding:8px 9px;box-shadow:inset 0 0 0 3px var(--paper),inset 0 0 0 5px var(--tc),4px 4px 0 var(--ink)}
+.bxMini .boCard .collTier{font-size:9px;padding:2px 6px;margin-top:2px}
+.bxMini .boName{font-size:15px;margin:7px 0 2px}
+.bxMini .boSlot{font-size:10px}
+.bxMini .boNew{top:-8px;right:-8px;font-size:10px;padding:2px 6px}
+.bxMini .boDupe{font-size:10px;padding:2px 6px}
+.bxBatch.many .boName{font-size:12px}
 .boFoot{position:absolute;left:0;right:0;bottom:0;height:120px;display:grid;justify-items:center;align-content:start;gap:12px;z-index:5}
 .boMsg{font:700 16px "Oxanium",sans-serif;min-height:1.3em;margin:0;text-align:center}
 #boBtns{margin-top:0}#boBtns[hidden]{display:none}
@@ -412,6 +425,8 @@ h1 span{color:var(--red)}
 .themeList .wpn.grassBtn::after{content:"";position:absolute;left:0;right:0;bottom:0;height:18px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='18' viewBox='0 0 40 18'%3E%3Cpath d='M0 18 L3 4 L5 18 L8 0 L11 18 L13 6 L16 18 L19 2 L22 18 L24 7 L27 18 L30 1 L33 18 L35 5 L38 18 L40 3 L40 18Z' fill='%234f8a2a'/%3E%3Cpath d='M1 18 L5 9 L7 18 L14 10 L15 18 L21 8 L23 18 L29 9 L31 18 L37 10 L39 18Z' fill='%2378b544'/%3E%3C/svg%3E") repeat-x bottom left/40px 18px;transition:transform .25s}
 .themeList .wpn.grassBtn:hover::after{transform:translateX(-4px) skewX(-6deg)}
 .themeList .wpn.grassBtn.on{background:linear-gradient(#cfe8b0,#8fc455 55%,#4f8a2a);color:#14200d;box-shadow:4px 4px 0 #2f5a1c;outline:2px solid #f7d35e;outline-offset:2px}
+.themeLock{display:inline-block;margin-left:6px;font:600 9px "JetBrains Mono",monospace;letter-spacing:1px;color:var(--ink2);text-transform:uppercase;vertical-align:middle}.themeLock[hidden]{display:none}
+.themeList .wpn.locked{opacity:.45;cursor:not-allowed}
 .themeDev{display:inline-block;margin-left:6px;font:600 9px "JetBrains Mono",monospace;letter-spacing:1px;color:var(--red);text-transform:uppercase;vertical-align:middle}
 .presents{font:700 12px "JetBrains Mono",monospace;letter-spacing:4px;margin:0 0 10px;color:var(--red)}
 h2{font:700 38px/1.05 "Oxanium",sans-serif;letter-spacing:-1px;margin:0 0 10px}
@@ -562,7 +577,7 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
       <button id="wShop">Shop</button>
       <button id="wInv">Inventory <i id="wBoxes"></i></button>
     </div>
-    <div class="seal" aria-hidden="true">v4.50</div>
+    <div class="seal" aria-hidden="true">v4.51</div>
     </div>
     <p class="presents">// SPEED · INK · KILL</p>
     <h1>INK<span>LINE</span></h1>
@@ -742,8 +757,9 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
     </div>
   </div>
   <div data-ipane="boxes">
+    <div class="row invAll"><button id="invOpenInk" class="primary" hidden>Open all Ink Boxes</button><button id="invOpenGilded" class="primary" hidden>Open all Gilded Boxes</button></div>
     <div id="invBoxes" class="invBoxes"></div>
-    <div class="row"><button id="invToShop">Go to the shop</button><button id="invTest" hidden>Tester: add 5 boxes</button></div>
+    <div class="row"><button id="invToShop">Go to the shop</button><button id="invTest" hidden>Tester: add 5 boxes</button><button id="invTestStars" hidden>Tester: +10 stars</button><button id="invTestCoins" hidden>Tester: +1,000 coins</button></div>
   </div>
   <div data-ipane="coll" hidden><p class="note" id="collNote"></p><div id="coll"></div></div>
   <div class="row"><button id="invClose">Close</button></div>
@@ -756,6 +772,7 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
       <div class="bxIn i-back"></div><div class="bxIn i-left"></div><div class="bxIn i-floor"></div>
       <div class="bxLid"><div class="bxFace f-top"><div class="cross"></div><div class="bxSeal" id="bxSeal">I</div></div></div>
     </div></div>
+    <div class="bxBatch" id="bxBatch" hidden></div>
     <div class="bxReveal" id="bxReveal"><div class="bxCard" id="bxCard"><div class="bxSide bxBack"><span id="bxBackTxt">INK</span></div><div class="bxSide boCard" id="boCard"></div></div></div>
   </div>
   <div class="boFoot"><p id="boMsg" class="boMsg"></p>

@@ -12,6 +12,7 @@ export const SLOTS = {
   title: { name: 'Board title', when: 'Beside your name on the leaderboards.' },
   sound: { name: 'Cadence hit sound', when: 'Plays on every hit in Cadence, in place of the usual one.' },
   gate: { name: 'Gate style', when: 'Changes the finish gate on every stage and puzzle.' },
+  theme: { name: 'World theme', when: 'The whole world, the menus and the sounds. Wearing one reloads the page.' },
 };
 
 // slots hidden while their mode is hidden: not dropped by crates and not shown in the Inventory
@@ -52,7 +53,11 @@ export const ITEMS = [
   ['chimes', 'sound', 'epic', 'Glass Chimes', 'Each hit rings a chime that climbs the scale as your combo grows.'],
   ['g-ribbon', 'gate', 'rare', 'Finish Ribbon', 'A ribbon across the gate that snaps as you run through; the ends flutter.'],
   ['g-press', 'gate', 'legendary', 'Printing Press', 'The gate stamps your time onto the page as you cross, and the stamp stays on your results card.'],
-].map(([id, slot, tier, name, look]) => ({ id, slot, tier, name, look }));
+  // world themes (theme.js): box rewards only, never in the daily shop
+  ['th-night', 'theme', 'rare', 'Night', 'The world turned over: pale ink on dark stone, lit windows and bright outlines.'],
+  ['th-concrete', 'theme', 'epic', 'Concrete Jungle', 'A heavier city of raw grey concrete, smog, sodium lamps and hazard yellow, with its own sounds: grit underfoot, steel and the city humming far off.'],
+  ['th-grassline', 'theme', 'legendary', 'GRASSLINE', 'A forest: grass and soil, leaves for ink, warm wood, its own font, and birdsong in the music.'],
+].map(([id, slot, tier, name, look]) => ({ id, slot, tier, name, look, ...(slot === 'theme' ? { theme: id.slice(3) } : {}) }));
 /** the items crates can drop and the Inventory shows (everything outside a hidden slot) */
 export const SHOWN_ITEMS = ITEMS.filter(i => !HIDDEN_SLOTS.includes(i.slot));
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BOX_ODDS, PITY, DUPE_COINS, rollTier, openBox } from '../src/boxes.js';
+import { BOX_ODDS, PITY, DUPE_COINS, rollTier, openBox, openAll, batchTier, revealOrder } from '../src/boxes.js';
 import { ITEMS, MYTHIC, itemById } from '../src/cosmetics.js';
 
 // a fixed sequence of "random" numbers, repeated
@@ -82,4 +82,36 @@ test('crates never drop items from a hidden slot (the Cadence hit sounds)', asyn
     const r = openBox(w, new Set(), w.boxes[0].id, rng);
     assert.ok(!HIDDEN_SLOTS.includes(itemById(r.item).slot), r.item);
   }
+});
+
+test('openAll opens every box at once, in order, and keeps each one\'s own result', () => {
+  const w = wallet(3); w.boxes[2].kind = 'gilded';
+  const owned = new Set(), rs = openAll(w, owned, seq(0.1, 0.5, 0.5));
+  assert.equal(rs.length, 3); assert.equal(w.boxes.length, 0);
+  assert.deepEqual(rs.map(r => r.kind), ['ink', 'ink', 'gilded']);
+  for (const r of rs) assert.ok(owned.has(r.item));
+  assert.deepEqual(openAll(wallet(0), new Set()), []);
+});
+
+test('a batch glows in its best tier, and a Mythic hiding in it does not give itself away', () => {
+  const r = tier => ({ tier, mythic: null });
+  assert.equal(batchTier([r('common'), r('epic'), r('rare')]), 'epic');
+  assert.equal(batchTier([r('common'), { tier: 'rare', mythic: 'x-void' }]), 'rare');
+  assert.equal(batchTier([r('legendary'), r('common')]), 'legendary');
+  assert.equal(batchTier([]), null);
+});
+
+test('a batch reveals from the lowest tier up, so the best card comes last', () => {
+  const rs = [{ tier: 'epic', item: 'a' }, { tier: 'common', item: 'b' }, { tier: 'legendary', item: 'c' }, { tier: 'common', item: 'd' }, { tier: 'rare', item: 'e' }];
+  assert.deepEqual(revealOrder(rs).map(r => r.item), ['b', 'd', 'e', 'a', 'c']);
+  assert.equal(rs[0].item, 'a', 'the results it was given are left as they were');
+});
+
+test('openAll can open just one kind, leaving the other kind shut', () => {
+  const w = wallet(4); w.boxes[1].kind = 'gilded'; w.boxes[3].kind = 'gilded';
+  const rs = openAll(w, new Set(), seq(0.3, 0.6), 'ink');
+  assert.deepEqual(rs.map(r => r.kind), ['ink', 'ink']);
+  assert.deepEqual(w.boxes.map(b => [b.id, b.kind]), [['b1', 'gilded'], ['b3', 'gilded']]);
+  assert.deepEqual(openAll(w, new Set(), seq(0.3), 'gilded').map(r => r.kind), ['gilded', 'gilded']);
+  assert.equal(w.boxes.length, 0);
 });

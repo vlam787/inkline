@@ -8,7 +8,7 @@ import { onAccent, accent } from '../accent.js';
 import { createWheel } from './wheel.js';
 import { repaintMaterials } from './accentpaint.js';
 import { tickInk } from './inkmat.js';
-import { THEMES, LOOK, saveTheme } from '../theme.js';
+import { THEMES, LOOK, saveTheme, themeUnlocked, ownedThemes, isTesterHost } from '../theme.js';
 
 export function createCustomUI({ storage, arms, onClose, onTheme }) {
   const $ = id => document.getElementById(id);
@@ -112,28 +112,40 @@ export function createCustomUI({ storage, arms, onClose, onTheme }) {
   let theme = LOOK.id;   // the one this page was opened with
   const pickBox = $('themePick'), shot = $('themeShot'), cap = $('themeCap');
   // the picture beside the list: the chosen look, or the one you point at
-  const showShot = id => { const t = THEMES.find(x => x.id === id) || THEMES[0]; shot.src = `img/theme-${t.id}.jpg?v=4.8`; cap.textContent = `${t.name}${t.dev ? ' (in development)' : ''}: ${t.blurb}${t.palette !== LOOK.palette ? '. Picking it reloads the page.' : ''}`; };
+  const showShot = id => { const t = THEMES.find(x => x.id === id) || THEMES[0]; shot.src = `img/theme-${t.id}.jpg?v=4.8`; cap.textContent = `${t.name}${t.dev ? ' (in development)' : ''}: ${t.blurb}${!canUse(t.id) ? `. Locked: a ${TIER_WORD[t.item]} reward from loot boxes.` : t.palette !== LOOK.palette ? '. Picking it reloads the page.' : ''}`; };
+  const TIER_WORD = { 'th-night': 'Rare', 'th-concrete': 'Epic', 'th-grassline': 'Legendary' };
   const themeBtns = THEMES.map(t => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'wpn'; b.id = `theme-${t.id}`;
     // GRASSLINE sits apart at the bottom, under its own heading, on a button that looks like a patch of grass
     if (t.world === 'forest') { b.classList.add('grassBtn'); pickBox.append(Object.assign(document.createElement('p'), { className: 'themeSep', textContent: 'Outdoors' })); }
     const name = document.createElement('span'); name.textContent = t.name;
     if (t.dev) name.append(Object.assign(document.createElement('em'), { className: 'themeDev', textContent: 'in development' }));
+    if (t.item) name.append(Object.assign(document.createElement('em'), { className: 'themeLock', textContent: 'found in boxes' }));
     const blurb = document.createElement('small'); blurb.textContent = t.blurb;
     b.append(name, blurb);
-    b.addEventListener('click', () => { theme = t.id; saveTheme(t.id, storage); markTheme(); onTheme?.(t.id); });
+    b.addEventListener('click', () => { if (!canUse(t.id)) return; theme = t.id; saveTheme(t.id, storage); markTheme(); onTheme?.(t.id); });
     b.addEventListener('pointerenter', () => showShot(t.id)); b.addEventListener('focus', () => showShot(t.id));
     b.addEventListener('pointerleave', () => showShot(theme));
     pickBox.append(b); return [t.id, b];
   });
-  function markTheme() { for (const [id, b] of themeBtns) { b.classList.toggle('on', id === theme); b.setAttribute('aria-pressed', String(id === theme)); } showShot(theme); }
+  // Night, Concrete Jungle and GRASSLINE come from boxes: locked until you own one (a tester's computer has them all)
+  const canUse = id => themeUnlocked(id, ownedThemes(storage), isTesterHost());
+  function markTheme() {
+    for (const [id, b] of themeBtns) {
+      const ok = canUse(id);
+      b.classList.toggle('on', id === theme); b.setAttribute('aria-pressed', String(id === theme));
+      b.classList.toggle('locked', !ok); b.setAttribute('aria-disabled', String(!ok));
+      b.querySelector('.themeLock')?.toggleAttribute('hidden', ok);
+    }
+    showShot(theme);
+  }
   markTheme(); onTheme?.(theme);
   let back = null;   // where Done goes: the title screen (onClose) unless the opener says otherwise (the pause menu)
   function open(then = null) {
     back = then;
     box.classList.add('show');
     if (setupPreview()) { showInPreview('L'); showInPreview('R'); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); }
-    showTab('weapons');
+    showTab('weapons'); markTheme();   // a theme from a box since last time is unlocked now
   }
   function close() { box.classList.remove('show'); cancelAnimationFrame(raf); const b = back; back = null; (b || onClose)?.(); }
   return { open, close, get isOpen() { return box.classList.contains('show'); }, get theme() { return theme; } };

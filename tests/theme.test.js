@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { THEMES, loadTheme, saveTheme, themeById, needsReload } from '../src/theme.js';
+import { THEMES, loadTheme, saveTheme, themeById, needsReload, themeUnlocked, resetThemeOnce } from '../src/theme.js';
 
 const mem = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
 
@@ -37,8 +37,8 @@ test('every theme paints everything: the world, enemies, sky, haze and sea', () 
   }
 });
 
-test('Concrete Jungle is in development (GRASSLINE no longer is); GRASSLINE renames the game and changes its sound', () => {
-  assert.ok(!themeById('grassline').dev); assert.equal(themeById('concrete').dev, true);
+test('no theme is in development any more; GRASSLINE renames the game and changes its sound', () => {
+  assert.ok(!themeById('grassline').dev); assert.ok(!themeById('concrete').dev);
   assert.ok(!themeById('night').dev && !themeById('classic').dev);
   const g = themeById('grassline');
   assert.equal(g.title.text.join(''), 'GRASSLINE'); assert.equal(g.world, 'forest'); assert.equal(g.sfx, 'grass'); assert.equal(g.music, 'organic');
@@ -53,4 +53,26 @@ test('switching between Theme 1 and 2 is live; to a theme with other colours rel
   assert.equal(needsReload('classic', 'enhanced'), false);
   assert.equal(needsReload('classic', 'night'), true);
   assert.equal(needsReload('grassline', 'grassline'), false);
+});
+
+test('Theme 1 and 2 are free; Night, Concrete Jungle and GRASSLINE need their item from a box (a tester has them all)', () => {
+  assert.deepEqual(THEMES.map(t => t.item || null), [null, null, 'th-night', 'th-concrete', 'th-grassline']);
+  const owned = new Set(['th-night']);
+  assert.ok(themeUnlocked('classic', owned) && themeUnlocked('enhanced', owned) && themeUnlocked('night', owned));
+  assert.ok(!themeUnlocked('concrete', owned) && !themeUnlocked('grassline', owned));
+  assert.ok(themeUnlocked('grassline', new Set(), true));
+});
+
+test('a saved theme you do not own opens as Theme 1', () => {
+  const s = mem(); saveTheme('grassline', s);
+  assert.equal(loadTheme(s, new Set()), 'classic');
+  assert.equal(loadTheme(s, new Set(['th-grassline'])), 'grassline');
+  assert.equal(loadTheme(s, new Set(), true), 'grassline');
+});
+
+test('everyone is moved back to Theme 1 once; a theme picked after that is kept', () => {
+  const s = mem(); saveTheme('enhanced', s);
+  assert.equal(resetThemeOnce(s), true); assert.equal(loadTheme(s), 'classic');
+  saveTheme('enhanced', s);
+  assert.equal(resetThemeOnce(s), false); assert.equal(loadTheme(s), 'enhanced');
 });

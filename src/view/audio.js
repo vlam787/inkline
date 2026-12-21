@@ -300,6 +300,7 @@ export function createAudio() {
     },
     step: () => {},   // footsteps: only the themes with ground worth hearing have them (below)
     bird: () => {},
+    city: () => {},
   };
 
   // ---- the theme's own ground: GRASSLINE swaps the wet ink for leaves, twigs and soil; Concrete Jungle for grit ----
@@ -331,9 +332,36 @@ export function createAudio() {
       },
     });
   } else if (LOOK.sfx === 'concrete') {
+    // Concrete Jungle: grit underfoot, chunks of concrete instead of splats, steel cable and sheet metal, and the city
+    // humming far off (car horns, a siren, traffic) where GRASSLINE has birds
+    /** loose grit and pebbles skittering: tiny hard ticks scattered over dur, fading */
+    const pebbles = (vol, n = 8, dur = 0.35, delay = 0) => { for (let i = 0; i < n; i++) { const k = i / n; click(vol * (1 - k * 0.7) * R(0.5, 1), R(1800, 5200), delay + Math.pow(k, 1.4) * dur * R(0.8, 1.2)); } };
+    /** struck steel: a short ring of inharmonic partials, like rebar or a girder */
+    const steel = (f, vol, delay = 0, dur = 0.5) => { for (const [m, v] of [[1, 1], [2.76, 0.5], [5.4, 0.28], [8.93, 0.14]]) tone('triangle', f * m, f * m * 0.995, dur / Math.sqrt(m), vol * v, delay); };
+    /** a chunk of concrete cracking off: a dry mid crunch over a dull thud */
+    const chunk = (vol, delay = 0) => { crunchBurst(R(500, 800), R(0.05, 0.09), vol, delay, 0.9); crunchBurst(R(1400, 2200), R(0.03, 0.05), vol * 0.6, delay + 0.01, 1.4); thump(R(95, 120), 45, 0.12, vol * 0.7, delay); };
+    /** dust after a hit: a soft falling hiss */
+    const dust = (vol, dur = 0.5, delay = 0) => sweep('lowpass', 3500, 900, dur, vol, 0.7, delay, false, 0.1, 1);
     Object.assign(SFX, {
       step: () => { click(0.12, R(2200, 2800)); sweep('highpass', 5000, 3000, 0.04, 0.05, 1, 0.005, true); thump(R(120, 140), 80, 0.04, 0.12); },
-      land: () => { thump(R(90, 105), 40, 0.12, 0.5); sweep('bandpass', R(2500, 3500), R(1200, 1800), 0.12, 0.3, 1.5, 0, true, 0.05, 0.6); },
+      jump: () => { thump(R(120, 140), 60, 0.1, 0.42); sweep('highpass', 4200, 2400, 0.06, 0.12, 1, 0, true); pebbles(0.07, 4, 0.18, 0.02); },   // a boot scuffing off the slab
+      airJump: () => { swoosh(500, 1700, 800, 0.16, 0.16, 1.3); click(0.18, R(2600, 3200)); },
+      land: () => { thump(R(90, 105), 40, 0.12, 0.5); sweep('bandpass', R(2500, 3500), R(1200, 1800), 0.12, 0.3, 1.5, 0, true, 0.05, 0.6); pebbles(0.1, 6, 0.3, 0.02); },
+      dash: () => { swoosh(300, 2400, 800, 0.22, 0.26, 1.1, 0, true); thump(R(80, 95), 40, 0.2, 0.45); sweep('highpass', 3800, 1800, 0.2, 0.12, 1, 0.03, true); duck(0.2); },
+      kill: () => {   // the enemy breaks like a chunk of concrete: a crack, a rebar ping, grit and dust
+        chunk(0.85); steel(R(900, 1150), 0.05, 0.02, 0.45); pebbles(0.22, 10, 0.4, 0.04); dust(0.18, 0.5, 0.05); duck(0.45, 0.25);
+      },
+      slamLand: () => { thump(95, 26, 0.55, 0.95); chunk(0.9); chunk(0.6, 0.05); pebbles(0.25, 14, 0.6, 0.03); dust(0.3, 0.8, 0.05); duck(0.55, 0.35); },
+      breakFloor: () => { thump(110, 28, 0.5, 0.9); for (let i = 0; i < 4; i++) chunk(R(0.5, 0.8), i * R(0.03, 0.07)); pebbles(0.3, 18, 0.8, 0.05); dust(0.32, 1.0, 0.1); steel(R(600, 760), 0.04, 0.08, 0.7); duck(0.55); },
+      breakWall: () => { SFX.breakFloor(); thump(90, 35, 0.3, 0.55, 0.04); },
+      grapple: () => { swoosh(1000, 3400, 1600, 0.12, 0.2, 2); tone('sawtooth', R(1900, 2100), R(1200, 1300), 0.14, 0.025, 0.02); steel(R(1500, 1700), 0.03, 0.06, 0.35); },   // steel cable zinging taut
+      bounce: () => { thump(R(150, 170), 70, 0.12, 0.55); for (const f of [R(210, 240), R(330, 360)]) tone('triangle', f, f * 0.9, 0.5, 0.05, 0, 9, f * 0.04); click(0.25, 1900); },   // a sheet of steel flexing
+      city: () => {   // somewhere off in the city
+        const k = Math.random();
+        if (k < 0.4) { const f = R(330, 420); for (const d of [0, 0.32]) { tone('square', f, f, R(0.18, 0.35), 0.012, d); tone('square', f * 1.26, f * 1.26, R(0.18, 0.35), 0.008, d); } }   // a car horn, twice
+        else if (k < 0.65) { tone('sine', 700, 1150, 1.1, 0.012, 0, 0, 0, 'lin'); tone('sine', 1150, 700, 1.1, 0.012, 1.1, 0, 0, 'lin'); }   // a siren rising and falling, far away
+        else sweep('lowpass', 180, 520, R(2, 3.2), 0.12, 0.7, 0, false, 0.45, 1);   // traffic washing past
+      },
     });
   }
 

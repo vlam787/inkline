@@ -29,7 +29,7 @@ function draw(sid, day, roll, owned) {
     const order = FALLBACK[tier].filter(t => s !== 0 || t !== 'common');   // slot 1 never falls back to a Common
     let pick = null;
     for (const t of order) {
-      const pool = SHOWN_ITEMS.filter(i => i.tier === t && !owned.has(i.id) && !taken.has(i.id));
+      const pool = SHOWN_ITEMS.filter(i => i.tier === t && i.slot !== 'theme' && !owned.has(i.id) && !taken.has(i.id));   // themes come from boxes only
       if (pool.length) { pick = pool[Math.floor(rng() * pool.length)].id; break; }
     }
     if (pick) taken.add(pick);

@@ -45,3 +45,17 @@ export function openBox(w, owned, boxId, rng = Math.random) {
   if (mythic) owned.add(mythic);
   return { kind, tier, item, dupe, coins, mythic, pitied, pity: { ...pity } };
 }
+
+/** a box's kind as it opens (an unknown kind opens as an Ink Box) */
+export const kindOf = b => (BOX_ODDS[b.kind] ? b.kind : 'ink');
+/** open every waiting box of one kind ('ink' or 'gilded'; all of them when kind is null) at once, each rolled just as
+ *  openBox rolls it: the results, in box order. The other kind stays shut, to open when you choose */
+export function openAll(w, owned, rng = Math.random, kind = null) {
+  const out = [];
+  for (const b of [...w.boxes]) { if (kind && kindOf(b) !== kind) continue; const r = openBox(w, owned, b.id, rng); if (r) out.push(r); }
+  return out;
+}
+/** the tier a batch's crate glows in: its best roll (a Mythic stays a surprise, so it doesn't count); null for none */
+export const batchTier = rs => rs.reduce((best, r) => (best === null || RANK[r.tier] > RANK[best] ? r.tier : best), null);
+/** the order a batch's cards flip in: lowest tier first, so the best comes last (ties keep box order) */
+export const revealOrder = rs => rs.map((r, i) => [r, i]).sort((a, b) => RANK[a[0].tier] - RANK[b[0].tier] || a[1] - b[1]).map(([r]) => r);

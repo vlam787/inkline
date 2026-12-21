@@ -14,6 +14,8 @@ export const DAILY = [
 ];
 /** an Ink Box bought with coins */
 export const BOX_PRICE = 1000;
+/** a Gilded Box costs stars, not coins */
+export const GILDED_PRICE = 3;
 
 const KEY = 'inkline.wallet';
 const pad = n => String(n).padStart(2, '0');
@@ -50,10 +52,17 @@ export function claimDaily(w, date = new Date()) {
   for (let i = 0; i < (reward.boxes || 0); i++) addBox(w, w.lastClaim);
   return { day, reward };
 }
-const addBox = (w, day) => { let n = w.boxes.length, id; do id = `box-${day}-${n++}`; while (w.boxes.some(b => b.id === id)); const b = { id, kind: 'ink', got: day, opened: false }; w.boxes.push(b); return b; };
+const addBox = (w, day, kind = 'ink') => { let n = w.boxes.length, id; do id = `box-${day}-${n++}`; while (w.boxes.some(b => b.id === id)); const b = { id, kind, got: day, opened: false }; w.boxes.push(b); return b; };
 /** spend BOX_PRICE coins on an Ink Box; null (and nothing spent) if there aren't enough */
 export function buyBox(w, date = new Date()) {
   if (w.coins < BOX_PRICE) return null;
   w.coins -= BOX_PRICE;
   return addBox(w, dayKey(date));
+}
+
+/** spend GILDED_PRICE stars on a Gilded Box; null (and nothing spent) if there aren't enough */
+export function buyGilded(w, date = new Date()) {
+  if (w.stars < GILDED_PRICE) return null;
+  w.stars -= GILDED_PRICE;
+  return addBox(w, dayKey(date), 'gilded');
 }

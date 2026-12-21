@@ -5,12 +5,12 @@ import { WEAPONS } from '../src/weapons.js';
 
 const mem = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
 
-test('34 items across seven slots, ids unique, every tier known', () => {
-  assert.equal(ITEMS.length, 34);
-  assert.deepEqual(Object.keys(SLOTS).sort(), ['burst', 'finish', 'gate', 'ghost', 'sound', 'title', 'trail']);
+test('37 items across eight slots, ids unique, every tier known', () => {
+  assert.equal(ITEMS.length, 37);
+  assert.deepEqual(Object.keys(SLOTS).sort(), ['burst', 'finish', 'gate', 'ghost', 'sound', 'theme', 'title', 'trail']);
   assert.equal(new Set([...ITEMS, ...MASTERY].map(i => i.id)).size, ITEMS.length + MASTERY.length);
   for (const it of ITEMS) { assert.ok(TIERS.includes(it.tier), it.id); assert.ok(SLOTS[it.slot], it.id); }
-  assert.deepEqual(TIERS.map(t => ITEMS.filter(i => i.tier === t).length), [10, 10, 8, 6]);
+  assert.deepEqual(TIERS.map(t => ITEMS.filter(i => i.tier === t).length), [10, 11, 9, 7]);
   assert.equal(itemsIn('finish').length, 9);
 });
 
@@ -67,10 +67,10 @@ test('the Mythic roll pays only under the crate chance, and only items not owned
 
 test('the Collection hides Mythics until one is owned', () => {
   const none = collection(new Set());
-  assert.equal(none.length, 43);
+  assert.equal(none.length, 46);
   assert.ok(!none.some(i => i.tier === 'mythic'));
   const one = collection(new Set(['x-void', 'goldleaf']));
-  assert.equal(one.length, 44);
+  assert.equal(one.length, 47);
   assert.ok(one.find(i => i.id === 'x-void').owned);
   assert.ok(one.find(i => i.id === 'goldleaf').owned);
   assert.ok(!one.find(i => i.id === 'living').owned);
@@ -81,7 +81,7 @@ test('owned items save and load, unknown ids dropped; a tester owns everything',
   saveOwned(new Set(['chalk', 'x-night']), storage);
   st.set('inkline.owned', JSON.stringify([...JSON.parse(st.get('inkline.owned')), 'bogus']));
   assert.deepEqual([...loadOwned(storage)].sort(), ['chalk', 'x-night']);
-  assert.equal(ALL_IDS().size, 48);
+  assert.equal(ALL_IDS().size, 51);
 });
 
 test('equipping a Mythic takes off what it covers: finish, kill burst, speed trail, title and Mastery finishes', () => {
@@ -118,4 +118,8 @@ test('only what you may wear stays on: anything else in the loadout is taken off
   const W = onlyWearable(L, id => ok.has(id));
   assert.equal(W.finish, 'graphite'); assert.equal(W.mythic, null); assert.equal(W.title, null);
   assert.deepEqual(W.mastery, { blade: 'm-blade' });
+});
+
+test('three world themes are box rewards: Night Rare, Concrete Jungle Epic, GRASSLINE Legendary', () => {
+  assert.deepEqual(itemsIn('theme').map(i => [i.id, i.tier, i.theme]), [['th-night', 'rare', 'night'], ['th-concrete', 'epic', 'concrete'], ['th-grassline', 'legendary', 'grassline']]);
 });

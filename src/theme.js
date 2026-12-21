@@ -21,7 +21,7 @@ export const THEMES = [
   { id: 'classic', name: 'Theme 1', blurb: 'The original look', palette: 'ink', post: 0, ...INKWORLD },
   { id: 'enhanced', name: 'Theme 2', blurb: 'Inked outlines, glowing accents, a printed-page colour grade and paper grain', palette: 'ink', post: 1, ...INKWORLD },
   {
-    id: 'night', name: 'Night', blurb: 'The world turned over: pale ink on dark stone, lit windows, bright outlines', palette: 'night', post: 1,
+    id: 'night', name: 'Night', blurb: 'The world turned over: pale ink on dark stone, lit windows, bright outlines', palette: 'night', post: 1, item: 'th-night',
     col: { ink: 0xe6eaf5, white: 0x161a24, top: 0x404a61, side: 0x262d3d, under: 0x0b0d13, fog: 0x0e1119, wash: 0x2c3446,
       spire: 0x3a445c, teal: 0x8d97b0, bonus: 0xffe08a, gold: 0xe8c46c, cityInk: 0x0a0c12, postInk: 0xdbe3ff },
     sky: ['#03050b', '#080c18', '#121a2e', '#0e1119', '#05070c'],
@@ -33,7 +33,7 @@ export const THEMES = [
     world: 'city', sfx: 'ink', music: 'synth', title: null,
   },
   {
-    id: 'concrete', name: 'Concrete Jungle', blurb: 'A heavier city: raw grey concrete, smog, sodium lamps and hazard yellow', palette: 'concrete', post: 1, dev: true,
+    id: 'concrete', name: 'Concrete Jungle', blurb: 'A heavier city: raw grey concrete, smog, sodium lamps and hazard yellow', palette: 'concrete', post: 1, item: 'th-concrete',
     col: { ink: 0x141518, white: 0xe2e0da, top: 0xb4b1a9, side: 0x6f6c66, under: 0x262628, fog: 0xbfbcb4, wash: 0x96928a,
       spire: 0x5b5955, teal: 0x4a4946, bonus: 0xf2b632, gold: 0xe0a431, cityInk: 0x202022, postInk: 0x101113 },
     sky: ['#8f8c86', '#a8a59e', '#c6c2b9', '#bfbcb4', '#86837d'],
@@ -46,7 +46,7 @@ export const THEMES = [
     world: 'concrete', sfx: 'concrete', music: 'synth', title: null,
   },
   {
-    id: 'grassline', name: 'GRASSLINE', blurb: 'A forest: grass and soil, leaves for ink, warm wood and birdsong in the music', palette: 'grass', post: 1,
+    id: 'grassline', name: 'GRASSLINE', blurb: 'A forest: grass and soil, leaves for ink, warm wood and birdsong in the music', palette: 'grass', post: 1, item: 'th-grassline',
     col: { ink: 0x1e2b16, white: 0xf5f1de, top: 0x8cbd57, side: 0x6e5236, under: 0x2b2116, fog: 0xdce8cf, wash: 0xa7be8b,
       spire: 0x5b7843, teal: 0x4c6838, bonus: 0xf7d35e, gold: 0xd8a23e, cityInk: 0x22311a, postInk: 0x1b2913 },
     sky: ['#9fc6dc', '#c3dde5', '#e9f2df', '#dce8cf', '#b7cd9c'],
@@ -62,8 +62,27 @@ export const THEMES = [
 const KEY = 'inkline.theme';
 export const themeById = id => THEMES.find(t => t.id === id) || THEMES[0];
 
-export function loadTheme(storage) {
-  try { const v = storage.getItem(KEY); return THEMES.some(t => t.id === v) ? v : THEMES[0].id; } catch { return THEMES[0].id; }
+/** Theme 1 and 2 are free; the others are box rewards (an item in cosmetics.js), and a tester has them all */
+export function themeUnlocked(id, owned, tester = false) {
+  const t = THEMES.find(x => x.id === id);
+  return !!t && (!t.item || tester || !!owned?.has(t.item));
+}
+/** the saved theme; with owned given, one you don't own opens as Theme 1 */
+export function loadTheme(storage, owned = null, tester = false) {
+  try {
+    const v = storage.getItem(KEY);
+    if (!THEMES.some(t => t.id === v)) return THEMES[0].id;
+    return !owned || themeUnlocked(v, owned, tester) ? v : THEMES[0].id;
+  } catch { return THEMES[0].id; }
+}
+const RESET = 'inkline.themeReset1';
+/** once per player: back to Theme 1 (when themes became box rewards); true the time it moves them */
+export function resetThemeOnce(storage) {
+  try {
+    if (storage.getItem(RESET)) return false;
+    storage.setItem(KEY, THEMES[0].id); storage.setItem(RESET, '1');
+    return true;
+  } catch { return false; }
 }
 export function saveTheme(id, storage) {
   if (!THEMES.some(t => t.id === id)) return false;
@@ -74,12 +93,19 @@ export function saveTheme(id, storage) {
 export const needsReload = (from, to) => themeById(from).palette !== themeById(to).palette;
 
 // the theme the page was opened with: everything that is built once (the world, the sounds) reads it.
-// ?theme=<id> in the address picks one for this visit without saving it.
+// ?theme=<id> in the address picks one for this visit without saving it (only a theme you could pick anyway).
+// A tester's computer is the game served from localhost (as in walletui.js), and has every theme.
+export const isTesterHost = () => ['localhost', '127.0.0.1', '[::1]'].includes(globalThis.location?.hostname);
+export function ownedThemes(storage) {
+  try { return new Set(JSON.parse(storage.getItem('inkline.owned') || '[]')); } catch { return new Set(); }
+}
 function opened() {
   try {
+    const s = globalThis.localStorage, owned = ownedThemes(s), tester = isTesterHost();
+    resetThemeOnce(s);
     const q = typeof location !== 'undefined' && new URLSearchParams(location.search).get('theme');
-    if (q && THEMES.some(t => t.id === q)) return themeById(q);
-    return themeById(loadTheme(globalThis.localStorage));
+    if (q && themeUnlocked(q, owned, tester)) return themeById(q);
+    return themeById(loadTheme(s, owned, tester));
   } catch { return THEMES[0]; }
 }
 export const LOOK = opened();

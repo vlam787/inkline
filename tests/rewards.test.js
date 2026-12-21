@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DAILY, dayKey, loadWallet, saveWallet, canClaim, claimDaily, streakDay, BOX_PRICE, buyBox } from '../src/rewards.js';
+import { DAILY, dayKey, loadWallet, saveWallet, canClaim, claimDaily, streakDay, BOX_PRICE, buyBox, GILDED_PRICE, buyGilded } from '../src/rewards.js';
 
 const mem = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
 const d = s => new Date(`${s}T12:00:00`);
@@ -75,4 +75,14 @@ test('bought boxes get ids that never clash, even several in a day', () => {
   for (let i = 0; i < 3; i++) buyBox(w, d('2026-12-20'));
   claimDaily(w, d('2026-12-20'));
   assert.equal(new Set(w.boxes.map(b => b.id)).size, w.boxes.length);
+});
+
+test('a Gilded Box costs 3 stars: buying takes the stars and adds a shut Gilded Box', () => {
+  assert.equal(GILDED_PRICE, 3);
+  const w = loadWallet(mem()); w.stars = 4; w.coins = 5000;
+  const b = buyGilded(w, d('2026-12-21'));
+  assert.ok(b); assert.equal(w.stars, 1); assert.equal(w.coins, 5000, 'coins are not touched');
+  assert.equal(w.boxes.length, 1); assert.equal(w.boxes[0].kind, 'gilded'); assert.equal(w.boxes[0].opened, false);
+  assert.equal(buyGilded(w, d('2026-12-21')), null, 'not enough stars left');
+  assert.equal(w.stars, 1); assert.equal(w.boxes.length, 1);
 });
