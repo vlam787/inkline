@@ -332,6 +332,9 @@ function makeEnemy(type, M) {
     const iris = new THREE.Mesh(new THREE.CircleGeometry(0.26, 32), M.solid); iris.position.z = 0.5; aim.add(iris);
     const core = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), M.glow); core.name = 'core'; core.position.z = 0.52; aim.add(core);
     const lock = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.035, 8, 48), M.glow); lock.name = 'lock'; lock.position.z = 0.56; aim.add(lock);
+    // its aim: a red line from the eye to you while it locks on, thickening as the shot comes
+    const sight = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 1, 1, 6, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5), M.glow);   // thin at your end
+    sight.name = 'sight'; sight.visible = false; aim.add(sight);
     for (const s of [-1, 1]) {   // heavy lids
       const lid = new THREE.Mesh(new THREE.SphereGeometry(0.6, 24, 8, 0, Math.PI * 2, 0, 0.55), M.solid);
       lid.rotation.x = s > 0 ? 0 : Math.PI; lid.name = s > 0 ? 'lidT' : 'lidB'; aim.add(lid);
@@ -609,6 +612,13 @@ export function createScene(canvas) {
       for (const [z, r, x, y] of [[-0.45, 0.13, 0.05, 0.04], [-0.75, 0.09, -0.06, -0.03], [-1.0, 0.06, 0.03, 0.06]]) {
         const d = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), M.liquid); d.position.set(x, y, z); g.add(d);
       }
+      // a watcher's bolt: a bright red spear head and a long glowing streak behind it (hidden for ink globs)
+      const spear = new THREE.Group(); spear.name = 'spear'; spear.visible = false; g.add(spear);
+      const head = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.1, 10).rotateX(Math.PI / 2), M.glow); head.position.z = 0.3; spear.add(head);
+      const headO = new THREE.Mesh(new THREE.ConeGeometry(0.3, 1.3, 10).rotateX(Math.PI / 2), M.outline); headO.position.z = 0.3; spear.add(headO);
+      const core = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 10), M.glow); spear.add(core);
+      const streak = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.01, 7, 8, 1, true).rotateX(Math.PI / 2).translate(0, 0, -3.5), M.glow); streak.name = 'streak'; spear.add(streak);
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.05, 6, 32), M.glow); halo.name = 'boltHalo'; spear.add(halo);
       dyn.add(g); projPool.push(g);
     }
     return projPool[i];
@@ -691,6 +701,9 @@ export function createScene(canvas) {
         aim.getObjectByName('core').scale.setScalar(e.charge < 0 ? 0.6 : 1 + k * 1.8);
         aim.getObjectByName('lidT').rotation.x = -0.15 - k * 0.5; aim.getObjectByName('lidB').rotation.x = Math.PI + 0.15 + k * 0.5;
         body.position.x = k > 0.6 ? Math.sin(t * 90) * 0.02 : 0;
+        const sight = aim.getObjectByName('sight'), dist = Math.hypot(pp.x - e.pos.x, pp.y - e.pos.y - 0.55, pp.z - e.pos.z);
+        sight.visible = k > 0;
+        if (k > 0) { const th = 0.02 + k * k * 0.05 + (k > 0.75 ? Math.abs(Math.sin(t * 40)) * 0.02 : 0); sight.scale.set(th, th, Math.max(0.1, dist - 3.5)); sight.position.z = 0.5; }   // it stops short of you
       }
       if (e.type === 'drummer') {
         g.rotation.y = 0;
@@ -719,7 +732,10 @@ export function createScene(canvas) {
       const m = projMesh(i); m.visible = true; m.position.set(p.pos.x, p.pos.y, p.pos.z);
       // the drops trail behind along its flight; a returned shot is a bigger glob heading back at its shooter
       m.lookAt(m.position.x + p.vel.x, m.position.y + p.vel.y, m.position.z + p.vel.z);
-      if (p.heavy) m.scale.set(0.6, 0.6, 3.2); else m.scale.setScalar(p.reflected ? 1.35 : 1);
+      const spear = m.getObjectByName('spear'); spear.visible = !!p.heavy;
+      for (const c of m.children) if (c !== spear) c.visible = !p.heavy;
+      m.scale.setScalar(p.heavy ? 1 : p.reflected ? 1.35 : 1);
+      if (p.heavy) { const hl = m.getObjectByName('boltHalo'); hl.rotation.z = t * 9; hl.scale.setScalar(1 + Math.sin(t * 30) * 0.25); }
       const glob = m.getObjectByName('glob'), wob = Math.sin(t * 22 + i);
       glob.rotation.set(t * 5 + i, t * 3, 0); glob.scale.set(1 + wob * 0.12, 1 - wob * 0.1, 1 + wob * 0.06);
     });

@@ -302,6 +302,11 @@ body.cadenceOn #timer,body.cadenceOn #medalLine,body.cadenceOn #ghostDelta,body.
 .collItem .collOn{position:absolute;top:7px;right:8px;font:700 10px "JetBrains Mono",monospace;background:var(--ink);color:var(--paper);padding:1px 5px}
 .collItem.on{box-shadow:4px 4px 0 var(--tc);outline:2px solid var(--ink)}
 .collItem.locked{opacity:.5;filter:grayscale(.8);cursor:default}
+.collItem.buyable{opacity:.8;filter:grayscale(.45);cursor:pointer}
+.collItem.buyable:not(:disabled):hover{opacity:1;filter:none;transform:translate(-1px,-1px);box-shadow:3px 3px 0 var(--ink)}
+.collItem.buyable:disabled{opacity:.5;filter:grayscale(.8);cursor:default}
+.collItem.asking{opacity:1;filter:none;outline:2px dashed var(--tc);box-shadow:4px 4px 0 var(--tc)}
+.collItem .collPrice{position:absolute;top:7px;right:8px;font:700 10px "JetBrains Mono",monospace;border:1.5px solid var(--ink);padding:0 5px;background:var(--paper)}
 .collItem:not(.locked):hover{transform:translate(-1px,-1px);box-shadow:3px 3px 0 var(--ink)}
 .collTier{font:700 10px "JetBrains Mono",monospace;letter-spacing:2px;text-transform:uppercase;color:var(--tc)}
 .common{--tc:#7d7a73}.rare{--tc:#2f7be0}.epic{--tc:#8a3cf0}.legendary{--tc:#c98a00}.mastery{--tc:var(--red)}.mythic{--tc:#b8860b}
@@ -594,7 +599,7 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
       <button id="wShop">Shop</button>
       <button id="wInv">Inventory <i id="wBoxes"></i></button>
     </div>
-    <div class="seal" aria-hidden="true">v4.57</div>
+    <div class="seal" aria-hidden="true">v4.58</div>
     </div>
     <p class="presents">// SPEED · INK · KILL</p>
     <h1>INK<span>LINE</span></h1>
@@ -770,7 +775,7 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
   <div data-ipane="shop" hidden>
     <div class="shop">
       <div class="shAwning" aria-hidden="true"></div>
-      <div class="shSign"><span>The Ink Shop</span><small>open every day · coins only</small></div>
+      <div class="shSign"><span>The Ink Shop</span><small>open every day · coins and stars</small></div>
       <div class="shHead"><h3>Today's items</h3><span class="shFresh">new items at midnight</span></div>
       <div class="shDaily" id="shDaily"></div>
       <div class="shReroll"><button type="button" id="shReroll"></button><span id="shRerollNote"></span></div>

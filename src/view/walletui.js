@@ -9,6 +9,7 @@ import { unpaidGoals, payGoals, goalsFor } from '../goals.js';
 import { earnRun, earnCadence, earnSurvive, DAY_CAP } from '../earn.js';
 import { SHOP_PRICE, todaysShop, buyFromShop, rerollShop, rerollPrice } from '../dailyshop.js';
 import { LOOK, saveTheme } from '../theme.js';
+import { unlockPrice, unlockWithStars } from '../unlock.js';
 import { SLOTS, SHOWN_ITEMS as ITEMS, HIDDEN_SLOTS, MASTERY, MYTHIC, itemById, loadOwned, saveOwned, ALL_IDS, loadCosmetics, saveCosmetics, equip } from '../cosmetics.js';
 
 const $ = id => document.getElementById(id);
@@ -162,14 +163,16 @@ export function createWalletUI({ storage, audio, board, onOpen, onClose, onEquip
       box.append(t);
     }
   }
+  let unlockAsk = null;   // the locked card waiting for its second click
   function paintCollection() {
     const L = loadCosmetics(storage), list = $('coll'); list.replaceChildren();
     const have = [...ITEMS, ...MASTERY].filter(i => owned.has(i.id)).length;
     $('collCount').textContent = `${have}/${ITEMS.length + MASTERY.length}`;
-    $('collNote').textContent = tester ? 'Tester: everything can be worn on this computer.' : 'Click something you own to wear it; click it again to take it off.';
+    $('collNote').textContent = tester ? 'Tester: everything can be worn on this computer.' : `Click something you own to wear it; click it again to take it off. Stars unlock what you haven't found: any Epic for ${STAR} 10, any Legendary for ${STAR} 25 (you have ${STAR} ${w.stars}).`;
     const worn = it => it.slot === 'theme' ? LOOK.id === it.theme : it.slot === 'mastery' ? L.mastery[it.weapon] === it.id : L[it.slot] === it.id;
     const card = it => {
-      const ok = canWear(it.id), on = worn(it);
+      const ok = canWear(it.id), on = worn(it), price = ok ? null : unlockPrice(it.id, owned);
+      if (price !== null) return unlockCard(it, price);
       const c = el('button', `collItem ${it.tier}${ok ? '' : ' locked'}${on ? ' on' : ''}`); c.type = 'button'; c.dataset.item = it.id;
       c.append(el('span', 'collTier', TIER_NAME[it.tier]), el('b', null, it.name), el('span', 'collLook', it.look));
       if (it.slot === 'mastery' && !owned.has(it.id)) c.append(el('span', 'collHow', `Earn it: Ace 12 stages holding it, and ${it.feat}`));
@@ -185,6 +188,23 @@ export function createWalletUI({ storage, audio, board, onOpen, onClose, onEquip
       });
       return c;
     };
+    // an Epic or Legendary you haven't found: unlock it with stars. The first click asks, the second spends
+    const unlockCard = (it, price) => {
+      const asking = unlockAsk === it.id, short = price - w.stars;
+      const c = el('button', `collItem ${it.tier} locked buyable${asking ? ' asking' : ''}`); c.type = 'button'; c.dataset.item = it.id;
+      c.append(el('span', 'collTier', TIER_NAME[it.tier]), el('b', null, it.name), el('span', 'collLook', it.look));
+      c.append(el('span', 'collHow', short > 0 ? `Found in boxes, or unlock for ${STAR} ${price} (${short} more ${short === 1 ? 'star' : 'stars'} needed)`
+        : asking ? `Click again to spend ${STAR} ${price} and unlock it` : `Found in boxes, or click to unlock for ${STAR} ${price}`));
+      c.append(el('span', 'collPrice', `${STAR} ${price}`));
+      c.disabled = short > 0;
+      c.addEventListener('click', () => {
+        if (!asking) { unlockAsk = it.id; audio?.play('woodTap'); paintCollection(); return; }
+        w = loadWallet(storage); owned = loadOwned(storage); unlockAsk = null;
+        if (unlockWithStars(w, owned, it.id)) { saveWallet(w, storage); saveOwned(owned, storage); audio?.play('catch'); audio?.play('woodKnock'); refresh(); }
+        paintCollection();
+      });
+      return c;
+    };
     const group = (title, items) => {
       if (!items.length) return;
       list.append(el('h3', 'collHead', title));
@@ -197,7 +217,7 @@ export function createWalletUI({ storage, audio, board, onOpen, onClose, onEquip
   }
   const order = it => ['legendary', 'epic', 'rare', 'common'].indexOf(it.tier);
   function showInventory(which = tab) {
-    reload();
+    reload(); unlockAsk = null;
     $('inventory').classList.add('show'); onOpen?.();
     showTab(which);
   }
