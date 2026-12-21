@@ -5,7 +5,11 @@ import { isTesterOn, unlockTester, lockTester, testerAsk } from '../tester.js';
 
 const gate = document.getElementById('testerGate'), $ = id => document.getElementById(id);
 
-function reloadClean() {
+// the files that read tester mode: fetched fresh first, so a browser still holding copies from before an
+// update (GitHub Pages lets it keep them 10 minutes) doesn't reload into code that ignores tester mode
+const READERS = ['src/tester.js', 'src/theme.js', 'src/main.js', 'src/view/walletui.js', 'src/view/customui.js', 'src/view/testergate.js'];
+async function reloadClean() {
+  await Promise.all(READERS.map(f => fetch(f, { cache: 'reload' }).catch(() => null)));
   const u = new URL(location.href); u.searchParams.delete('tester');
   location.replace(u.toString());
 }
