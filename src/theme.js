@@ -5,6 +5,7 @@
 // the sounds and the instruments of every track; Concrete Jungle is a heavier, greyer city; Night turns it all
 // over, pale ink on a dark world, so enemies and edges still stand out.
 // A theme with a different palette takes effect by reloading the page (the world is built in its colours).
+import { isTesterOn } from './tester.js';
 
 const INKWORLD = {
   col: { ink: 0x0d0c0b, white: 0xf3efe6, top: 0xeeece7, side: 0x9a978f, under: 0x2a2927, fog: 0xe8e6e1, wash: 0xb5b2ab,
@@ -94,8 +95,8 @@ export const needsReload = (from, to) => themeById(from).palette !== themeById(t
 
 // the theme the page was opened with: everything that is built once (the world, the sounds) reads it.
 // ?theme=<id> in the address picks one for this visit without saving it (only a theme you could pick anyway).
-// A tester's computer is the game served from localhost (as in walletui.js), and has every theme.
-export const isTesterHost = () => ['localhost', '127.0.0.1', '[::1]'].includes(globalThis.location?.hostname);
+// Tester mode (localhost, or unlocked with the tester link: see tester.js) has every theme.
+export const isTesterHost = () => isTesterOn();
 export function ownedThemes(storage) {
   try { return new Set(JSON.parse(storage.getItem('inkline.owned') || '[]')); } catch { return new Set(); }
 }

@@ -79,9 +79,9 @@ export const MASTERY = [
  *  They only ever come as a hidden extra on top of a crate's normal drop (rollMythicBonus). */
 export const MYTHIC = [
   ['x-dragon', 'Ink Dragon', 'Black lacquer with gold scales, and a shimmer of gold that ripples down the blade. Kills release a brush-drawn dragon that coils out of the enemy and climbs into the sky. At speed, gold embers and scales swirl in your wake.'],
-  ['x-night', 'Night Sky', 'The weapon is a window onto deep space: stars and nebula drift inside it as you turn. Kills crush the enemy into a point of light that bursts into a constellation, with lines drawn between the stars. Your path leaves stardust and nebula clouds.'],
-  ['x-storm', 'Stormwriter', 'Slate-dark metal with lightning crawling through it. Kills call a bolt down from the sky onto the enemy, with a white flash and a scorch mark on the ground. At speed, sparks of lightning arc off you to the floor.'],
-  ['x-ember', 'Burning Page', 'Paper that is always burning: a glowing edge eats along the blade and the paper renews behind it. Kills burn the enemy away like a page held to a flame, with ash rising. Embers and little flames trail behind you.'],
+  ['x-night', 'Starfall', 'The weapon is a window onto deep space: stars and nebula drift inside it as you turn. Kills crush the enemy into a point of light that bursts into a constellation, with lines drawn between the stars. Your path leaves stardust and nebula clouds.'],
+  ['x-storm', 'Skysplitter', 'Slate-dark metal with lightning crawling through it. Kills call a bolt down from the sky onto the enemy, with a white flash and a scorch mark on the ground. At speed, sparks of lightning arc off you to the floor.'],
+  ['x-ember', 'Ashfall', 'Paper that is always burning: a glowing edge eats along the blade and the paper renews behind it. Kills burn the enemy away like a page held to a flame, with ash rising. Embers and little flames trail behind you.'],
   ['x-void', 'Event Horizon', 'Darker than ink, with a bright ring of light swirling round it. Kills open a tiny black hole that drags the pieces in, collapses and throws out a shockwave. Your path drags dark wisps after you.'],
 ].map(([id, name, look]) => ({ id, slot: 'mythic', tier: 'mythic', name, look }));
 

@@ -232,7 +232,7 @@ export function finishMaterial(id) {
           float band = pow(0.5 + 0.5 * sin(vP.z * 16.0 - time * 5.0 + nn(vP.zy * 20.0) * 2.0), 8.0);
           c += vec3(1.0, 0.74, 0.25) * band * (0.25 + lum * 2.5);
           if (hh(floor(vP.zy * 220.0) + floor(time * 9.0)) > 0.992) c += vec3(1.0, 0.9, 0.6) * 1.5;
-        } else if (myth < 2.5 && myth > 1.5) {   // Night Sky: a window onto space, the stars sliding as the weapon turns
+        } else if (myth < 2.5 && myth > 1.5) {   // Starfall: a window onto space, the stars sliding as the weapon turns
           vec2 sp = gl_FragCoord.xy + n.xy * 160.0;
           float neb = nn(sp * 0.006 + time * 0.03) * 0.6 + nn(sp * 0.017 - time * 0.02) * 0.4;
           vec3 sky = mix(vec3(0.01, 0.015, 0.06), vec3(0.22, 0.08, 0.38), smoothstep(0.35, 0.85, neb));
@@ -243,13 +243,13 @@ export function finishMaterial(id) {
           float shoot = fract(time * 0.23); vec2 sd = sp * 0.004 - vec2(shoot * 4.0 - 1.0, 1.0 - shoot * 2.0);
           sky += vec3(1.0) * smoothstep(0.012, 0.0, abs(sd.x + sd.y)) * smoothstep(0.25, 0.0, abs(sd.x - sd.y)) * step(0.6, shoot);
           c = sky + vec3(0.55, 0.65, 1.0) * pow(f, 2.0) * 0.8;
-        } else if (myth < 3.5 && myth > 2.5) {   // Stormwriter: lightning crawling through slate, flaring at random
+        } else if (myth < 3.5 && myth > 2.5) {   // Skysplitter: lightning crawling through slate, flaring at random
           float r1 = abs(nn(vec2(vP.z * 28.0, vP.y * 28.0) + vec2(time * 0.9, -time * 0.4)) - 0.5);
           float r2 = abs(nn(vec2(vP.z * 55.0, vP.y * 55.0) - vec2(time * 1.3, 0.0)) - 0.5);
           float flare = step(0.72, nn(vec2(time * 9.0, 3.0)));
           float vein = smoothstep(0.035, 0.0, r1) + smoothstep(0.02, 0.0, r2) * 0.6;
           c += vec3(0.55, 0.88, 1.0) * vein * (0.7 + 2.2 * flare) + vec3(0.35, 0.6, 1.0) * flare * f * 0.8;
-        } else if (myth < 4.5 && myth > 3.5) {   // Burning Page: a glowing front eats along the paper, char behind, fresh paper after
+        } else if (myth < 4.5 && myth > 3.5) {   // Ashfall: a glowing front eats along the paper, char behind, fresh paper after
           float dd = fract(vP.z * 1.6 - time * 0.22) + (nn(vP.zy * 30.0) - 0.5) * 0.18;
           float edge = exp(-abs(dd - 0.1) * 55.0);
           c = mix(c, vec3(0.06, 0.04, 0.03), smoothstep(0.12, 0.02, dd) * smoothstep(-0.2, 0.02, dd));

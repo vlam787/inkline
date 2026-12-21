@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createRibbon } from './ribbons.js';
+import { constellation, glassCracks, inkSplats } from '../finisherplan.js';
 
 // The five Mythic sets' world effects: each kill burst is a small scene of its own, and each trail is richer than
 // any Legendary's. Looks only, like everything in itemfx.js, which hosts these: it passes in its helpers and calls
@@ -68,7 +69,14 @@ const TEX = {
     g.strokeStyle = '#e0a91b'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(104, 62); g.quadraticCurveTo(122, 96, 108, 124); g.stroke(); g.beginPath(); g.moveTo(96, 64); g.quadraticCurveTo(80, 104, 92, 126); g.stroke();
     g.fillStyle = '#ffd24a'; g.beginPath(); g.ellipse(78, 50, 6, 4, -0.2, 0, 6.28); g.fill(); g.fillStyle = '#0c0a08'; g.fillRect(77, 47, 2, 6);
   })),
-  // a scrap of page with the enemy drawn on it, for Burning Page
+  // a splash of ink: a ragged blot with drops thrown round it
+  blot: memo(() => texOf(256, 256, (g, w) => {
+    const c = w / 2; g.fillStyle = '#0b0a09'; g.beginPath();
+    for (let i = 0; i <= 28; i++) { const a = i / 28 * 6.283, r = c * (0.42 + Math.random() * 0.14 + (i % 4 === 0 ? 0.12 : 0)); i ? g.lineTo(c + Math.cos(a) * r, c + Math.sin(a) * r) : g.moveTo(c + Math.cos(a) * r, c + Math.sin(a) * r); }
+    g.closePath(); g.fill();
+    for (let i = 0; i < 14; i++) { const a = Math.random() * 6.283, d = c * (0.62 + Math.random() * 0.3); g.beginPath(); g.arc(c + Math.cos(a) * d, c + Math.sin(a) * d, 3 + Math.random() * 9, 0, 6.283); g.fill(); }
+  })),
+  // a scrap of page with the enemy drawn on it, for Ashfall
   page: memo(() => texOf(256, 320, (g, w, h) => {
     g.fillStyle = '#f2ead6'; g.fillRect(8, 8, w - 16, h - 16);
     g.strokeStyle = 'rgba(120,100,70,.25)'; for (let y = 40; y < h - 20; y += 18) { g.beginPath(); g.moveTo(24, y); g.lineTo(w - 24, y); g.stroke(); }
@@ -363,71 +371,314 @@ export function createMythicFx({ scene, camera, add, sprite, fade, camDir }) {
     }
   }
 
-  // ---------- finishers: each set's own moment as you cross the finish line ----------
-  /** the screen's edges catch fire and burn in like a page held to a flame, then the burn fades */
-  function pageBurn(dur = 1.9) {
-    const c = document.createElement('canvas'); c.className = 'mythburn'; const W = 480, H = 272; c.width = W; c.height = H;
-    Object.assign(c.style, { position: 'fixed', inset: '0', width: '100%', height: '100%', pointerEvents: 'none', zIndex: 4, imageRendering: 'auto' });
-    document.body.appendChild(c); const g = c.getContext('2d'), img = g.createImageData(W, H), field = new Float32Array(W * H);
+  // ---------- finishers: each set's own moment as you cross the finish line (lengths: finisherplan.js) ----------
+  // A finisher draws in the world ahead of you and on layers over the whole screen; stopFinisher() clears it all
+  // at once (a skip, a restart). The world parts end on their own.
+  const fin = { layers: new Set(), timers: new Set() };
+  const later = (sec, fn) => { const h = setTimeout(() => { fin.timers.delete(h); fn(); }, sec * 1000); fin.timers.add(h); };
+  const clamp01 = v => Math.max(0, Math.min(1, v)), ramp = (t, a, b) => clamp01((t - a) / (b - a));
+  /** a canvas over the whole screen, cleared and drawn by draw(g, W, H, t) every frame for dur seconds */
+  function screenLayer(dur, draw, z = 4) {
+    const c = document.createElement('canvas'), dpr = Math.min(1.5, devicePixelRatio || 1);
+    c.className = 'mythlayer'; Object.assign(c.style, { position: 'fixed', inset: '0', width: '100%', height: '100%', pointerEvents: 'none', zIndex: z });
+    document.body.appendChild(c); const g = c.getContext('2d'), t0 = performance.now(), L = { c, raf: 0, end: null };
+    fin.layers.add(L);
+    const done = () => { cancelAnimationFrame(L.raf); c.remove(); fin.layers.delete(L); L.end?.(); };
+    const step = () => {
+      const t = (performance.now() - t0) / 1000; if (t > dur || !c.isConnected) { done(); return; }
+      const W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+      g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, H);
+      try { draw(g, W, H, t); } catch (err) { console.warn('finisher layer', err); done(); return; }
+      L.raf = requestAnimationFrame(step);
+    };
+    L.done = done; step(); return L;
+  }
+  const gameCanvas = () => document.getElementById('game');
+  function unwarp() { const gc = gameCanvas(); if (gc) { gc.style.transform = ''; gc.style.filter = ''; } }
+  function stopFinisher() {
+    for (const h of fin.timers) clearTimeout(h); fin.timers.clear();
+    for (const L of [...fin.layers]) L.done(); unwarp();
+  }
+  const onScreen = p => { const v = p.clone().project(camera); return { x: (v.x + 1) / 2, y: (1 - v.y) / 2 }; };
+  /** a soft round light: rgb as 'r,g,b' */
+  const glow = (g, x, y, r, rgb, a) => { if (r <= 0 || a <= 0) return; const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${rgb},${a})`); gr.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); };
+  /** a four-point star of light */
+  const glint = (g, x, y, r, a) => { if (a <= 0) return; g.save(); g.globalAlpha = Math.min(1, a); g.fillStyle = '#fff'; for (const [sx, sy] of [[1, 0.07], [0.07, 1]]) { g.beginPath(); g.ellipse(x, y, r * sx, r * sy, 0, 0, 6.283); g.fill(); } g.restore(); };
+  /** stroke the first fraction k (0..1) of a polyline of screen points */
+  function partLine(g, pts, k) {
+    let total = 0; for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    let left = total * clamp01(k); g.beginPath(); g.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length && left > 0; i++) {
+      const [ax, ay] = pts[i - 1], [bx, by] = pts[i], d = Math.hypot(bx - ax, by - ay), f = Math.min(1, left / (d || 1));
+      g.lineTo(ax + (bx - ax) * f, ay + (by - ay) * f); left -= d;
+    }
+    g.stroke();
+  }
+
+  // ----- Starfall: night falls over the whole screen and one great constellation draws itself across it -----
+  function starfall() {
+    const C = constellation(), S0 = 0.65, D = 1.85;   // the figure draws from S0 for D seconds
+    const field = Array.from({ length: 280 }, () => ({ x: Math.random(), y: Math.random(), r: Math.random() < 0.07 ? 1.5 : 0.35 + Math.random() * 0.75, ph: Math.random() * 6, f: 1.5 + Math.random() * 5 }));
+    const neb = ['70,40,170', '30,70,180', '130,40,150', '20,100,160', '60,30,130'].map(col => ({ x: Math.random(), y: 0.1 + Math.random() * 0.7, r: 0.3 + Math.random() * 0.35, col }));
+    const shoot = Array.from({ length: 5 }, (_, i) => ({ t: 2.7 + i * 0.12, x: 0.35 + Math.random() * 0.6, y: 0.02 + Math.random() * 0.3, dx: -(0.4 + Math.random() * 0.25), dy: 0.2 + Math.random() * 0.15 }));
+    screenLayer(3.6, (g, W, H, t) => {
+      const sc = H / 720, dark = ramp(t, 0, 0.5) * (1 - ramp(t, 3.05, 3.6)), fade = 1 - ramp(t, 3.0, 3.55);
+      const flare = ramp(t, 2.55, 2.68) * (1 - ramp(t, 2.68, 3.3));
+      g.fillStyle = `rgba(2,4,14,${0.94 * dark})`; g.fillRect(0, 0, W, H);
+      for (const n of neb) glow(g, n.x * W, n.y * H, n.r * H, n.col, 0.2 * dark);
+      for (const s of field) { const a = dark * ramp(t, 0.15, 0.8) * (0.35 + 0.65 * Math.sin(t * s.f + s.ph) ** 2); g.fillStyle = `rgba(225,232,255,${a})`; g.fillRect(s.x * W, s.y * H, s.r * sc * 2, s.r * sc * 2); }
+      const P = i => [C.stars[i].x * W, C.stars[i].y * H];
+      g.lineCap = 'round';
+      for (const l of C.lines) {
+        const k = ease((t - S0 - l.at * D) / 0.3); if (k <= 0) continue;
+        const [ax, ay] = P(l.a), [bx, by] = P(l.b), ex = ax + (bx - ax) * k, ey = ay + (by - ay) * k;
+        g.strokeStyle = `rgba(120,160,255,${(0.28 + flare * 0.45) * fade})`; g.lineWidth = (7 + flare * 10) * sc; g.beginPath(); g.moveTo(ax, ay); g.lineTo(ex, ey); g.stroke();
+        g.strokeStyle = `rgba(238,244,255,${0.92 * fade})`; g.lineWidth = (1.8 + flare * 1.6) * sc; g.beginPath(); g.moveTo(ax, ay); g.lineTo(ex, ey); g.stroke();
+        if (k < 1) { glow(g, ex, ey, 18 * sc, '200,215,255', 0.9 * fade); glint(g, ex, ey, 12 * sc, fade); }   // the point of light drawing it
+      }
+      C.stars.forEach((s, i) => {   // each star lights with a burst as its line reaches it
+        const k = t - (S0 + s.at * D); if (k < 0) return;
+        const pop = Math.max(0, 1 - k / 0.45), tw = 0.8 + 0.2 * Math.sin(t * 7 + i * 2), size = (s.size === 2 ? 1.6 : 1) * sc, [x, y] = P(i);
+        glow(g, x, y, (28 + pop * 70 + flare * 50) * size, '170,195,255', (0.45 + pop * 0.55) * fade);
+        glint(g, x, y, (16 + pop * 46 + flare * 36) * size * tw, fade);
+        g.fillStyle = `rgba(255,255,255,${fade})`; g.beginPath(); g.arc(x, y, 3.4 * size, 0, 6.283); g.fill();
+      });
+      if (t > 2.55 && t < 3.45) { const k = (t - 2.55) / 0.9; g.strokeStyle = `rgba(205,220,255,${0.65 * (1 - k)})`; g.lineWidth = (5 - k * 3) * sc; g.beginPath(); g.arc(W / 2, H / 2, ease(k) * Math.hypot(W, H) * 0.62, 0, 6.283); g.stroke(); }
+      for (const s of shoot) {
+        const k = (t - s.t) / 0.5; if (k < 0 || k > 1) continue;
+        const x = (s.x + s.dx * k) * W, y = (s.y + s.dy * k) * H, tx = x - s.dx * 0.3 * W, ty = y - s.dy * 0.3 * H, gr = g.createLinearGradient(x, y, tx, ty);
+        gr.addColorStop(0, `rgba(255,255,255,${1 - k})`); gr.addColorStop(1, 'rgba(160,190,255,0)'); g.strokeStyle = gr; g.lineWidth = 2.6 * sc; g.beginPath(); g.moveTo(x, y); g.lineTo(tx, ty); g.stroke();
+        glint(g, x, y, 10 * sc, 1 - k);
+      }
+    });
+  }
+
+  // ----- Ashfall: the screen burns in from its edges, faster and faster, then blows apart from the middle -----
+  function ashfall(world, eye, f, right) {
+    const BW = 320, BH = 180, bc = document.createElement('canvas'); bc.width = BW; bc.height = BH;
+    const bg = bc.getContext('2d'), img = bg.createImageData(BW, BH), field = new Float32Array(BW * BH);
     const hsh = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); };
     const nz = (x, y) => { const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
       return (hsh(ix, iy) * (1 - ux) + hsh(ix + 1, iy) * ux) * (1 - uy) + (hsh(ix, iy + 1) * (1 - ux) + hsh(ix + 1, iy + 1) * ux) * uy; };
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const e = Math.min(x / W, 1 - x / W, (y / H) * 0.6, (1 - y / H) * 0.6) * 2; field[y * W + x] = e * 0.75 + (nz(x / 28, y / 28) * 0.6 + nz(x / 9, y / 9) * 0.3 + nz(x / 3, y / 3) * 0.1) * 0.25; }
-    const t0 = performance.now();
-    const step = () => {
-      const t = (performance.now() - t0) / 1000; if (t > dur) { c.remove(); return; }
-      const prog = 0.33 * ease(t / 0.8), fadeOut = t > dur - 0.5 ? (dur - t) / 0.5 : 1, d = img.data;
-      for (let i = 0; i < W * H; i++) {
-        const f = field[i], k = i * 4;
-        if (f < prog - 0.06) { d[k] = 20; d[k + 1] = 12; d[k + 2] = 8; d[k + 3] = 235 * fadeOut; }                       // burnt through
-        else if (f < prog) { const r = (f - (prog - 0.06)) / 0.06; d[k] = 255; d[k + 1] = 90 + 140 * r; d[k + 2] = 20 + 60 * r; d[k + 3] = 255 * fadeOut; }   // the glowing edge
-        else if (f < prog + 0.05) { const r = 1 - (f - prog) / 0.05; d[k] = 70; d[k + 1] = 45; d[k + 2] = 25; d[k + 3] = 120 * r * fadeOut; }   // scorched
-        else d[k + 3] = 0;
+    // how soon each spot burns: 0 at the edges, 1 in the middle, ragged
+    for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) {
+      const e = Math.min(Math.min(x, BW - 1 - x) / (BW / 2), Math.min(y, BH - 1 - y) / (BH / 2));
+      field[y * BW + x] = e * 0.82 + (nz(x / 22, y / 22) * 0.6 + nz(x / 7, y / 7) * 0.3 + nz(x / 2.5, y / 2.5) * 0.1) * 0.18;
+    }
+    const BOOM = 1.85, embers = [], ash = [];
+    const prog = t => 0.97 * Math.pow(clamp01(t / BOOM), 1.7);   // slow at first, racing in at the end
+    screenLayer(3.4, (g, W, H, t) => {
+      const sc = H / 720, p = prog(t), charA = t < BOOM ? 1 : 1 - ramp(t, BOOM, BOOM + 0.35), d = img.data;
+      if (t < BOOM) { const hr = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, H * 0.6); hr.addColorStop(0, `rgba(255,140,40,${0.1 + p * 0.25})`); hr.addColorStop(1, 'rgba(255,90,20,0)'); g.fillStyle = hr; g.fillRect(0, 0, W, H); }   // the heat, in the part still left
+      if (charA > 0) {
+        const flick = 0.7 + 0.3 * Math.sin(t * 9);   // the embers in the char glow and dim together
+        for (let i = 0; i < BW * BH; i++) {
+          const v = field[i], k = i * 4;
+          if (v < p - 0.05) { const em = Math.max(0, nz(i % BW / 9 + t * 1.5, Math.floor(i / BW) / 9 - t) - 0.8) * 5 * flick; d[k] = 12 + em * 200; d[k + 1] = 8 + em * 60; d[k + 2] = 6 + em * 8; d[k + 3] = 250; }   // burnt through, a few embers glowing in the char
+          else if (v < p) { const r = (v - (p - 0.05)) / 0.05; d[k] = 255; d[k + 1] = 80 + 160 * r; d[k + 2] = 10 + 90 * r; d[k + 3] = 255; }   // the burning edge
+          else if (v < p + 0.06) { const r = 1 - (v - p) / 0.06; d[k] = 110; d[k + 1] = 60; d[k + 2] = 20; d[k + 3] = 150 * r; }   // scorched, browning ahead of it
+          else d[k + 3] = 0;
+        }
+        bg.putImageData(img, 0, 0); g.globalAlpha = charA; g.imageSmoothingEnabled = true; g.drawImage(bc, 0, 0, W, H); g.globalAlpha = 1;
       }
-      g.putImageData(img, 0, 0); requestAnimationFrame(step);
+      if (t < BOOM) {   // embers flicking off the burning edge, more as it speeds up
+        for (let n = 0; n < 2 + p * 10; n++) { const side = Math.random() * 4 | 0, u = Math.random(), ix = p / 2 * W, iy = p / 2 * H;
+          const x = side < 2 ? ix + u * (W - 2 * ix) : side === 2 ? ix : W - ix, y = side >= 2 ? iy + u * (H - 2 * iy) : side === 0 ? iy : H - iy;
+          embers.push({ x, y, vx: (W / 2 - x) * 0.15 + (Math.random() - 0.5) * 120 * sc, vy: -60 * sc - Math.random() * 160 * sc, life: 0.6 + Math.random() * 0.6, age: 0, r: (1 + Math.random() * 2.5) * sc }); }
+      }
+      if (t >= BOOM && !ash.length) for (let i = 0; i < 220; i++) {   // the char breaks up and is blown outward as ash
+        const x = Math.random() * W, y = Math.random() * H, dx = x - W / 2, dy = y - H / 2, dl = Math.hypot(dx, dy) || 1, sp = (500 + Math.random() * 1400) * sc;
+        ash.push({ x, y, vx: dx / dl * sp, vy: dy / dl * sp, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 14, s: (4 + Math.random() * 14) * sc, hot: Math.random() < 0.3, age: 0 });
+      }
+      const dt = 1 / 60;
+      for (let i = embers.length - 1; i >= 0; i--) { const e = embers[i]; e.age += dt; if (e.age > e.life) { embers.splice(i, 1); continue; } e.x += e.vx * dt; e.y += e.vy * dt; glow(g, e.x, e.y, e.r * 4, '255,150,40', 1 - e.age / e.life); }
+      if (t >= BOOM) {
+        const k = t - BOOM, R = ease(k / 0.4) * Math.hypot(W, H) * 0.8, a = 1 - ramp(k, 0.25, 1.3);
+        const gr = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(1, R));
+        gr.addColorStop(0, `rgba(255,255,235,${a})`); gr.addColorStop(0.25, `rgba(255,220,110,${a * 0.95})`); gr.addColorStop(0.55, `rgba(255,120,20,${a * 0.8})`); gr.addColorStop(0.85, `rgba(170,30,10,${a * 0.5})`); gr.addColorStop(1, 'rgba(60,10,5,0)');
+        g.fillStyle = gr; g.fillRect(0, 0, W, H);
+        const ring = ease(k / 0.55) * Math.hypot(W, H) * 0.75; g.strokeStyle = `rgba(255,235,190,${0.8 * (1 - ramp(k, 0, 0.6))})`; g.lineWidth = (18 - k * 20) * sc; if (g.lineWidth > 0) { g.beginPath(); g.arc(W / 2, H / 2, ring, 0, 6.283); g.stroke(); }
+        for (const s of ash) {
+          s.age += dt; s.vx *= 0.96; s.vy = s.vy * 0.96 + 40 * sc * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.rot += s.vr * dt;
+          const al = 1 - ramp(s.age, 0.6, 1.45); if (al <= 0) continue;
+          g.save(); g.translate(s.x, s.y); g.rotate(s.rot); g.fillStyle = s.hot ? `rgba(255,${120 + Math.random() * 60 | 0},30,${al})` : `rgba(28,22,18,${al})`; g.fillRect(-s.s / 2, -s.s / 3, s.s, s.s * 0.66); g.restore();
+        }
+      }
+    });
+    later(BOOM, () => {   // the blast in the world too: fire bursting up ahead
+      screenFlash('#ffe0a0', 700, 0.75);
+      for (const [s, d] of [[0, 7], [-4, 9], [4, 9]]) BURSTS['x-ember'](eye.clone().addScaledVector(f, d).addScaledVector(right, s).add(V(0, -0.8, 0)), { vel: V(), heading: f.clone(), now: performance.now() / 1000, world, big: true });
+    });
+  }
+
+  // ----- Ink Dragon: one great dragon coils up a column of air, turns at the top, dives and crashes into the ground -----
+  function dragon(world, eye, f, right) {
+    const base = eye.clone().addScaledVector(f, 40); base.y = floorBelow(base, world);
+    const hitP = eye.clone().addScaledVector(f, 9); hitP.y = floorBelow(hitP, world);
+    const clock = () => performance.now() / 1000, CLIMB = 1.9, HIT = 3.05, a0 = Math.PI * 1.5, turns = 2.25, spin = Math.random() < 0.5 ? 1 : -1;
+    const helix = t => { const u = clamp01(t / CLIMB), a = a0 + spin * u * turns * 6.283, r = 9 * (1 - 0.3 * u);   // the whole climb stays in view
+      return base.clone().addScaledVector(right, Math.cos(a) * r).addScaledVector(f, Math.sin(a) * r).add(V(0, 1 + (u * 0.75 + u * u * 0.25) * 21, 0)); };
+    // the dive: a curve from the top of the climb, out and over, straight down onto the ground just ahead of you
+    const P0 = helix(CLIMB), tan = P0.clone().sub(helix(CLIMB - 0.02)).normalize(), P1 = P0.clone().addScaledVector(tan, 10).add(V(0, 4, 0)), P2 = hitP.clone().add(V(0, 9, 0)).addScaledVector(f, 12), P3 = hitP.clone();   // over the top, then down at you
+    const bez = s => { const m = 1 - s; return P0.clone().multiplyScalar(m * m * m).addScaledVector(P1, 3 * m * m * s).addScaledVector(P2, 3 * m * s * s).addScaledVector(P3, s * s * s); };
+    const at = t => (t <= CLIMB ? helix(t) : bez(Math.pow(clamp01((t - CLIMB) / (HIT - CLIMB)), 1.9)));
+    const body = createRibbon(scene, camera, { life: 1.35, width: 4.8, map: TEX.scaleStrip(), color: 0xffffff, taper: 0.9, minStep: 0.15 });
+    const spine = createRibbon(scene, camera, { life: 1.3, width: 0.9, map: TEX.spines(), color: 0xe0a91b, taper: 0.95, minStep: 0.15 });
+    const mane = createRibbon(scene, camera, { life: 0.6, width: 2.6, color: 0xc8342a, color2: 0xe0a91b, opacity: 0.85, taper: 1, wobble: 1.2, minStep: 0.15 });
+    const hd = sprite(TEX.head(), 0xffffff, { depthWrite: false }); hd.renderOrder = 4;
+    for (const r of [body, spine, mane]) add(r.mesh, HIT + 1.2, () => r.update(clock()));
+    let prev = null;
+    scenelet(HIT, (g, dt, k, t) => {
+      if (!g.children.length) g.add(hd);
+      const p = at(t), n = clock(), grow = Math.min(1, t * 4);
+      body.push(p, n, grow); spine.push(p.clone().add(V(0, 1.6, 0)), n, grow); mane.push(p.clone().add(V(0, 0.9, 0)), n, 1);
+      hd.position.copy(p).add(V(0, 0.3, 0)); const hz = 7.5 * grow; hd.scale.set(hz, hz, 1); hd.material.opacity = 1;
+      if (prev) { const sv = p.clone().project(camera), sp = prev.clone().project(camera); hd.material.rotation = Math.atan2(sv.y - sp.y, sv.x - sp.x) + (sv.x < sp.x ? Math.PI : 0); hd.scale.x = (sv.x < sp.x ? -1 : 1) * hz; }
+      prev = p.clone();
+      if (Math.random() < 0.7) {   // gold flecks shed from the body
+        const pts = body.points, q = pts[Math.floor(Math.random() * pts.length)]?.p; if (!q) return;
+        const e = additive(TEX.glow(), Math.random() < 0.7 ? 0xe0a91b : 0xc8342a); e.position.copy(q).add(V(rnd(1), rnd(1), rnd(1)));
+        const v = V(rnd(0.6), -1 - Math.random(), rnd(0.6));
+        add(e, 1.2, (dt2, k2) => { e.position.addScaledVector(v, dt2); const zz = 0.35 * k2; e.scale.set(zz, zz, 1); e.material.opacity = k2; });
+      }
+    });
+    later(HIT, () => {
+      screenFlash('#0b0a09', 260, 0.55, 'multiply');
+      // the ink explosion: a black crater spreading on the ground, blots thrown up and out, gold flying
+      const pool = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: TEX.blot(), color: 0xffffff, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+      pool.rotation.x = -Math.PI / 2; pool.rotation.z = Math.random() * 6; pool.position.copy(hitP).add(V(0, 0.03, 0));
+      add(pool, 3, (dt, k, t) => { const z = 13 * ease(t / 0.3); pool.scale.set(z, z, 1); pool.material.opacity = Math.min(1, k * 3); });
+      for (let i = 0; i < 70; i++) {
+        const b = sprite(TEX.blot(), 0xffffff), v = V(rnd(1), 0.4 + Math.random(), rnd(1)).normalize().multiplyScalar(6 + Math.random() * 14), z0 = 0.6 + Math.random() * 1.8;
+        b.position.copy(hitP).add(V(rnd(1.5), 0.5, rnd(1.5))); b.material.rotation = Math.random() * 6;
+        add(b, 1.4 + Math.random() * 0.6, (dt, k) => { v.y -= 22 * dt; b.position.addScaledVector(v, dt); b.scale.set(z0, z0, 1); b.material.opacity = Math.min(1, k * 3); });
+      }
+      for (let i = 0; i < 50; i++) {
+        const e = additive(TEX.glow(), Math.random() < 0.75 ? 0xffc94a : 0xc8342a), v = V(rnd(1), Math.random(), rnd(1)).normalize().multiplyScalar(8 + Math.random() * 12);
+        e.position.copy(hitP).add(V(0, 0.6, 0)); add(e, 1.2, (dt, k) => { v.y -= 14 * dt; e.position.addScaledVector(v, dt); const z = 0.3 * k + 0.05; e.scale.set(z, z, 1); });
+      }
+      // and the ink hits the screen: splats all over, dripping down
+      const splats = inkSplats().map((b, i) => ({ ...b, delay: (i % 8) * 0.012 + Math.random() * 0.05, w: Array.from({ length: 22 }, () => 0.84 + Math.random() * 0.3), flecks: Array.from({ length: 3 }, () => [(Math.random() - 0.5) * b.r * 1.4, (Math.random() - 0.5) * b.r * 1.4]) }));
+      screenLayer(1.55, (g, W, H, t) => {
+        const fade = 1 - ramp(t, 1.0, 1.55);
+        for (const b of splats) {
+          const k = ramp(t, b.delay, b.delay + 0.1); if (k <= 0) continue;
+          const x = b.x * W, y = b.y * H, r = b.r * H * (k < 1 ? 0.5 + 0.6 * ease(k) : 1), dr = ease((t - b.delay - 0.15) / 1.1);
+          g.fillStyle = `rgba(11,10,9,${0.96 * fade})`;
+          // a round, wobbly edge: curves through the midpoints of the rim points
+          const rim = b.w.map((m, i) => { const a = i / b.w.length * 6.283; return [x + Math.cos(a) * r * m, y + Math.sin(a) * r * m]; }), mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+          g.beginPath(); g.moveTo(...mid(rim.at(-1), rim[0])); rim.forEach((p, i) => g.quadraticCurveTo(p[0], p[1], ...mid(p, rim[(i + 1) % rim.length]))); g.closePath(); g.fill();
+          for (const d of b.drops) { g.beginPath(); g.arc(x + d.dx * H * ease(k), y + d.dy * H * ease(k), d.r * H, 0, 6.283); g.fill(); }
+          for (const d of b.drips) { if (dr <= 0) continue; const len = d.len * H * dr, dx = x + d.dx * H, w2 = d.w * H; g.fillRect(dx - w2 / 2, y, w2, len); g.beginPath(); g.arc(dx, y + len, w2 * 0.75, 0, 6.283); g.fill(); }
+          g.strokeStyle = `rgba(255,255,255,${0.14 * fade})`; g.lineWidth = r * 0.08; g.beginPath(); g.arc(x - r * 0.1, y - r * 0.1, r * 0.55, 3.6, 4.6); g.stroke();   // wet shine
+          for (const [fx, fy] of b.flecks) glow(g, x + fx * H, y + fy * H, r * 0.12, '255,200,80', 0.9 * fade);   // gold caught in the ink
+        }
+      }, 5);
+    });
+  }
+
+  // ----- Skysplitter: a tornado forms ahead, the lightning in it builds and builds, then a bolt cracks the screen -----
+  function skysplitter(world, eye, f, right) {
+    const base = eye.clone().addScaledVector(f, 26).addScaledVector(right, -2); base.y = floorBelow(base, world);
+    const HGT = 24, BIG = 2.5, ctxAt = { vel: V(), heading: f.clone(), now: performance.now() / 1000, world };
+    const parts = Array.from({ length: 320 }, () => { const u = Math.pow(Math.random(), 0.85); return { u, a: Math.random() * 6.283, sp: 4 + Math.random() * 3, s: 1.2 + Math.random() * 2.2, col: [0x2e3442, 0x434a5c, 0x5c6478, 0x1d222c][Math.random() * 4 | 0] }; });
+    const debris = Array.from({ length: 60 }, () => ({ u: Math.random() * 0.3, a: Math.random() * 6.283, sp: 7 + Math.random() * 4, s: 0.15 + Math.random() * 0.3 }));
+    scenelet(4.2, (g, dt, k, t) => {
+      if (!g.children.length) { for (const p of parts) { p.m = sprite(TEX.glow(), p.col); g.add(p.m); } for (const d of debris) { d.m = sprite(TEX.glow(), 0x0d0c0b); g.add(d.m); } }
+      const grow = ease(t / 0.9), fade = 1 - ramp(t, 3.4, 4.1), sway = Math.sin(t * 1.4) * 2;
+      const place = (o, u, rr) => { const h = u * HGT * grow, r = (0.7 + u * u * 9 + u * 2) * (0.4 + 0.6 * grow) * rr;
+        o.m.position.copy(base).addScaledVector(right, Math.cos(o.a) * r + sway * u * u).addScaledVector(f, Math.sin(o.a) * r).add(V(0, h, 0)); };
+      for (const p of parts) { p.a += p.sp * dt * (1.3 - p.u * 0.6); place(p, p.u, 1); const z = p.s * (0.7 + p.u * 2.4) * grow; p.m.scale.set(z, z, 1); p.m.material.opacity = 0.55 * fade; }
+      for (const d of debris) { d.a += d.sp * dt; place(d, d.u, 1.6); d.m.scale.set(d.s, d.s, 1); d.m.material.opacity = fade; }
+    });
+    // lightning inside the funnel and around its foot, coming faster and faster
+    const inner = () => { const top = base.clone().add(V(rnd(3), HGT * 0.95, rnd(3))), end = base.clone().add(V(rnd(4), HGT * (0.1 + Math.random() * 0.5), rnd(4))), pts = jag(top, end, 8, 1.4);
+      const g2 = new THREE.Group(); for (let i = 0; i < pts.length - 1; i++) g2.add(beam(pts[i], pts[i + 1], 0.9, 0x6fb8ff, 0.7), beam(pts[i], pts[i + 1], 0.25, 0xffffff, 1)); add(g2, 0.12, () => {}); };
+    const flicks = [0.95, 1.35, 1.6, 1.82, 2.0, 2.13, 2.24, 2.33, 2.41];
+    flicks.forEach((ts, i) => later(ts, () => { inner(); if (i % 2) BURSTS['x-storm'](base.clone().addScaledVector(right, rnd(9)).addScaledVector(f, rnd(5)).add(V(0, 0.5, 0)), ctxAt); }));
+    later(BIG, () => { BURSTS['x-storm'](eye.clone().addScaledVector(f, 4.5).add(V(0, -0.5, 0)), { ...ctxAt, big: true }); screenFlash('#ffffff', 380, 0.95); });
+    const cx = 0.5 + rnd(0.06), cy = 0.5 + rnd(0.05), cracks = glassCracks(cx, cy);
+    screenLayer(4.0, (g, W, H, t) => {
+      const sc = H / 720, dark = ramp(t, 0, 0.7) * (1 - ramp(t, 3.4, 4.0));
+      g.fillStyle = `rgba(14,18,34,${0.5 * dark})`; g.fillRect(0, 0, W, H);
+      for (const ts of flicks) { const k = (t - ts) / 0.09; if (k >= 0 && k < 1) { g.fillStyle = `rgba(215,232,255,${0.4 * (1 - k)})`; g.fillRect(0, 0, W, H); } }
+      if (t < BIG) return;
+      // the screen cracks: from the strike out to every edge, the web joining up behind
+      const k = t - BIG, fade = 1 - ramp(t, 3.35, 4.0), P = q => [q[0] * W, q[1] * H];
+      for (let i = 0; i < cracks.length; i += 2) {   // faint panes of glass catching the light between the rays
+        const c = cracks[i]; if (c.kind !== 'ray') continue; const n = cracks.find((q, j) => j > i && q.kind === 'ray'); if (!n) continue;
+        g.fillStyle = `rgba(200,225,255,${0.06 * fade})`; g.beginPath(); g.moveTo(cx * W, cy * H); for (const q of [c.pts[3], n.pts[3]]) g.lineTo(...P(q)); g.fill();
+      }
+      g.lineCap = 'round'; g.lineJoin = 'round';
+      for (const c of cracks) {
+        const p = ease((k - c.at * 0.3) / 0.22); if (p <= 0) continue; const pts = c.pts.map(P);
+        g.strokeStyle = `rgba(8,12,22,${0.6 * fade})`; g.lineWidth = (c.kind === 'ray' ? 3.2 : 2.2) * sc; partLine(g, pts, p);
+        g.strokeStyle = `rgba(240,248,255,${0.95 * fade})`; g.lineWidth = (c.kind === 'ray' ? 1.4 : 0.9) * sc; g.save(); g.translate(-1 * sc, -1 * sc); partLine(g, pts, p); g.restore();
+      }
+      glow(g, cx * W, cy * H, 60 * sc, '225,240,255', 0.85 * fade); glint(g, cx * W, cy * H, 40 * sc * (1 - ramp(k, 0, 0.5)) + 10 * sc, fade);
+    }, 5);
+  }
+
+  // ----- Event Horizon: a black hole opens, your cut splits it, the view warps, and it bursts into darkness -----
+  function horizon(eye, f) {
+    const hp = onScreen(eye.clone().addScaledVector(f, 10).add(V(0, 1.4, 0))), hx = clamp01(hp.x), hy = Math.min(0.6, Math.max(0.25, hp.y));
+    const CUT = 1.15, BURST = 2.25, cutA = -0.55 + rnd(0.25), nx = -Math.sin(cutA), ny = Math.cos(cutA);
+    const motes = Array.from({ length: 160 }, () => ({ a: Math.random() * 6.283, r0: 0.25 + Math.random() * 0.9, sp: 0.6 + Math.random() * 0.9, ph: Math.random() }));
+    const hole = (g, R, t, sc) => {   // the hole at the origin: a tilted disc of glowing gas round a black centre, a thin ring of light at its edge
+      glow(g, 0, 0, R * 3, '120,60,220', 0.45);
+      const disc = (from, to) => { for (const [w, col] of [[0.5, '150,80,255,0.55'], [0.26, '255,190,240,0.85'], [0.08, '255,255,255,0.95']]) { g.strokeStyle = `rgba(${col})`; g.lineWidth = R * w; g.beginPath(); g.ellipse(0, 0, R * 2.1, R * 0.5, -0.25, from, to); g.stroke(); } };
+      disc(Math.PI, Math.PI * 2);   // the far side of the disc, behind the hole
+      g.fillStyle = '#020005'; g.beginPath(); g.arc(0, 0, R, 0, 6.283); g.fill();
+      g.strokeStyle = 'rgba(255,240,255,0.9)'; g.lineWidth = Math.max(1.5 * sc, R * 0.035); g.beginPath(); g.arc(0, 0, R * 1.04, 0, 6.283); g.stroke();
+      disc(0, Math.PI);   // the near side, across the front
+      for (let i = 0; i < 6; i++) { const a = t * 3.2 + i * 1.047; glow(g, Math.cos(a) * R * 2.1 * Math.cos(-0.25) - Math.sin(a) * R * 0.5 * Math.sin(-0.25), Math.cos(a) * R * 2.1 * Math.sin(-0.25) + Math.sin(a) * R * 0.5 * Math.cos(-0.25), R * 0.35, '255,230,255', 0.5); }
     };
-    step();
+    const L = screenLayer(4.0, (g, W, H, t) => {
+      const sc = H / 720, cx = hx * W, cy = hy * H, R = H * 0.15 * ease(t / 0.9), gc = gameCanvas(), D = Math.hypot(W, H);
+      if (t < BURST + 0.2) {
+        g.fillStyle = `rgba(12,4,26,${0.38 * ease(t / 0.9)})`; g.fillRect(0, 0, W, H);
+        for (const m of motes) {   // light falling in, curling round as it goes
+          const k = (t * m.sp + m.ph) % 1, r = m.r0 * H * (1 - k), a = m.a + k * 3.5, x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r * 0.7;
+          g.strokeStyle = `rgba(230,210,255,${0.7 * k * ease(t / 0.6)})`; g.lineWidth = 1.6 * sc; g.beginPath(); g.moveTo(x, y); g.lineTo(cx + Math.cos(a - 0.25) * r * 1.08, cy + Math.sin(a - 0.25) * r * 1.08 * 0.7); g.stroke();
+        }
+        if (t < CUT) { g.save(); g.translate(cx, cy); hole(g, R, t, sc); g.restore(); }
+        else {   // split along your cut: the halves drift apart, each still swirling
+          const s = ease((t - CUT) / 1.0) * R * 1.1, tw = Math.sin((t - CUT) * 9) * 0.06 * ramp(t, CUT, CUT + 0.3);
+          for (const side of [1, -1]) {
+            g.save(); g.beginPath(); const ox = nx * side * D, oy = ny * side * D;
+            g.moveTo(cx - Math.cos(cutA) * D + nx * side * s, cy - Math.sin(cutA) * D + ny * side * s); g.lineTo(cx + Math.cos(cutA) * D + nx * side * s, cy + Math.sin(cutA) * D + ny * side * s);
+            g.lineTo(cx + Math.cos(cutA) * D + ox, cy + Math.sin(cutA) * D + oy); g.lineTo(cx - Math.cos(cutA) * D + ox, cy - Math.sin(cutA) * D + oy); g.closePath(); g.clip();
+            g.translate(cx + nx * side * s, cy + ny * side * s); g.rotate(side * tw); g.scale(1 + 0.08 * Math.sin(t * 13 + side), 1 - 0.08 * Math.sin(t * 13 + side)); hole(g, R, t, sc); g.restore();
+          }
+          const ck = ramp(t, CUT, CUT + 0.35);   // your cut: a line of white light through it
+          if (ck < 1) { const len = D * ease(ramp(t, CUT, CUT + 0.08)); g.lineCap = 'round';
+            for (const [w, col] of [[22, '190,140,255'], [8, '240,225,255'], [3, '255,255,255']]) { g.strokeStyle = `rgba(${col},${1 - ck})`; g.lineWidth = w * sc * (1 - ck * 0.6); g.beginPath(); g.moveTo(cx - Math.cos(cutA) * len / 2, cy - Math.sin(cutA) * len / 2); g.lineTo(cx + Math.cos(cutA) * len / 2, cy + Math.sin(cutA) * len / 2); g.stroke(); } }
+          const w = ramp(t, CUT, CUT + 0.3) * (1 - ramp(t, BURST - 0.1, BURST + 0.1));   // the world bends round the broken hole
+          if (gc) { gc.style.transform = `scale(${1 + 0.05 * w}) rotate(${0.9 * w * Math.sin(t * 8)}deg) skewX(${2.4 * w * Math.sin(t * 6.3)}deg)`; gc.style.filter = w > 0.01 ? `hue-rotate(${w * 50}deg) saturate(${1 + w * 0.8}) contrast(${1 + w * 0.3})` : ''; }
+        }
+      } else if (gc && gc.style.transform) unwarp();
+      if (t >= BURST) {   // it bursts: a ring of light, then darkness pours out over everything
+        const k = t - BURST, dk = ease(k / 0.4) * D, fade = 1 - ramp(t, 3.35, 4.0);
+        g.fillStyle = `rgba(2,0,6,${fade})`; g.beginPath(); g.arc(cx, cy, dk, 0, 6.283); g.fill();
+        const ring = ease(k / 0.5) * D * 1.1; g.strokeStyle = `rgba(230,200,255,${0.9 * (1 - ramp(k, 0, 0.6))})`; g.lineWidth = (26 - k * 30) * sc; if (g.lineWidth > 0) { g.beginPath(); g.arc(cx, cy, ring, 0, 6.283); g.stroke(); }
+        glow(g, cx, cy, H * 0.5 * (1 - ramp(k, 0, 0.3)), '255,240,255', 1 - ramp(k, 0, 0.3));
+        for (const m of motes) { const r = (m.r0 * 0.6 + k * m.sp * 0.25) * H, a = m.a + k * 0.4; glow(g, cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.7, 3 * sc, '170,130,255', 0.7 * fade * ramp(k, 0.3, 0.6)); }   // a few motes of light drifting in the dark
+      }
+    });
+    L.end = unwarp;
+    later(CUT, () => screenFlash('#f4eaff', 220, 0.5));
+    later(BURST, () => screenFlash('#ffffff', 300, 0.8));
   }
-  function shootingStar(delay) {
-    setTimeout(() => {
-      const s = lit(TEX.glow(), 0xffffff), f = camDir(), right = V().crossVectors(f, UP).normalize(), dir = right.clone().multiplyScalar(Math.random() < 0.5 ? -1 : 1).add(V(0, -0.35, 0)).normalize();
-      const p = camera.position.clone().addScaledVector(f, 30).add(V(0, 9 + Math.random() * 6, 0)).addScaledVector(right, rnd(14));
-      const tail = createRibbon(scene, camera, { life: 0.35, width: 0.5, color: 0xffffff, color2: 0x8fa8ff, glow: 1, taper: 1, blending: THREE.AdditiveBlending });
-      add(tail.mesh, 1.0, () => tail.update(performance.now() / 1000));
-      add(s, 0.8, (dt, k) => { p.addScaledVector(dir, dt * 40); s.position.copy(p); s.scale.set(1.2, 1.2, 1); s.material.opacity = k; tail.push(p, performance.now() / 1000); });
-    }, delay * 1000);
-  }
+
   /** play set id's finisher around the eye; world: for the floor */
   function finisher(id, world) {
+    stopFinisher();
     const f = camDir().setY(0).normalize(), right = V().crossVectors(f, UP).normalize(), eye = camera.position.clone();
-    const ahead = (d, s = 0, up = -1) => eye.clone().addScaledVector(f, d).addScaledVector(right, s).add(V(0, up, 0));
-    const later = (sec, fn) => setTimeout(fn, sec * 1000);
-    const ctxAt = { vel: V(), heading: f.clone(), now: performance.now() / 1000, world, big: true };
-    // each finisher is built big: several of the set's bursts, close, around you, over about two and a half seconds
-    if (id === 'x-dragon') {          // five dragons coil up around you, and gold pours down
-      [[-5, 5, 0], [5, 5, 0.15], [-2.5, 8, 0.32], [2.5, 8, 0.48], [0, 4.5, 0.7]].forEach(([s, d, t]) => later(t, () => BURSTS['x-dragon'](ahead(d, s, -1.2), { ...ctxAt, heading: f.clone().addScaledVector(right, s * -0.1) })));
-      for (let i = 0; i < 220; i++) later(0.3 + Math.random() * 2.2, () => {
-        const e = additive(TEX.glow(), Math.random() < 0.8 ? 0xe0a91b : 0xc8342a); e.position.copy(ahead(2 + Math.random() * 9, rnd(7), 4 + Math.random() * 3)); const v = V(rnd(0.3), -2 - Math.random() * 2, rnd(0.3)), ph = Math.random() * 6;
-        add(e, 2.2, (dt, k, t) => { e.position.addScaledVector(v, dt); e.position.x += Math.sin(t * 5 + ph) * dt * 0.6; const z = 0.16 * Math.min(1, k * 3); e.scale.set(z, z, 1); });
-      });
-      later(0.7, () => screenFlash('#e0a91b', 500, 0.35));
-    } else if (id === 'x-night') {    // night falls: the sky goes dark, constellations open all around and stars shoot over
-      screenFlash('#0b1030', 2600, 0.8, 'multiply');
-      [[-7, 0, 2.6, 8], [-3.5, 0.15, 3.6, 10], [0, 0.3, 2.4, 7], [3.5, 0.45, 3.6, 10], [7, 0.6, 2.6, 8]].forEach(([s, d, up, dist]) => later(d, () => BURSTS['x-night'](ahead(dist, s, up - 1.6), ctxAt)));
-      for (let i = 0; i < 14; i++) shootingStar(0.15 + i * 0.16);
-      later(1.0, () => screenFlash('#dfe8ff', 400, 0.25));
-    } else if (id === 'x-storm') {    // a storm rolls over the line: bolts walk in around you, then three strike right ahead at once
-      [[-7, 12, 0], [6, 14, 0.18], [-4, 9, 0.36], [7, 9, 0.5], [-6, 7, 0.66], [4, 6, 0.8], [-2, 11, 0.94]].forEach(([s, d, t]) => later(t, () => BURSTS['x-storm'](ahead(d, s, 0), ctxAt)));
-      later(1.2, () => { for (const s of [-1.6, 0, 1.6]) BURSTS['x-storm'](ahead(6, s, 0), ctxAt); screenFlash('#ffffff', 350, 0.7); });
-    } else if (id === 'x-ember') {    // the page catches fire at the edges, and a ring of fire pillars bursts up around you
-      pageBurn(2.6);
-      [[-5, 4, 0.05], [5, 4, 0.2], [-3, 7, 0.4], [3, 7, 0.55], [0, 5.5, 0.8]].forEach(([s, d, t]) => later(t, () => BURSTS['x-ember'](ahead(d, s, -0.6), ctxAt)));
-      later(0.8, () => screenFlash('#ff7a1a', 500, 0.35));
-    } else if (id === 'x-void') {     // a vast black hole opens just ahead and swallows the light before it bursts
-      screenFlash('#1a0d33', 2200, 0.6, 'multiply');
-      later(0, () => BURSTS['x-void'](ahead(7, 0, 1.2), { ...ctxAt, scale: 4.2 }));
-      later(1.4, () => screenFlash('#f0e0ff', 450, 0.6));
-    }
+    if (id === 'x-night') starfall();
+    else if (id === 'x-ember') ashfall(world, eye, f, right);
+    else if (id === 'x-dragon') dragon(world, eye, f, right);
+    else if (id === 'x-storm') skysplitter(world, eye, f, right);
+    else if (id === 'x-void') horizon(eye, f);
   }
 
   // ---------- hits: what each Mythic does to the enemy the moment the blade connects (kills add their burst on top) ----------
@@ -488,5 +739,5 @@ export function createMythicFx({ scene, camera, add, sprite, fade, camDir }) {
   };
   const hit = (id, at) => HITS[id]?.(at);
 
-  return { BURSTS, trail, finisher, has: id => id in BURSTS, hit };
+  return { BURSTS, trail, finisher, stopFinisher, has: id => id in BURSTS, hit };
 }

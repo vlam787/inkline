@@ -578,6 +578,8 @@ export function createItemFx(scene, camera) {
     ghostTrail(g, dt, trail = L.trail, now = performance.now() / 1000) { if (g && trail) trailStep(trail, 'ghost', g, dt, now); else dropSrc('ghost'); },
     /** a Mythic set's finisher, as you cross the line */
     finisher(id, world) { if (MY.has(id)) MY.finisher(id, world || curWorld); },
+    /** clear a finisher's screen layers at once (skipped, or a new run) */
+    stopFinisher() { MY.stopFinisher(); },
     /** for the preview page: play a burst at a point */
     burstAt(id, at, ctx = {}) { burstFn(id)?.(at, { vel: V(), heading: V(), now: performance.now() / 1000, world: curWorld, ...ctx }); },
   };

@@ -4,6 +4,7 @@ import { createViewmodel } from './view/viewmodel.js';
 import { FINISH_STYLE } from './view/finishes.js';
 import { cardFinish } from './view/cardfx.js';
 import { showFinisherBanner, hideFinisherBanner } from './view/finisherbanner.js';
+import { FINISHER } from './finisherplan.js';
 import { createFilm } from './view/film.js';
 import { createFx } from './view/fx.js';
 import { createAudio } from './view/audio.js';
@@ -137,7 +138,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   const ghostView = createGhostView(view.scene);
   // cosmetic items (cosmetics.js): looks and sounds only, read from the loadout on this device
   const itemFx = createItemFx(view.scene, view.camera);
-  // only what you own (from boxes) can be worn; a tester's computer (localhost) can wear everything
+  // only what you own (from boxes) can be worn; tester mode (see tester.js) can wear everything
   const wearing = () => onlyWearable(loadCosmetics(storage), id => isTester() || loadOwned(storage).has(id));
   let cos = wearing(), finisherT = 0;
   const speedLines = createSpeedLines(document.getElementById('speedlines'));
@@ -308,7 +309,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
 
   let shownFor = -1;
   function begin(i) {
-    clearTimeout(finisherT);
+    clearTimeout(finisherT); itemFx.stopFinisher();
     audio.unlock(); document.getElementById('blackout')?.classList.remove('on');
     if (i !== world.index) load(i); else doRestart();
     view.hideGate(false); hideFinisherBanner();
@@ -410,16 +411,16 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     // Restart to a new run, and either way showFinish() runs first, so the run always posts
     if (cos.mythic && world.result && settings.finishers) {
       mode = 'finisher'; finisherAt = performance.now(); view.hideGate(true); itemFx.finisher(cos.mythic, world); audio.mythic(cos.mythic, 'finish');
-      showFinisherBanner(cos.mythic, itemById(cos.mythic)?.name || '', FINISHER_MS);
+      showFinisherBanner(cos.mythic, itemById(cos.mythic)?.name || '', finisherMs(cos.mythic));
       const w0 = world; clearTimeout(finisherT);
-      for (const [ms, k] of FINISHER_KICKS[cos.mythic] || []) setTimeout(() => { if (world === w0 && mode === 'finisher') fx.kick(k * settings.shake); }, ms);
-      finisherT = setTimeout(() => endFinisher(w0), FINISHER_MS);
+      for (const [ms, k] of FINISHER[cos.mythic]?.kicks || []) setTimeout(() => { if (world === w0 && mode === 'finisher') fx.kick(k * settings.shake); }, ms);
+      finisherT = setTimeout(() => endFinisher(w0), finisherMs(cos.mythic));
       return;
     }
     showFinish();
   }
   // when each finisher lands its big hits (ms, strength), for the screen shake
-  const FINISHER_MS = 2800, FINISHER_KICKS = { 'x-dragon': [[700, 0.7]], 'x-night': [[1000, 0.4]], 'x-storm': [[0, 0.5], [500, 0.5], [1200, 1]], 'x-ember': [[100, 0.5], [800, 0.9]], 'x-void': [[1400, 1]] };
+  const finisherMs = id => FINISHER[id]?.ms || 2800;   // each finisher's length and big hits: finisherplan.js
   // any key or mouse button skips a finisher to the card
   // (not in its first third of a second: you are often still pressing keys or clicking as you cross the line)
   let skippedFinisher = false, finisherAt = 0;
@@ -427,7 +428,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   addEventListener('keydown', e => { if (!e.repeat && e.code !== 'Escape') skipFinisher(); }, true);
   addEventListener('pointerdown', skipFinisher, true);
   function endFinisher(w0) {
-    clearTimeout(finisherT); hideFinisherBanner();
+    clearTimeout(finisherT); hideFinisherBanner(); itemFx.stopFinisher();
     if (world === w0 && mode === 'finisher') { mode = 'results'; showFinish(); }
   }
   function showFinish() {

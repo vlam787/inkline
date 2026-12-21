@@ -418,31 +418,31 @@ export function createAudio() {
       swing: () => { swoosh(R(300, 380), R(1100, 1300), R(350, 420), 0.24, 0.6, 1); roar(R(95, 115), 70, 0.35, 0.09); },
       hit: () => { roar(R(110, 130), 75, 0.3, 0.12); click(0.7, R(1300, 1600), 0.07); thump(200, 70, 0.1, 0.9, 0.07); crunchBurst(R(900, 1300), 0.07, 1.0, 0.075, 0.9); crunchBurst(R(2200, 3000), 0.04, 0.7, 0.09, 1.5); },   // a growl, then the jaws crunch shut
       kill: after => { if (!after) roar(R(90, 105), 60, 0.42, 0.15); thump(140, 50, 0.12, 0.8, 0.04); crunchBurst(R(900, 1200), 0.06, 0.9, 0.05, 0.9); chime(1175, 0.02, 0.12, 0.4); },
-      finish: () => { roar(80, 45, 2.2, 0.2); roar(120, 60, 1.6, 0.1, 0.2); for (const [k, v] of [[1, 0.22], [2.02, 0.1], [2.76, 0.07], [4.1, 0.04]]) tone('sine', 98 * k, 98 * k * 0.99, 3.2 / Math.sqrt(k), v); [784, 988, 1175, 1568].forEach((f, i) => chime(f, 0.035, 0.6 + i * 0.08)); },
+      finish: () => { roar(80, 45, 2.0, 0.2); swoosh(200, 700, 300, 1.8, 0.12, 1, 0.1); roar(140, 70, 1.0, 0.12, 1.8); swoosh(900, 250, 400, 1.1, 0.2, 1, 1.95, true); thump(90, 28, 0.9, 1, 3.05); roar(70, 32, 1.3, 0.24, 3.05); crunchBurst(700, 0.25, 0.9, 3.06); for (const [k, v] of [[1, 0.2], [2.02, 0.09], [2.76, 0.06]]) tone('sine', 98 * k, 98 * k * 0.99, 1.6 / Math.sqrt(k), v, 3.1); },   // the roar, the climb, the dive, the crash
     },
     'x-night': {
       swing: () => { swoosh(R(1500, 1800), R(4500, 5500), R(2000, 2500), 0.22, 0.25, 2); chime(R(1700, 1800), 0.025, 0.02, 0.7); },
       hit: () => { click(0.5, 2600); chime(1318.5, 0.06); chime(1975.5, 0.04, 0.03); sweep('highpass', 8000, 4000, 0.4, 0.12, 1, 0, false, 0.05, 1); },
       kill: () => { [1318.5, 1760, 2093].forEach((f, i) => chime(f, 0.06, i * 0.06, 1.5)); tone('sine', 440, 440, 1.6, 0.05, 0, 0.3, 1.5); },
-      finish: () => { [659, 784, 880, 1047, 1175, 1319, 1568, 1760, 2093].forEach((f, i) => chime(f, 0.05, i * 0.09, 1.8)); tone('sine', 220, 220, 2.6, 0.07, 0, 0.3, 1.5); tone('sine', 329.6, 329.6, 2.6, 0.05, 0.1, 0.4, 1.5); },
+      finish: () => { tone('sine', 110, 110, 3.2, 0.06, 0, 0.2, 1.5); tone('sine', 164.8, 164.8, 3.2, 0.04, 0.3, 0.3, 1.5); [659, 784, 880, 1047, 1175, 1319, 1568, 1760, 2093, 2349, 2637].forEach((f, i) => chime(f, 0.045, 0.65 + i * 0.17, 1.6)); [1047, 1319, 1568, 2093].forEach(f => chime(f, 0.06, 2.6, 2.2)); },   // a star for each line, then the whole figure rings
     },
     'x-storm': {
       swing: () => { swoosh(R(800, 1000), R(3500, 4500), R(1200, 1500), 0.16, 0.45, 1.6); crackle(0.14, 0.14); },
       hit: () => { thunder(0.22, 0.6); crackle(0.2, 0.22); },
       kill: () => thunder(0.32, 1.3),
-      finish: () => { for (const d of [0, 0.3, 0.62, 0.95]) thunder(0.3, 1.6, d); },
+      finish: () => { hiss('lowpass', 300, 900, 2.6, 0.12, 0.7); for (const d of [0.95, 1.6, 2.0, 2.24]) thunder(0.16, 0.9, d); thunder(0.42, 2.0, 2.5); [2637, 3136, 3520, 4186, 4699].forEach((f, i) => chime(f, 0.03, 2.52 + i * 0.015, 0.5)); crunchBurst(5200, 0.18, 0.5, 2.52, 2); },   // the wind, the building strikes, the crack of glass
     },
     'x-ember': {
       swing: () => { swoosh(R(250, 320), R(1000, 1200), R(300, 380), 0.24, 0.6, 0.9); sizzle(0.18, 0.12, 0.03); },
       hit: () => { thump(130, 55, 0.1, 0.6); sizzle(0.26, 0.2); },   // the blade sears in
       kill: after => { sweep('lowpass', 150, 2600, 0.12, 0.8, 0.7, 0, true, 0.1, 1); thump(100, 40, 0.18, 0.8); if (!after) sizzle(0.42, 0.26, 0.02); else sizzle(0.2, 0.14, 0.18); },   // a whump as it catches, then a searing hiss
-      finish: () => { sweep('lowpass', 120, 3000, 0.4, 1.0, 0.7, 0, true, 0.3, 1); fire(2.6, 0.13, 0, 70); },
+      finish: () => { fire(1.9, 0.11, 0, 40); sweep('lowpass', 120, 1800, 1.8, 0.5, 0.7, 0, true, 0.9, 1); thump(70, 25, 1.0, 1, 1.85); sweep('lowpass', 2400, 100, 1.4, 1.0, 0.7, 1.85, true, 0.02, 1); fire(1.2, 0.1, 1.95, 30); },   // the burn closing in, then the blast
     },
     'x-void': {
       swing: () => { swoosh(R(250, 300), R(900, 1100), R(150, 200), 0.3, 0.55, 1); tone('sine', 220, 55, 0.3, 0.08); },
       hit: () => { implode(0.16); },
       kill: () => { implode(0.24); tone('sine', 190, 38, 0.6, 0.18, 0.28); },
-      finish: () => { tone('sine', 45, 420, 1.1, 0.12); sweep('bandpass', 200, 3000, 1.1, 0.5, 2, 0, false, 0.95, 1); implode(0.35, 0.9); hiss('lowpass', 2400, 60, 1.6, 0.14, 0.7, 1.2); },
+      finish: () => { tone('sine', 40, 160, 1.1, 0.12); hiss('lowpass', 200, 2400, 1.1, 0.1, 1); swoosh(2500, 6000, 3000, 0.25, 0.3, 2, 1.12); implode(0.2, 1.2); tone('sine', 60, 30, 1.0, 0.1, 1.3, 6, 3); thump(60, 22, 1.0, 1, 2.25); implode(0.38, 2.2); hiss('lowpass', 1800, 60, 1.4, 0.12, 0.7, 2.3); },   // it opens, your cut, the warp, the burst into dark
     },
   };
 
