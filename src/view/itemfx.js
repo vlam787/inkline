@@ -1,3 +1,4 @@
+import { trailLag } from '../trailstart.js';
 import * as THREE from 'three';
 import { accent } from '../accent.js';
 import { LOOK } from '../theme.js';
@@ -475,6 +476,7 @@ export function createItemFx(scene, camera) {
 
   /** src: { pos, vel, dash, on }; key: 'you' or 'ghost' */
   function trailStep(id, key, src, dt, now) {
+    const lag = trailLag(id, key);   // wide trails start behind your own eyes
     const hs = Math.hypot(src.vel.x, src.vel.z), fast = Math.max(0, Math.min(1, (hs - 12) / 14)), S0 = srcOf(key);
     if (key === 'you') {
       if (hatch) hatch.style.opacity = id === 'hatching' && src.on ? String((Math.round(fast * 4) / 4) * 0.55) : '0';
@@ -484,7 +486,8 @@ export function createItemFx(scene, camera) {
     if (S0.ribId !== id) { if (S0.rib) for (const r of S0.rib) r.dispose(); S0.rib = RIBBONS[id] ? RIBBONS[id]().map(o => Object.assign(createRibbon(scene, camera, o), { o })) : null; S0.ribId = id; S0.dist = 0; }
     const dash = !!src.dash, moving = src.on && (fast > 0 || dash);
     if (S0.rib) {
-      const at0 = V(src.pos.x, src.pos.y - 0.2, src.pos.z), fwd = V(src.vel.x, 0, src.vel.z); if (fwd.lengthSq() < 0.01) fwd.set(0, 0, 1); fwd.normalize();
+      const fwd = V(src.vel.x, 0, src.vel.z); if (fwd.lengthSq() < 0.01) fwd.set(0, 0, 1); fwd.normalize();
+      const at0 = V(src.pos.x, src.pos.y - 0.2, src.pos.z).addScaledVector(fwd, -lag);
       const side = V(fwd.z, 0, -fwd.x);
       S0.dist = (S0.dist || 0) + hs * dt;
       for (const r of S0.rib) {
@@ -498,6 +501,7 @@ export function createItemFx(scene, camera) {
     }
     if (id === 'hatching' || !src.on) { S0.prevDash = false; return; }
     const at = V(src.pos.x, src.pos.y - 0.2, src.pos.z);
+    if (lag) { const b = V(src.vel.x, 0, src.vel.z); if (b.lengthSq() > 0.01) at.addScaledVector(b.normalize(), -lag); }   // the embers too
     if (MY.has(id)) { MY.trail(id, S0, src, at, fast, dash, dt, now, curWorld); S0.prevDash = dash; return; }
     const back = V(-src.vel.x, 0, -src.vel.z); if (back.lengthSq() > 0.01) back.normalize();
     const sideV = V(back.z, 0, -back.x);
