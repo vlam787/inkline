@@ -570,7 +570,8 @@ export function createItemFx(scene, camera) {
       if (hatch) hatch.style.opacity = '0';
     },
     /** your ghost leaves your trail too: g from the ghost view ({ pos, vel, dash, on }), or null when there is none */
-    ghostTrail(g, dt, now = performance.now() / 1000) { if (g && L.trail) trailStep(L.trail, 'ghost', g, dt, now); else dropSrc('ghost'); },
+    /** trail: the ghost's own (its runner's), or yours when not given */
+    ghostTrail(g, dt, trail = L.trail, now = performance.now() / 1000) { if (g && trail) trailStep(trail, 'ghost', g, dt, now); else dropSrc('ghost'); },
     /** a Mythic set's finisher, as you cross the line */
     finisher(id, world) { if (MY.has(id)) MY.finisher(id, world || curWorld); },
     /** for the preview page: play a burst at a point */

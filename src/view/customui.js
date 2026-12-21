@@ -63,7 +63,7 @@ export function createCustomUI({ storage, arms, onClose, onTheme }) {
     const row = $(s === 'L' ? 'wpnLeft' : 'wpnRight');
     for (const w of WEAPONS) {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'wpn';
-      b.dataset.hand = s; b.dataset.id = w.id; b.textContent = w.name; b.title = w.note;
+      b.dataset.hand = s; b.dataset.id = w.id; b.dataset.weapon = w.id; b.textContent = w.name;
       b.addEventListener('click', () => pick(s, w.id));
       row.append(b);
     }

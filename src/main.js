@@ -31,6 +31,7 @@ import { LOOK, needsReload } from './theme.js';
 import { createCadenceRings, createCadenceHud, showCadenceList } from './view/cadenceview.js';
 import { makeCadenceLevel } from './sim/cadence.js';
 import { createWalletUI, isTester } from './view/walletui.js';
+import { createItemPreview } from './view/itempreview.js';
 import { createModeTabs } from './view/modeui.js';
 import { shownBoards } from './modes.js';
 import { movesetOf } from './movesets.js';
@@ -145,8 +146,9 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     for (const s of ['L', 'R']) arms.setFinish(s, finishFor(cos, arms.weaponIn(s)));
     const w = worn(cos); itemFx.setItems({ burst: w.burst, trail: w.trail }); speedLines.setStyle(w.trail); fx.setCleanKill(itemFx.cleanKill); fx.setNoSlash(() => !!(arms.finishOf('L') || arms.finishOf('R')));
     fx.setKillInk(() => FINISH_STYLE[arms.finishOf('R') || arms.finishOf('L')]?.ink ?? null);
-    ghostView.setSkin(cos.ghost); view.setGateStyle(cos.gate);
+    view.setGateStyle(cos.gate);
   }
+  let shownSkin;   // the ghost skin on the runner now (set each frame from whose ghost it is)
   applyCosmetics();
   addEventListener('storage', e => { if (e.key === 'inkline.cosmetics' || e.key === 'inkline.owned') { cos = wearing(); applyCosmetics(); } });   // worn or found in another tab
   let burst = 0; const heading = new THREE.Vector3();
@@ -196,6 +198,8 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   const again = () => (world.cad ? playCadence(world.cad.C.track) : begin(world.index));
   // daily login rewards and the inventory (top right of the menu)
   const walletUI = createWalletUI({ storage, audio, board: onlineBoard, onTheme: switchTheme, onEquip: () => { cos = wearing(); applyCosmetics(); } });
+  // point at any item in a menu for a card with a live preview of what it does
+  createItemPreview({ storage });
   // the controls list on the menu shows your keys
   function showBinds() {
     for (const el of document.querySelectorAll('kbd[data-act]')) el.textContent = bindLabel(binds, el.dataset.act);
@@ -211,7 +215,9 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     if (!ghost) return;
     replayFrom = mode === 'results' ? 'results' : 'menu';
     rival = null; load(i);
-    replay = createReplay(ghost, world.blocks, world.anchors); replay.label = label; replay.from = replayFrom;
+    replay = createReplay(ghost, world.blocks, world.anchors); replay.label = label; replay.from = replayFrom; replay.g = replay.g || ghost;
+    itemFx.setItems({ trail: ghost.look ? ghost.look.trail : worn(cos).trail || null });   // their trail on their run (an older run with no look: yours)
+    speedLines.setStyle(ghost.look ? ghost.look.trail : worn(cos).trail);
     world.state = 'replay';
     mode = 'replay';
     try { document.exitPointerLock(); } catch { /* not locked */ }
@@ -226,6 +232,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   function exitReplay() {
     if (mode !== 'replay') return;
     rpBar.classList.remove('show'); replay = null;
+    applyCosmetics();   // back to your own trail
     load(world.index);
     openMenu();
   }
@@ -290,6 +297,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     cadHud.hide(); music.setFocus(1); audio.setSfxScale(1);
     world = createWorld(ALL[i], storage);
     world.index = i;
+    world.lookOf = () => ({ skin: cos.ghost || null, trail: worn(cos).trail || null });   // what you wear as you finish goes into the ghost, so others see your run that way
     world.aim = aimFor(settings.aimAssist);
     view.build(world);
     resetView();
@@ -612,8 +620,12 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     view.camera.updateMatrixWorld();
     view.sync(world, t);
     arms.update(world, view.camera, yaw, pitch, dt, t, look);
+    // a ghost looks as its runner wore it: another player's in their skin and trail (older runs: plain, no trail);
+    // your own best wears what you wear now
+    const gLook = rival ? (rival.ghost?.look || { skin: null, trail: null }) : { skin: cos.ghost || null, trail: worn(cos).trail || null };
+    if (gLook.skin !== shownSkin) { shownSkin = gLook.skin; ghostView.setSkin(shownSkin); }
     const gm = ghostView.update(world, view.camera.position, dt, settings.ghost && mode === 'play' && !world.cad);
-    itemFx.ghostTrail(gm && !rival ? gm.trail : null, dt);   // your own ghost leaves your trail
+    itemFx.ghostTrail(gm ? gm.trail : null, dt, gLook.trail);
     cadRings.update(world.cad ? world : null, view.camera);
     if (world.cad) cadHud.update(world.cad, dt);
     if (world.storm) updateStormStrip(mode === 'play' ? world : null, xpFor);

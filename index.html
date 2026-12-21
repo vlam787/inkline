@@ -304,6 +304,22 @@ body.cadenceOn #timer,body.cadenceOn #medalLine,body.cadenceOn #ghostDelta,body.
 .collItem:not(.locked):hover{transform:translate(-1px,-1px);box-shadow:3px 3px 0 var(--ink)}
 .collTier{font:700 10px "JetBrains Mono",monospace;letter-spacing:2px;text-transform:uppercase;color:var(--tc)}
 .common{--tc:#7d7a73}.rare{--tc:#2f7be0}.epic{--tc:#8a3cf0}.legendary{--tc:#c98a00}.mastery{--tc:var(--red)}.mythic{--tc:#b8860b}
+/* the item hover card (view/itempreview.js) */
+.itemTip{position:fixed;z-index:9999;width:340px;pointer-events:none;display:grid;gap:3px;padding:0 0 12px;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-top:6px solid var(--tc);box-shadow:6px 6px 0 var(--tc);text-align:left;font-size:13px;animation:itIn .14s ease-out}
+.itemTip.weapon{--tc:var(--ink)}
+.itemTip[hidden]{display:none}
+.itView{position:relative;height:190px;overflow:hidden;border-bottom:1.5px solid var(--ink);margin-bottom:6px;background:radial-gradient(ellipse at 50% 60%,color-mix(in srgb,var(--tc) 14%,var(--paper)),var(--paper) 70%)}
+.itView canvas{display:block;width:340px;height:190px}
+.itView canvas[hidden],.itShot[hidden],.itTitleRow[hidden]{display:none}
+.itShot{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.itTitleRow{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:10px;font:700 18px "JetBrains Mono",monospace}
+.itemTip.itHatch .itView::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(115deg,transparent 0 9px,color-mix(in srgb,var(--ink) 55%,transparent) 9px 10px);-webkit-mask:radial-gradient(ellipse,transparent 45%,#000 85%);mask:radial-gradient(ellipse,transparent 45%,#000 85%)}
+.itTier{padding:0 12px;font:700 10px "JetBrains Mono",monospace;letter-spacing:2px;text-transform:uppercase;color:var(--tc)}
+.itName{padding:0 12px;font-size:16px}
+.itWhere{padding:0 12px;font-size:11px;opacity:.7}
+.itLook{margin:2px 0 0;padding:0 12px;line-height:1.35}
+@keyframes itIn{from{opacity:0;transform:translateY(4px)}}
+@media(prefers-reduced-motion:reduce){.itemTip{animation:none}}
 /* the opening */
 #boxOpen{background:rgba(232,230,225,.88);z-index:41;overflow:hidden}
 #boxOpen.show{display:grid;place-items:center}
@@ -577,7 +593,7 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
       <button id="wShop">Shop</button>
       <button id="wInv">Inventory <i id="wBoxes"></i></button>
     </div>
-    <div class="seal" aria-hidden="true">v4.51</div>
+    <div class="seal" aria-hidden="true">v4.52</div>
     </div>
     <p class="presents">// SPEED · INK · KILL</p>
     <h1>INK<span>LINE</span></h1>

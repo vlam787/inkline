@@ -78,7 +78,7 @@ export function createWalletUI({ storage, audio, board, onOpen, onClose, onEquip
       const it = id && itemById(id);
       if (!it) { row.append(el('div', 'shDay empty', 'You own everything this slot could hold.')); return; }
       const mine = S.bought[k] || owned.has(id), price = SHOP_PRICE[it.tier];
-      const c = el('div', `shDay ${it.tier}${mine ? ' bought' : ''}`); c.style.setProperty('--tc', TIER_HEX_S[it.tier]);
+      const c = el('div', `shDay ${it.tier}${mine ? ' bought' : ''}`); c.style.setProperty('--tc', TIER_HEX_S[it.tier]); c.dataset.item = id;
       c.append(el('span', 'shTier', TIER_NAME[it.tier]), el('b', null, it.name), el('span', 'shSlot', SLOTS[it.slot].name), el('p', null, it.look));
       if (mine) {
         const on = L[it.slot] === id, wear = el('button', null, on ? 'Wearing' : 'Wear'); wear.disabled = on;
@@ -169,7 +169,7 @@ export function createWalletUI({ storage, audio, board, onOpen, onClose, onEquip
     const worn = it => it.slot === 'theme' ? LOOK.id === it.theme : it.slot === 'mastery' ? L.mastery[it.weapon] === it.id : L[it.slot] === it.id;
     const card = it => {
       const ok = canWear(it.id), on = worn(it);
-      const c = el('button', `collItem ${it.tier}${ok ? '' : ' locked'}${on ? ' on' : ''}`); c.type = 'button';
+      const c = el('button', `collItem ${it.tier}${ok ? '' : ' locked'}${on ? ' on' : ''}`); c.type = 'button'; c.dataset.item = it.id;
       c.append(el('span', 'collTier', TIER_NAME[it.tier]), el('b', null, it.name), el('span', 'collLook', it.look));
       if (it.slot === 'mastery' && !owned.has(it.id)) c.append(el('span', 'collHow', `Earn it: Ace 12 stages holding it, and ${it.feat}`));
       else if (!owned.has(it.id)) c.append(el('span', 'collHow', tester ? 'Not found yet (a tester can still wear it)' : it.slot === 'theme' ? 'Found in boxes' : 'Found in boxes and the shop'));
@@ -260,7 +260,7 @@ export function createWalletUI({ storage, audio, board, onOpen, onClose, onEquip
     ov.className = `overlay show ${kind} t-${tier}`;
     crate.className = `bx3 ${kind}`; $('bxSeal').classList.remove('crack'); $('bxSeal').textContent = gilded ? 'G' : 'I';
     $('bxBackTxt').textContent = gilded ? 'GILDED' : 'INK';
-    glow.style.opacity = 0; rv.classList.remove('up'); card.classList.remove('flip'); $('boCard').replaceChildren(); $('boMsg').textContent = ''; $('boBtns').hidden = true;
+    glow.style.opacity = 0; rv.classList.remove('up'); card.classList.remove('flip'); $('boCard').replaceChildren(); delete $('boCard').dataset.item; $('boMsg').textContent = ''; $('boBtns').hidden = true;
     const grid = $('bxBatch'); grid.hidden = true; grid.replaceChildren();
     for (const k of [1, 2, 3]) {
       restart(crate, 'shake1', 'shake2', 'shake3'); crate.classList.add(`shake${k}`);
@@ -314,7 +314,7 @@ export function createWalletUI({ storage, audio, board, onOpen, onClose, onEquip
       const it = itemById(r.item);
       face.append(el('span', 'collTier', TIER_NAME[r.tier]), el('b', 'boName', it.name), el('span', 'boSlot', SLOTS[it.slot]?.name || ''));
       face.append(r.dupe ? el('span', 'boDupe', `+${r.coins} ${COIN}`) : el('span', 'boNew', 'NEW'));
-      face.dataset.tier = r.tier; face.title = it.look;
+      face.dataset.tier = r.tier;
       c.append(back, face); m.append(c); m.style.animationDelay = `${i * 40}ms`;
       grid.append(m); cards.push([c, r]);
     });
@@ -323,7 +323,7 @@ export function createWalletUI({ storage, audio, board, onOpen, onClose, onEquip
     $('boxOpen').addEventListener('pointerdown', skip); addEventListener('keydown', skip);
     await wait(500 + order.length * 40);
     for (const [c, r] of cards) {
-      c.classList.add('flip');
+      c.classList.add('flip'); c.querySelector('.boCard').dataset.item = r.item;   // its hover card only once it shows
       if (fast) continue;
       audio?.play(r.tier === 'common' ? 'woodTap' : 'spinWhoosh');
       if (r.tier !== 'common') { const b = c.getBoundingClientRect(); splash(TIER_HEX[r.tier], r.tier === 'legendary' ? 60 : 25, 0.6, b.left + b.width / 2, b.top + b.height / 2); }
@@ -348,7 +348,7 @@ export function createWalletUI({ storage, audio, board, onOpen, onClose, onEquip
   function fillCard(card, it, tier, r = {}) {
     card.replaceChildren(el('span', 'collTier', TIER_NAME[tier]), el('b', 'boName', it.name), el('span', 'boSlot', it.slot === 'mythic' ? 'A whole matching set: finish, kill burst, speed trail and title' : SLOTS[it.slot]?.name || ''), el('p', 'boLook', it.look));
     if (r.dupe) card.append(el('span', 'boDupe', `DUPLICATE \u00b7 +${r.coins} ${COIN}`)); else card.append(el('span', 'boNew', 'NEW'));
-    card.dataset.tier = tier;
+    card.dataset.tier = tier; card.dataset.item = it.id;
   }
   // ---------- the note of coins a run paid, over its results ----------
   const WHAT = { run: 'run', best: 'new best', song: 'song', time: 'time survived' };

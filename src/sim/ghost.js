@@ -18,8 +18,12 @@ export function recordGhost(rec, elapsed, clock, pos, yaw = 0, flags = 0, pitch 
   rec.next += 1 / GHOST_HZ;
 }
 
-/** Freeze a recording into a ghost (call on finish, with the final clock time). */
-export function finishGhost(rec, time) { return { v: 3, time, stride: 8, n: rec.f.length / 8, f: rec.f.slice(), hooks: (rec.hooks || []).map(r2) }; }
+/** Freeze a recording into a ghost (call on finish, with the final clock time). look: what the runner wore
+ *  ({ skin, trail }: item ids or null), so whoever races or watches the run sees it that way. */
+export function finishGhost(rec, time, look = null) { return { v: 3, time, stride: 8, n: rec.f.length / 8, f: rec.f.slice(), hooks: (rec.hooks || []).map(r2), look: cleanLook(look || {}) }; }
+const lookId = v => (typeof v === 'string' && /^[a-z0-9-]{1,24}$/.test(v) ? v : null);
+/** a ghost's look with only well-formed ids kept (the view still ignores any it doesn't know) */
+const cleanLook = l => ({ skin: lookId(l.skin), trail: lookId(l.trail) });
 
 const S = (g, i, k) => (k < g.stride ? g.f[i * g.stride + k] : 0);
 const angLerp = (a, b, t) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * t; };
@@ -68,7 +72,8 @@ export function parseGhost(g) {
   if (!g.f.every(x => typeof x === 'number' && Number.isFinite(x))) return null;
   // hook points are optional (older replays have none); a malformed list is dropped, not the whole ghost
   const hooks = Array.isArray(g.hooks) && g.hooks.length % 4 === 0 && g.hooks.length <= 4 * 2000 && g.hooks.every(x => typeof x === 'number' && Number.isFinite(x)) ? g.hooks : [];
-  return { v: g.v, time: g.time, stride, n: Math.floor(g.f.length / stride), f: g.f, hooks };
+  const look = g.look && typeof g.look === 'object' ? cleanLook(g.look) : null;   // older replays have none
+  return { v: g.v, time: g.time, stride, n: Math.floor(g.f.length / stride), f: g.f, hooks, look };
 }
 
 const key = id => `inkline.ghost.${id}`;

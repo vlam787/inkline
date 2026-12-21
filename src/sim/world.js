@@ -165,7 +165,7 @@ export function stepWorld(world, input, frameDt) {
         const improved = saveBest(world.level.id, world.time, medal, world.storage);
         if (improved || !world.best || world.time < world.best.time) world.best = { time: world.time, medal };
         world.rec.next = 0; recordGhost(world.rec, world.elapsed, world.time, pos, Math.atan2(stepIn.forward.x, stepIn.forward.z), GF.ground, Math.asin(Math.max(-1, Math.min(1, stepIn.forward.y || 0))));   // always end the ghost at the gate
-        const ghost = finishGhost(world.rec, world.time);
+        const ghost = finishGhost(world.rec, world.time, world.lookOf?.());   // lookOf: what you wear (given by the game)
         if (saveGhost(world.level.id, ghost, world.storage)) world.ghost = loadGhost(world.level.id, world.storage);
         else if (!world.storage && (!world.ghost || ghost.time < world.ghost.time)) world.ghost = ghost;   // no storage: keep it for this session
         world.result = { time: world.time, medal, improved, prev, bestCombo: world.style.bestCombo, topRank: world.style.topRank, ghost };

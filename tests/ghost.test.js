@@ -119,3 +119,15 @@ test('parseGhost accepts a stored or downloaded ghost and rejects anything malfo
   for (const bad of [null, {}, { v: 2, time: 3, f: f.slice(0, 7) }, { v: 2, time: 'x', f }, { v: 9, time: 3, f }, { v: 2, time: 3, f: [...f.slice(0, 13), NaN] }])
     assert.equal(parseGhost(bad), null, JSON.stringify(bad)?.slice(0, 40));
 });
+
+test('a ghost carries its owner\'s look (ghost skin and speed trail), so others race and watch it as they wore it', () => {
+  const rec = createRecorder();
+  for (let i = 0; i < 10; i++) recordGhost(rec, i / 30, i / 30, { x: i, y: 1, z: 0 });
+  const g = finishGhost(rec, 0.3, { skin: 'origami', trail: 'comet' });
+  assert.deepEqual(g.look, { skin: 'origami', trail: 'comet' });
+  assert.deepEqual(parseGhost(JSON.parse(JSON.stringify(g))).look, { skin: 'origami', trail: 'comet' });
+  assert.deepEqual(finishGhost(rec, 0.3).look, { skin: null, trail: null }, 'wearing nothing');
+  // older replays have no look; anything malformed is dropped, not the ghost
+  assert.equal(parseGhost({ ...g, look: undefined }).look, null);
+  assert.deepEqual(parseGhost({ ...g, look: { skin: '<b>x</b>', trail: 42 } }).look, { skin: null, trail: null });
+});
