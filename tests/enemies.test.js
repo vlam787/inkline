@@ -112,3 +112,28 @@ test('a mirror turret shoots, and only its own deflected shot can kill it', () =
   const r = duel(toward(me, { x: 0, y: 1, z: -12 }), true, 'mirror');
   assert.equal(r.shooter.alive, false);
 });
+
+test('a mirror fires in bursts, and starts soon after it sees you', () => {
+  const m = createEnemy({ type: 'mirror', pos: [0, 1, 0] }, 'm');
+  const times = [];
+  for (let i = 1; i <= Math.round(4 / h); i++) if (updateEnemies([m], { x: 0, y: 1, z: 15 }, [], h).length) times.push(i * h);
+  const B = TUNE.mirrorBurst, G = TUNE.mirrorGap;
+  assert.ok(B >= 3 && times[0] <= 0.4, JSON.stringify(times));
+  for (let k = 1; k < B; k++) assert.ok(Math.abs(times[k] - times[k - 1] - G) < 0.02, `gap ${k}`);
+  assert.ok(Math.abs(times[B] - times[B - 1] - TUNE.mirrorRest) < 0.02, 'rest before the next burst');
+  assert.ok(times.length >= 2 * B, `${times.length} shots in 4 s`);
+});
+
+test('sending one shot back breaks the mirror: the rest of its burst shatters and it stops firing', () => {
+  const m = createEnemy({ type: 'mirror', pos: [0, 1, -12] }, 'm');
+  const list = [0, 6].map(dz => ({ pos: { x: 0, y: 1, z: -3 - dz }, vel: { x: 0, y: 0, z: TUNE.projectileSpeed }, age: 0, from: 'm' }));
+  let hitPlayer = false, parried = 0;
+  for (let i = 0; i < 240 && list.length; i++) {
+    const r = updateProjectiles(list, me, [], h, { active: i < 20, forward: { x: 0, y: 0, z: -1 }, enemies: [m] });
+    hitPlayer ||= r.hitPlayer; parried += r.parried.length;
+    assert.equal(updateEnemies([m], me, [], h).length, 0, 'no new shots once it is doomed');
+  }
+  assert.equal(hitPlayer, false);
+  assert.equal(parried, 1);
+  assert.equal(m.alive, false);
+});

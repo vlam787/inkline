@@ -93,7 +93,18 @@ export function updateEnemies(enemies, playerPos, blocks, h) {
       const want = Math.atan2(playerPos.x - e.pos.x, playerPos.z - e.pos.z);
       const d = wrap(want - e.facing), mx = 1.5 * h;
       e.facing = wrap(e.facing + Math.max(-mx, Math.min(mx, d)));
-    } else if (e.type === 'scribbler' || e.type === 'mirror') {
+    } else if (e.type === 'mirror') {
+      // fires in bursts: soon after it first sees you, then mirrorBurst shots mirrorGap apart, then a rest.
+      // Once one of its shots is on its way back it is broken and holds fire.
+      if (e.doomed || len(sub(playerPos, e.pos)) > TUNE.scribblerRange || !lineOfSight(e.pos, playerPos, blocks)) continue;
+      e.fireT += h;
+      const need = e.burstLeft > 0 ? TUNE.mirrorGap : e.fired ? TUNE.mirrorRest : TUNE.mirrorFirst;
+      if (e.fireT >= need - 1e-9) {
+        e.fireT -= need;
+        e.burstLeft = (e.burstLeft > 0 ? e.burstLeft : TUNE.mirrorBurst) - 1; e.fired = true;
+        shots.push({ pos: { ...e.pos }, vel: scale(norm(sub(playerPos, e.pos)), TUNE.projectileSpeed), age: 0, from: e.id });
+      }
+    } else if (e.type === 'scribbler') {
       if (len(sub(playerPos, e.pos)) <= TUNE.scribblerRange && lineOfSight(e.pos, playerPos, blocks)) {
         e.fireT += h;
         if (e.fireT >= TUNE.scribblerPeriod - 1e-9) {
@@ -150,7 +161,10 @@ export function updateProjectiles(list, playerPos, blocks, h, deflect = null) {
         const shooter = (deflect.enemies || []).find(e => e.id === pr.from && e.alive);
         const aim = shooter && { x: shooter.pos.x - playerPos.x, y: shooter.pos.y - playerPos.y, z: shooter.pos.z - playerPos.z };
         caught++;
-        if (shooter && angleDeg(deflect.forward, aim) <= TUNE.deflectConeDeg) { pr.reflected = true; pr.target = shooter; pr.age = 0; }
+        if (shooter && angleDeg(deflect.forward, aim) <= TUNE.deflectConeDeg) {
+          pr.reflected = true; pr.target = shooter; pr.age = 0;
+          if (shooter.type === 'mirror') shooter.doomed = true;
+        }
         else { parried.push({ ...pr.pos }); list.splice(i, 1); }
         continue;
       }
@@ -159,6 +173,12 @@ export function updateProjectiles(list, playerPos, blocks, h, deflect = null) {
     const cy = Math.max(playerPos.y - 0.6, Math.min(playerPos.y + 0.6, pr.pos.y));
     if (Math.hypot(pr.pos.x - playerPos.x, pr.pos.y - cy, pr.pos.z - playerPos.z) <= 0.5) { hitPlayer = true; list.splice(i, 1); continue; }
     if (pr.age > 5 || insideBlock(pr.pos, blocks)) list.splice(i, 1);
+  }
+  // a mirror with a shot on its way back is broken: the rest of its burst shatters in the air
+  const doomed = new Set((deflect?.enemies || []).filter(e => e.doomed).map(e => e.id));
+  if (doomed.size) for (let i = list.length - 1; i >= 0; i--) {
+    const pr = list[i];
+    if (!pr.reflected && !pr.friendly && doomed.has(pr.from)) { parried.push({ ...pr.pos }); list.splice(i, 1); }
   }
   return { hitPlayer, kills, parried, caught };
 }

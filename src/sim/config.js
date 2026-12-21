@@ -46,6 +46,10 @@ export const TUNE = {
   ropeJumpBoost: 7,       // m/s upward when you jump off the rope
   scribblerPeriod: 1.3,   // s between shots: often enough that you wait for the next one and time it
   scribblerRange: 30,     // m
+  mirrorFirst: 0.3,       // s a mirror waits after it first sees you, so you never stand about waiting
+  mirrorBurst: 3,         // shots in a mirror's burst: miss the first, deflect the next
+  mirrorGap: 0.3,         // s between the shots of a burst
+  mirrorRest: 1.0,        // s from a burst's last shot to the next burst's first
   projectileSpeed: 20,    // m/s: fast, so a deflect is a reaction, not a stroll
   deflectWindow: 0.22,    // s a right-click deflect stays open
   deflectMissCooldown: 1.4, // s locked out after a deflect that catches nothing: miss it and you wait

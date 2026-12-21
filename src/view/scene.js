@@ -718,7 +718,8 @@ export function createScene(canvas) {
       if (e.type === 'scribbler' || e.type === 'mirror' || e.type === 'spitter') {
         const aim = body.getObjectByName('aim');
         look.set(pp.x, pp.y + 0.4, pp.z); aim.lookAt(look);
-        const charge = Math.min(1, e.fireT / (e.type === 'spitter' ? 2.4 : TUNE.scribblerPeriod));
+        const charge = e.type === 'mirror' ? (e.doomed ? 0 : e.burstLeft > 0 ? 1 : Math.min(1, e.fireT / (e.fired ? TUNE.mirrorRest : TUNE.mirrorFirst)))
+          : Math.min(1, e.fireT / (e.type === 'spitter' ? 2.4 : TUNE.scribblerPeriod));
         aim.getObjectByName('core').scale.setScalar(0.4 + charge * charge * 1.3);
       }
     }
