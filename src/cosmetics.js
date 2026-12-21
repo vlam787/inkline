@@ -31,7 +31,7 @@ export const ITEMS = [
   ['tornpaper', 'burst', 'common', 'Torn Paper', 'The enemy rips in two like a page and the halves see-saw down.'],
   ['inkdots', 'burst', 'common', 'Ink Dots', 'A clean ring of round drops flies out, in place of the splash.'],
   ['cranes', 'burst', 'rare', 'Paper Cranes', 'Three to five folded cranes flap off the way you were heading.'],
-  ['punch', 'burst', 'rare', 'Hole Punch', 'A burst of punched paper circles in your accent colour, which flutter as they fall.'],
+  ['punch', 'burst', 'rare', 'Hole Punch', 'Kills punch a hole clean through the air: a ring of paper circles in your accent colour snaps out and stops dead, then they drop like coins and clatter on the floor.'],
   ['petals', 'burst', 'epic', 'Petal Storm', 'Petals in your accent colour, swept along with your speed, so a fast chain leaves a river of them behind you.'],
   ['shatter', 'burst', 'epic', 'Shatter', 'The enemy cracks like a window and falls in shards that catch the light.'],
   ['stroke', 'burst', 'legendary', 'Final Stroke', 'One huge brush stroke slashes across the sky where the enemy was and fades over a second; a fast chain of kills overlaps into calligraphy.'],

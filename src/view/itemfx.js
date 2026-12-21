@@ -38,6 +38,11 @@ const TEX = {
     g.restore(); g.strokeStyle = inkHex(); g.lineWidth = 3; g.stroke();
   }))),
   dot: memo(() => texOf(64, 64, (g) => { g.fillStyle = '#fff'; g.beginPath(); g.arc(32, 32, 28, 0, Math.PI * 2); g.fill(); })),
+  // a hole punched clean through the air: black, with a thin torn-paper rim
+  hole: memo(() => texOf(128, 128, (g, w) => { g.fillStyle = '#f4f1ea'; g.beginPath(); for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI * 2, r = 58 + (i % 2 ? 3 : -1); g.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); } g.fill();
+    const r = g.createRadialGradient(64, 60, 4, 64, 64, 52); r.addColorStop(0, '#000'); r.addColorStop(0.8, '#0b0b0e'); r.addColorStop(1, '#2a2a30'); g.fillStyle = r; g.beginPath(); g.arc(64, 64, 52, 0, Math.PI * 2); g.fill(); })),
+  // a punched-out paper circle seen face on: a disc with a darker printed rim
+  chad: memo(() => texOf(64, 64, (g) => { g.fillStyle = '#fff'; g.beginPath(); g.arc(32, 32, 29, 0, Math.PI * 2); g.fill(); g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 4; g.beginPath(); g.arc(32, 32, 26, 0, Math.PI * 2); g.stroke(); })),
   petal: memo(() => texOf(64, 64, (g) => { g.fillStyle = '#fff'; g.beginPath(); g.ellipse(32, 32, 14, 28, 0.3, 0, Math.PI * 2); g.fill(); g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(31, 8, 2, 48); })),
   star: memo(() => texOf(64, 64, (g) => {
     g.fillStyle = '#fff'; g.beginPath();
@@ -226,17 +231,34 @@ export function createItemFx(scene, camera) {
         });
       }
     },
-    punch(at) {
-      const map = TEX.dot();
-      for (let i = 0; i < 34; i++) {
-        const m = plane(map, accent.num, 0.16, 0.16); m.position.copy(at);
-        const v = V(rnd(5), 2 + Math.random() * 5, rnd(5)), sp = V(rnd(9), rnd(9), rnd(9)), ph = Math.random() * 6;
-        add(m, 2.2, (dt, k, p) => {
-          v.y -= 6 * dt; v.multiplyScalar(1 - dt * 2.6); if (v.y < -1.2) v.y = -1.2;   // paper falls slowly
-          m.position.addScaledVector(v, dt); m.position.x += Math.sin(p * 6 + ph) * dt * 0.8;   // fluttering side to side
-          m.rotation.x += sp.x * dt; m.rotation.y += sp.y * dt; fade(m, Math.min(1, k * 3));
+    // Hole Punch: sharp and mechanical, unlike Petal Storm's drift. A hole is punched clean through the air,
+    // a ring of punched-out circles snaps flat outward and stops dead, then they drop like coins, flipping,
+    // and clatter on the floor; the big centre circle is shot away through the hole
+    punch(at, ctx) {
+      const world = ctx?.world || curWorld, fy = floorBelow(at, world), c = at.clone().add(V(0, 0.4, 0));
+      const look = camDir(), right = V().crossVectors(look, UP).normalize(), up = V().crossVectors(right, look).normalize();
+      const hole = sprite(TEX.hole(), 0xffffff); hole.position.copy(c);
+      add(hole, 0.75, (dt, k, t) => { const z = t < 0.06 ? 1.7 * t / 0.06 : t > 0.5 ? 1.7 * Math.max(0, (0.75 - t) / 0.25) : 1.7; hole.scale.set(z, z, 1); });
+      const ring = sprite(TEX.ring(), accent.num); ring.position.copy(c);
+      add(ring, 0.3, (dt, k, t) => { const z = 1.7 + t * 7; ring.scale.set(z, z, 1); ring.material.opacity = k; });
+      const n = 16;
+      for (let i = 0; i < n; i++) {
+        const a = i / n * Math.PI * 2, dir = right.clone().multiplyScalar(Math.cos(a)).addScaledVector(up, Math.sin(a));
+        const m = plane(TEX.chad(), accent.num, 0.3, 0.3); m.position.copy(c); m.lookAt(camera.position);
+        const v = dir.multiplyScalar(14), axis = V(rnd(1), rnd(1), rnd(1)).normalize();
+        let bounces = 0, spin = 9 + Math.random() * 8;
+        add(m, 2.4, (dt, k, t) => {
+          if (t < 0.22) { v.multiplyScalar(Math.pow(0.0006, dt)); m.position.addScaledVector(v, dt); return; }   // snaps out and stops dead: a perforated ring
+          if (t < 0.36) return;                                                                                  // hangs a beat
+          v.y -= 22 * dt; m.position.addScaledVector(v, dt); m.rotateOnAxis(axis, spin * dt);
+          if (m.position.y < fy + 0.02 && v.y < 0) { m.position.y = fy + 0.02; v.y *= -0.3; v.x = rnd(0.6); v.z = rnd(0.6); spin *= 0.4; bounces++; }
+          if (bounces >= 2) { v.set(0, 0, 0); m.rotation.set(-Math.PI / 2, 0, m.rotation.z); }   // lies flat where it landed
+          fade(m, Math.min(1, k * 4));
         });
       }
+      const big = plane(TEX.chad(), accent.num, 0.9, 0.9); big.position.copy(c); big.lookAt(camera.position);
+      const bv = look.clone().multiplyScalar(9).add(V(0, 2, 0)), bax = V(1, rnd(0.4), 0).normalize();
+      add(big, 1.6, (dt, k, t) => { if (t < 0.05) return; bv.y -= 16 * dt; big.position.addScaledVector(bv, dt); big.rotateOnAxis(bax, 14 * dt); fade(big, Math.min(1, k * 3)); });
     },
     petals(at, ctx) {
       const map = TEX.petal(), sweep = ctx.vel.clone().multiplyScalar(0.85);
