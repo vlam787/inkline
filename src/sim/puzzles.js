@@ -16,6 +16,9 @@ const P = (id, name, startInk, clean, rules, intro, build, practice = false) => 
   recentre(l); return l;
 };
 
+/** a puzzle whose gate stays shut until every enemy is down */
+const clearAll = l => (l.puzzle.clear = true, l);
+
 // the first six are Practice: one idea each. The nine after are the real puzzles: longer, higher, counted tight.
 const PRACTICE = [
   P('pz-grounded', 'Grounded', 0, 4.9, { jump: 0 },
@@ -90,4 +93,55 @@ const CHALLENGES = [
     C => C.pad(14).chain(2, 9, 1.5).turn('right').swing(20, { rise: 2 }).dashGap(19).ledge(3).turn('left').rings(2, 16, 7, 14, 3).shield(12).gate()),
 ];
 
-export const PUZZLES = [...PRACTICE, ...CHALLENGES];
+// the slam set: watchers that shoot anything in the air, drummers whose rings sweep their floor,
+// trapdoors, shells over the void. Longer, and every count tight.
+const DEEP = [
+  P('pz-downpour', 'Downpour', 3, 9.5, { slam: 5, strike: 0, dash: 0, grapple: 0, deflect: 0 },
+    'Watchers guard the stairs. They ignore you on the ground, but leave the ground in their sight and they fire a bolt you can\u2019t outrun or deflect. They can\u2019t follow a Slam, so Slam every drop. Five drops and three Ink: a Slam that lands on a blot gives its Ink back, so aim them.',
+    C => C.pad(14).stepDown(8, 12).stepDown(8, 14, { onto: 2.5 }).stepDown(8, 16).watcher(-3, 0, 5)
+      .turn('left').stepDown(8, 14, { onto: 2.5 }).stepDown(8, 16).watcher(-3, 0, 5).gate()),
+  P('pz-drumline', 'Drumline', 0, 11, { strike: 0, dash: 0, grapple: 0, slam: 0 },
+    'Drummers beat the floor, and every beat sends a ring of ink racing out along it. No strikes, no Dash, no Slam: be in the air when a ring reaches you. A ring only runs on its drummer\u2019s own floor, so a ledge is safe ground.',
+    C => C.pad(12).stepDown(1.5, 34, { w: 5 }).drummer(-26, 3).drummer(-8, -3, { beat: 0.8 })
+      .turn('right', { size: 10 }).drummer(-5, 0, { beat: 0.4 }).pad(30, { w: 5 }).drummer(-14, -3, { beat: 1.2 })
+      .ledge(1.5, 10).stepDown(1.5, 28, { w: 5 }).drummer(-20, 3, { beat: 0.3 }).drummer(-6, -3, { beat: 1.0 }).gate()),
+  P('pz-crossfire', 'Crossfire', 3, 7, { strike: 0, dash: 0, grapple: 0, deflect: 0 },
+    'Drummers below, a watcher above. Hop a ring and the watcher locks on, so Slam straight back down. Every Slam costs Ink: Slam onto a drummer to silence it and get the Ink back.',
+    C => C.pad(12).stepDown(1.5, 30, { w: 5 }).drummer(-18, 0, { kill: 'slam', beat: 0.5 }).drummer(-6, 3, { kill: 'slam', beat: 1.1 })
+      .turn('left', { size: 10 }).pad(26, { w: 5 }).drummer(-20, -2, { kill: 'slam', beat: 0.2 }).drummer(-8, 2, { kill: 'slam', beat: 1.0 })
+      .watcher(-2, 0, 7).gate()),
+  P('pz-deep-well', 'Deep Well', 3, 11.5, { slam: 3, strike: 0, dash: 0, grapple: 0 },
+    'Three scribbled trapdoors, walled in: the only way on is down. Slam through each, and hop the drummers\u2019 rings in the corridors underneath.',
+    C => C.pad(14).trapdoor(8, { run: 22 }).drummer(-8, 2, { beat: 0.4 })
+      .turn('right').pad(6).trapdoor(8, { run: 24 }).drummer(-14, -2, { beat: 0.9 }).drummer(-4, 2, { beat: 0.1 })
+      .turn('left').pad(6).trapdoor(8, { run: 18 }).drummer(-6, 0, { beat: 1.2 }).pad(4).gate()),
+  clearAll(P('pz-phalanx', 'Phalanx', 3, 12, { slam: 4, strike: 0, dash: 0, grapple: 0 },
+    'The gate stays shut until every Shield is down. No strikes and no Dash, and they turn to face you anyway. Four Slams for four tight groups: land in the middle of each, or one gets away.',
+    C => C.pad(14).pad(18, { w: 5 }).phalanx(10)
+      .stepDown(4, 16, { w: 5 }).phalanx(5)
+      .gap(6).pad(14, { w: 5 }).phalanx(8)
+      .turn('left').ledge(2.5, 14).phalanx(9).pad(4).gate())),
+  P('pz-shell-shock', 'Shell Shock', 0, 13.5, { jump: 2, dash: 0, strike: 0, grapple: 0, slam: 0 },
+    'Two jumps, and nothing to stand on: Shells on thin posts over the drop. Land on a crown and it throws you up again, so ride them across, one to the next. Spend a jump only to get on.',
+    C => C.pad(16).shells(5, 9.5).turn('right').pad(12).shells(5, 9.5).gate()),
+  clearAll(P('pz-hook-line-slam', 'Hook, Line and Slam', 3, 11, { strike: 0, dash: 0, grapple: 3, slam: 3 },
+    'The gate waits for every Shield, and there\u2019s no ground to run in on. Swing in on the hook, let go above each group, and Slam into the middle of it.',
+    C => C.pad(16).rings(2, 16, 7, 16).phalanx(7)
+      .turn('right').swing(20, { height: 9, land: 14 }).phalanx(8)
+      .pad(10).phalanx(6).pad(4).gate())),
+  P('pz-watchtower', 'Watchtower', 3, 8.5, { slam: 3, strike: 0, dash: 0, grapple: 0, deflect: 0 },
+    'Three watchers on the plaza cover the long jumps beyond it, and those jumps are far too long to make under their eye. No strikes: walk right up to each one, hop, and Slam down on it. Then jump.',
+    C => C.pad(14).pad(30, { w: 9 }).watcher(-24, -5, 0, { kill: true }).watcher(-15, 5, 0, { kill: true }).watcher(-6, -5, 0, { kill: true })
+      .gap(9).pad(10).gap(9).pad(10).gap(9).pad(4).gate()),
+  P('pz-dry-pen', 'Dry Pen', 0, 9, { strike: 4, dash: 2, slam: 1, grapple: 0, deflect: 0 },
+    'You start with no Ink. Every Dash and Slam costs one, and only a kill gives one back: four strikes, two Dashes, one Slam, and the Ink has to be there before you need it.',
+    C => C.pad(14).chain(2, 9, 0).crack(16).trapdoor(8, { run: 16 }).turn('left')
+      .blotGap(12).dashGap(19, 12).blotGap(12, 1.5).pad(4).gate()),
+  clearAll(P('pz-full-score', 'Full Score', 3, 16, { slam: 6, strike: 0, dash: 0, grapple: 0, deflect: 0 },
+    'Everything at once. Slam the watched stairs, hop the drummer\u2019s rings, ride the Shells over the drop, Slam through the trapdoor, then Slam the Shields at the end. The gate waits for everything here to be down. No strikes, no Dash, no hook: six Slams, and land them where the Ink comes back.',
+    C => C.pad(14).stepDown(8, 12).stepDown(8, 16, { onto: 2.5 }).watcher(-3, 2, 0, { kill: true })
+      .turn('right', { size: 10 }).pad(26, { w: 5 }).drummer(-14, 0, { kill: 'slam', beat: 0.6 })
+      .pad(6).shells(3, 9.5).trapdoor(8, { run: 18 }).phalanx(13).pad(4).gate())),
+];
+
+export const PUZZLES = [...PRACTICE, ...CHALLENGES, ...DEEP];

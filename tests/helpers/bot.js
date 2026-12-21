@@ -1,6 +1,7 @@
 // A scripted player that drives the real sim through a level along a waypoint route.
 import { TUNE } from '../../src/sim/config.js';
-import { createWorld, stepWorld } from '../../src/sim/world.js';
+import { createWorld, stepWorld, usesLeft } from '../../src/sim/world.js';
+import { HAZARD } from '../../src/sim/enemies.js';
 
 const h = 1 / 120;
 const HY = TUNE.bodyHalf.y;
@@ -55,7 +56,7 @@ function turnable(b, at) {
 export function runRoute(level, route, { maxTime = 120, debug = false, storage } = {}) {
   const w = createWorld(level, storage);
   const log = [];
-  let i = 0, t = 0, grappling = false, stuckT = 0, lastProgress = Infinity;
+  let i = 0, t = 0, grappling = false, stuckT = 0, lastProgress = Infinity, lastSlamLand = -9;
   while (t < maxTime && w.state !== 'finished' && w.state !== 'dead') {
     const p = w.player, b = p.body, pos = b.pos, step = route[i];
     const gate = w.level.gate;
@@ -76,7 +77,9 @@ export function runRoute(level, route, { maxTime = 120, debug = false, storage }
       strikePressed: false, dashPressed: false, slamPressed: false, grapplePressed: false, forward: fwd };
     const ahead = inp.move;
     const groundAhead = support(w.blocks, pos.x + ahead.x * 1.2, pos.z + ahead.z * 1.2, pos.y - HY);
-    const onEdge = b.onGround && (groundAhead === null || groundAhead < pos.y - HY - 0.5);
+    const watched = w.enemies.some(e => e.alive && e.type === 'watcher');
+    // under a watcher, walk off a step onto the floor below rather than jump (less time in the air)
+    const onEdge = b.onGround && (groundAhead === null || (!watched && groundAhead < pos.y - HY - 0.5));
     const below = support(w.blocks, pos.x, pos.z, pos.y - HY);
     const goalTop = goal.y - HY;
 
@@ -87,9 +90,18 @@ export function runRoute(level, route, { maxTime = 120, debug = false, storage }
         const sp = Math.hypot(b.vel.x, b.vel.z), reach = Math.max(3, sp * 0.5);
         if (b.onGround && hd <= reach && hd > 1.5) inp.jumpPressed = true;
         else if (onEdge) inp.jumpPressed = true;
+        else if (!b.onGround) {
+          // in the air: pace yourself to be over the crown as you come down to it (ease off, or push on)
+          const crown = wantEnemy.pos.y + TUNE.crownHeight + 0.1, feet = pos.y - HY, g = TUNE.gravity;
+          const disc = b.vel.y * b.vel.y + 2 * g * (feet - crown);
+          if (disc > 0 && hd > 0.3) {
+            const tl = (b.vel.y + Math.sqrt(disc)) / g, want = hd / Math.max(0.05, tl), sp = Math.hypot(b.vel.x, b.vel.z);
+            if (sp > want + 0.5) inp.move = { x: -b.vel.x / (sp || 1), z: -b.vel.z / (sp || 1) };   // too fast: brake
+          }
+        }
       } else if (step.slamKill !== undefined) {
-        if (hd < 1.0 && !b.onGround && !p.slamming) inp.slamPressed = true;
-        else if (b.onGround && hd < 3) inp.jumpPressed = true;
+        if (hd < (watched ? TUNE.slamRadius * 0.8 : 1.0) && !b.onGround && !p.slamming) inp.slamPressed = true;
+        else if (b.onGround && hd < 3 && !(watched && dy < -1)) inp.jumpPressed = true;   // a target below: just walk off
         else if (onEdge) inp.jumpPressed = true;
       } else if (step.killAbove !== undefined) {
         if (!b.onGround && pos.y - wantEnemy.pos.y >= 1.2 && p.target === wantEnemy && !p.lunge) inp.strikePressed = true;
@@ -106,9 +118,10 @@ export function runRoute(level, route, { maxTime = 120, debug = false, storage }
       const slow = Math.min(1, hd / 3); inp.move = { x: inp.move.x * slow, z: inp.move.z * slow };
     } else if (step && step.slam) {
       if (p.slamming) { /* wait */ }
-      else if (b.onGround && hd < 1.0 && step.started) { i++; continue; }
+      else if (b.onGround && step.started) { i++; continue; }   // slammed and landed: on to the next step
       else if (hd < 1.0 && !b.onGround && !step.started) { inp.slamPressed = true; step.started = true; }
       else if (b.onGround && hd < 2.5) inp.jumpPressed = true;
+      else if (onEdge) inp.jumpPressed = true;
     } else if (step && step.dashFrom) {
       const ph = step.phase ?? 0;
       if (ph === 0) {
@@ -183,10 +196,10 @@ export function runRoute(level, route, { maxTime = 120, debug = false, storage }
       if (onEdge || (b.onGround && dy > 0.8 && hd < 4)) inp.jumpPressed = true;
     }
     // walked into something low: hop over it
-    if (b.onGround && hd > 1.5 && Math.hypot(b.vel.x, b.vel.z) < 1 && t > 0.3 && !inp.strikePressed) inp.jumpPressed = true;
+    if (b.onGround && hd > 1.5 && Math.hypot(b.vel.x, b.vel.z) < 1 && t > 0.3 && !inp.strikePressed && t - lastSlamLand > 0.4) inp.jumpPressed = true;
     // falling short with nothing below: spend an Up Stroke
     if (!b.onGround && b.vel.y < -2 && !p.airStrokeUsed && p.ink > 0 && !p.lunge && !p.dash && !p.grapple && !p.slamming &&
-        (below === null || below < goalTop - 3) && !(step && (step.slam || step.hook))) {
+        (below === null || below < goalTop - 3) && !(step && (step.slam || step.hook || step.stomp !== undefined))) {
       const land = landing(w.blocks, pos, b.vel);
       if (!land || land.top < goalTop - 3) inp.jumpPressed = true;   // only if this arc won't come down anywhere useful
     }
@@ -196,10 +209,30 @@ export function runRoute(level, route, { maxTime = 120, debug = false, storage }
         Math.hypot(pr.pos.x - pos.x, pr.pos.y - pos.y, pr.pos.z - pos.z) < TUNE.deflectRadius * 0.9 &&
         (pr.vel.x * (pos.x - pr.pos.x) + pr.vel.y * (pos.y - pr.pos.y) + pr.vel.z * (pos.z - pr.pos.z)) > 0)) inp.deflectPressed = true;
 
+    // puzzle hazards. A drummer's ring about to reach you on its floor: hop it.
+    if (b.onGround && !inp.jumpPressed) {
+      for (const e of w.enemies) {
+        if (!e.alive || e.type !== 'drummer' || Math.abs((pos.y - HY) - (e.pos.y - HY)) > HAZARD.drumFeet) continue;
+        const d = Math.hypot(pos.x - e.pos.x, pos.z - e.pos.z), soon = HAZARD.drumSpeed * 0.1 + HAZARD.drumBand;
+        const rings = [...e.waves.map(q => q.r), -(HAZARD.drumPeriod - e.beat) * HAZARD.drumSpeed];   // and the next beat
+        if (rings.some(r0 => d - r0 > -HAZARD.drumBand && d - r0 < soon)) inp.jumpPressed = true;
+      }
+    }
+    // a watcher locking on while you're over solid ground: Slam out of its aim (and don't bounce back up)
+    const watchers = w.enemies.filter(e => e.alive && e.type === 'watcher');
+    // with hazards about, land a Slam flat (held jump would bounce you back up, into a bolt or onto a ring)
+    if (p.slamming && w.enemies.some(e => e.alive && (e.type === 'watcher' || e.type === 'drummer'))) inp.jumpHeld = false;
+    if (watchers.length) {
+      if (p.slamming) { /* landing flat, above */ }
+      else if (!b.onGround && !p.grapple && !p.lunge && !p.dash && below !== null && usesLeft(w, 'slam') > 0 &&
+               watchers.some(e => e.charge > HAZARD.watchCharge * (step?.watchSlam ?? 0.88))) { inp.slamPressed = true; inp.jumpPressed = false; }
+    }
+
     const hadRope = !!p.grapple;
     if (debug && p.grapple && Math.round(w.time * 120) % 6 === 0) log.push(`${w.time.toFixed(2)} rope len=${p.grapple.len.toFixed(1)} pos=${pos.x.toFixed(1)},${pos.y.toFixed(1)},${pos.z.toFixed(1)} v=${b.vel.x.toFixed(1)},${b.vel.y.toFixed(1)},${b.vel.z.toFixed(1)} fwd=${inp.forward.x.toFixed(2)},${inp.forward.z.toFixed(2)} mv=${inp.move.x.toFixed(2)},${inp.move.z.toFixed(2)}`);
     const evs = stepWorld(w, inp, h);
     if (debug && hadRope && !p.grapple) log.push(`${w.time.toFixed(2)} ropeLost held=${!!inp.grappleHeld} jump=${inp.jumpPressed} dash=${!!p.dash} lunge=${!!p.lunge} z=${pos.z.toFixed(1)} y=${pos.y.toFixed(1)} vy=${b.vel.y.toFixed(1)} vz=${b.vel.z.toFixed(1)} vx=${b.vel.x.toFixed(1)}`);
+    if (evs.some(e => e.type === 'slamLand')) lastSlamLand = t;
     for (const e of evs) if (debug && e.type !== 'land') log.push(`${w.time.toFixed(2)} ${e.type} z=${pos.z.toFixed(1)} y=${pos.y.toFixed(1)} step=${i}`);
     t += h;
     // stuck detection: no progress toward the current goal for 4 s

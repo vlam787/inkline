@@ -194,6 +194,71 @@ export function course(prefix) {
       L.shortcuts.push({ from, to, steps: alt });
       return C;
     },
+    /** a watcher (a hazard: it shoots you in the air) `a` ahead of the cursor, `b` right, raised `dy`;
+     *  kill: true puts it on the route, to be Slammed */
+    watcher(a, b = 0, dy = 0, { kill = false } = {}) {
+      const i = enemy('watcher', a, b, on(c.top) + dy);
+      if (kill) L.route.push({ slamKill: i });
+      return C;
+    },
+    /** a drummer on the floor here (its rings run along this floor), `beat`: seconds into its first beat */
+    drummer(a, b = 0, { beat = 0, kill = false } = {}) {
+      const i = enemy('drummer', a, b, on(c.top), { beat });
+      if (kill) L.route.push(kill === 'slam' ? { slamKill: i } : { kill: i });   // kill: true strikes it, 'slam' Slams it
+      return C;
+    },
+    /** step down `drop` onto a pad `len` long (walk off the edge) */
+    stepDown(drop, len = 12, { w = 4, blots = [], onto = null } = {}) {
+      const top = c.top - drop;
+      // onto: a blot standing `onto` metres past the edge, to Slam onto (the kill gives the Ink back)
+      if (onto !== null) L.route.push({ slamKill: enemy('blot', onto, 0, on(top)) });
+      else L.route.push({ to: pt(3, 0, on(top)) });
+      C.pad(len, { top, w, blots });
+      return C;
+    },
+    /**
+     * a trapdoor: a scribbled patch `len` long, walled in, over a corridor `depth` below that runs on `run`
+     * under a roof. The only way on is down through the patch: Slam it.
+     */
+    trapdoor(len = 8, { depth = 6, run = 16, w = 4 } = {}) {
+      const top = c.top, low = top - depth;
+      rect(0, len, -w, w, top - 0.5, top, 'scribble');
+      rect(0, len + run, -w, w, low - 1, low);                                    // the corridor floor
+      rect(0, len + run, -w - 0.6, -w, low, top + 4); rect(0, len + run, w, w + 0.6, low, top + 4);   // its sides
+      rect(len, len + run, -w, w, top - 0.5, top);                                // its roof
+      rect(len, len + 0.6, -w, w, top, top + 4);                                  // a wall past the patch
+      L.route.push({ slam: at(len / 2) });
+      L.route.push({ to: pt(len + 3, 0, on(low)) });
+      advance(len + run); c.top = low; c.lastLen = len + run; return C;
+    },
+    /**
+     * Carapaces standing on thin pillars over a void, `spacing` apart: no floor to land on, only their
+     * crowns. Stomp one and it throws you to the next. Each pillar's top is `drop` below the cursor's floor.
+     */
+    shells(count, spacing = 8, { drop = 1.5, land = 12, rise = 0 } = {}) {
+      let a = 0; const top = c.top - drop;
+      for (let i = 0; i < count; i++) {
+        a += spacing; const t = top + rise * i;
+        rect(a - 0.5, a + 0.5, -0.5, 0.5, t - 14, t);
+        L.route.push({ stomp: enemy('carapace', a, 0, on(t)) });
+      }
+      advance(a + spacing * 0.55); C.pad(land, { top: top + rise * (count - 1) + drop }); return C;
+    },
+    /** a Shield `a` metres into the last platform (negative: back from its end), facing back down the path */
+    guard(a, b = 0, { how = 'slam' } = {}) {
+      const i = enemy('shield', a < 0 ? a : -c.lastLen + a, b, on(c.top), { facing: towardUs() });
+      L.route.push(how === 'slam' ? { slamKill: i } : how === 'none' ? { to: pt(a < 0 ? a : -c.lastLen + a, b, on(c.top)) } : { killAbove: i });
+      return C;
+    },
+    /** a tight group of Shields `a` metres into the last platform, at `spots` [[forward, right]] round it:
+     *  one Slam in the middle takes them all */
+    phalanx(a, spots = [[0, 0], [-1.6, -1.9], [-1.6, 1.9]], { b = 0 } = {}) {
+      const at0 = -c.lastLen + a;
+      spots.forEach(([da, db]) => enemy('shield', at0 + da, b + db, on(c.top), { facing: towardUs() }));
+      const ma = spots.reduce((n, q) => n + q[0], 0) / spots.length, mb = spots.reduce((n, q) => n + q[1], 0) / spots.length;
+      L.route.push({ slam: at(at0 + ma, b + mb) });   // the middle of the group
+      return C;
+    },
     /** the last platform, with the exit gate */
     gate(len = 16) {
       const top = c.top;

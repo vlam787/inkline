@@ -104,3 +104,4 @@ and `git checkout main` to come back to the latest.
 | v4.54 | Reworked finishers, with new names for some and their sounds retimed. A tester link (?tester) asks for the tester phrase and turns on tester mode in that browser; ?tester=off turns it off |
 | v4.55 | Turning tester mode on or off fetches fresh copies of the game files first, so a browser holding older copies right after an update still gets tester mode |
 | v4.56 | Hole Punch looks nothing like Petal Storm now: a hole punched through the air, a ring of paper circles that snaps out and stops, then drops like coins |
+| v4.57 | Ten new puzzles (P10 to P19) built around the Slam, with two new enemies: watchers that fire at you in the air, and drummers whose rings sweep their floor |

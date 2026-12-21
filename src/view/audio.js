@@ -287,6 +287,9 @@ export function createAudio() {
     spawn: () => { sweep('lowpass', 200, 900, 0.25, 0.08, 4, 0, true, 0.6, 0.3); },
     spit: () => { sweep('bandpass', 1800, 600, 0.12, 0.18, 5); tone('triangle', 520, 260, 0.1, 0.05); },
     caught: () => { crunchBurst(R(900, 1200), 0.12, 0.9); gut(60, 0.3, 0.5); },
+    drum: () => { thump(R(90, 100), 38, 0.22, 0.5); hiss('lowpass', 900, 200, 0.18, 0.06, 1); },   // a drummer's beat: a ring is coming
+    lockOn: () => { tone('square', 1320, 1320, 0.07, 0.05); tone('square', 1760, 1760, 0.07, 0.05, 0.09); },   // a watcher has you: Slam
+    bolt: () => { sweep('highpass', 5000, 1400, 0.16, 0.2, 2, 0, true); thump(220, 90, 0.08, 0.25); },
     blocked: () => { click(0.3, 1200); thump(130, 60, 0.12, 0.4); ring(R(500, 650), 0.45, 0.08); sweep('bandpass', 2500, 1500, 0.06, 0.3, 3, 0, true); },
     death: () => { thump(200, 30, 0.9, 0.5); sweep('lowpass', 3000, 60, 0.9, 0.5, 2, 0, true); tone('sawtooth', 110, 55, 0.9, 0.08); },
     gateOpen: () => [0, 7, 12].forEach((m, i) => tone('sawtooth', 174.6 * Math.pow(2, m / 12), 174.6 * Math.pow(2, m / 12), 0.5, 0.05, i * 0.05)),

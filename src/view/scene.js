@@ -10,6 +10,7 @@ import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { renderPos } from '../sim/world.js';
 import { TUNE } from '../sim/config.js';
+import { HAZARD } from '../sim/enemies.js';
 import { makeInkMaterial, makeGlow, tickInk } from './inkmat.js';
 import { accent, onAccent } from '../accent.js';
 import { LOOK } from '../theme.js';
@@ -320,6 +321,36 @@ function makeEnemy(type, M) {
       const sh = new THREE.Mesh(new THREE.OctahedronGeometry(0.12, 0), M.plate); const a = i / 4 * Math.PI * 2;
       sh.scale.set(0.6, 1.4, 0.3); sh.position.set(Math.cos(a) * 1.05, 0, Math.sin(a) * 1.05); halo.add(sh);
       const so = new THREE.Mesh(new THREE.OctahedronGeometry(0.15, 0), M.hull); so.scale.copy(sh.scale); so.position.copy(sh.position); halo.add(so);
+    }
+  } else if (type === 'watcher') {
+    // a watcher: one big eye on a tall thin post. A red ring closes in round its pupil as it locks on
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.16, 1.6, 8), M.solid); post.position.y = -0.4; g.add(post);
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.6, 0.2, 8), M.solid); foot.position.y = -0.8; g.add(foot);
+    const aim = new THREE.Group(); aim.name = 'aim'; aim.position.y = 0.55; body.add(aim);
+    aim.add(new THREE.Mesh(new THREE.SphereGeometry(0.5, 32, 20), M.plate));                         // the white of it
+    aim.add(new THREE.Mesh(new THREE.SphereGeometry(0.56, 24, 16), M.hull));                          // ink outline
+    const iris = new THREE.Mesh(new THREE.CircleGeometry(0.26, 32), M.solid); iris.position.z = 0.5; aim.add(iris);
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), M.glow); core.name = 'core'; core.position.z = 0.52; aim.add(core);
+    const lock = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.035, 8, 48), M.glow); lock.name = 'lock'; lock.position.z = 0.56; aim.add(lock);
+    for (const s of [-1, 1]) {   // heavy lids
+      const lid = new THREE.Mesh(new THREE.SphereGeometry(0.6, 24, 8, 0, Math.PI * 2, 0, 0.55), M.solid);
+      lid.rotation.x = s > 0 ? 0 : Math.PI; lid.name = s > 0 ? 'lidT' : 'lidB'; aim.add(lid);
+    }
+  } else if (type === 'drummer') {
+    // a drummer: a squat ink drum with a pale skin and a red band, beating it with two mallets
+    const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.7, 0.9, 32), M.solid); drum.position.y = -0.45; body.add(drum);
+    const out = new THREE.Mesh(new THREE.CylinderGeometry(0.67, 0.75, 0.94, 24), M.hull); out.position.y = -0.45; body.add(out);
+    const skin = new THREE.Mesh(new THREE.CircleGeometry(0.6, 32).rotateX(-Math.PI / 2), M.plate); skin.name = 'skin'; skin.position.y = 0.01; body.add(skin);
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.67, 0.05, 8, 48), M.glow); band.rotation.x = Math.PI / 2; band.position.y = -0.45; body.add(band);
+    for (const s of [-1, 1]) {
+      const arm = new THREE.Group(); arm.name = s < 0 ? 'malletL' : 'malletR'; arm.position.set(s * 0.45, 0.55, -0.2); body.add(arm);
+      const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.7, 6), M.solid); stick.position.set(0, 0, 0.3); stick.rotation.x = Math.PI / 2; arm.add(stick);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 8), M.glow); head.position.z = 0.65; arm.add(head);
+    }
+    // its rings: flat red circles on its floor, grown to each wave's radius
+    for (let i = 0; i < 3; i++) {
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.94, 1, 96).rotateX(-Math.PI / 2), M.glow);
+      ring.name = 'wave' + i; ring.position.y = -TUNE.bodyHalf.y + 0.04; ring.visible = false; g.add(ring);
     }
   }
   if (LOOK.world === 'forest') sprout(body, type);
@@ -652,6 +683,25 @@ export function createScene(canvas) {
         body.getObjectByName('finL').rotation.z = -0.2 - flare * 0.6; body.getObjectByName('finR').rotation.z = 0.2 + flare * 0.6;
         body.getObjectByName('tail').scale.setScalar(1 + flare * 0.8 + Math.sin(t * 30) * 0.15);
       }
+      if (e.type === 'watcher') {
+        // it watches you always; as it locks on, the red ring closes on the pupil and the lids narrow
+        const aim = body.getObjectByName('aim'), k = Math.max(0, e.charge) / HAZARD.watchCharge;
+        look.set(pp.x, pp.y, pp.z); aim.lookAt(look);
+        aim.getObjectByName('lock').scale.setScalar(k > 0 ? 1.6 - k * 1.1 : 0.001);
+        aim.getObjectByName('core').scale.setScalar(e.charge < 0 ? 0.6 : 1 + k * 1.8);
+        aim.getObjectByName('lidT').rotation.x = -0.15 - k * 0.5; aim.getObjectByName('lidB').rotation.x = Math.PI + 0.15 + k * 0.5;
+        body.position.x = k > 0.6 ? Math.sin(t * 90) * 0.02 : 0;
+      }
+      if (e.type === 'drummer') {
+        g.rotation.y = 0;
+        const hit = Math.max(0, 1 - e.beat / 0.18), wind = Math.max(0, (e.beat - (HAZARD.drumPeriod - 0.35)) / 0.35);
+        body.getObjectByName('malletL').rotation.x = -wind * 1.1 + hit * 0.5; body.getObjectByName('malletR').rotation.x = -wind * 1.1 + hit * 0.5;
+        body.getObjectByName('skin').scale.setScalar(1 - hit * 0.12);
+        for (let i = 0; i < 3; i++) {
+          const ring = g.getObjectByName('wave' + i), w = e.waves[i];
+          ring.visible = !!w && w.r > 0.3; if (w) ring.scale.setScalar(Math.max(0.3, w.r));
+        }
+      }
       if (e.type === 'scribbler' || e.type === 'mirror' || e.type === 'spitter') {
         const aim = body.getObjectByName('aim');
         look.set(pp.x, pp.y + 0.4, pp.z); aim.lookAt(look);
@@ -669,7 +719,7 @@ export function createScene(canvas) {
       const m = projMesh(i); m.visible = true; m.position.set(p.pos.x, p.pos.y, p.pos.z);
       // the drops trail behind along its flight; a returned shot is a bigger glob heading back at its shooter
       m.lookAt(m.position.x + p.vel.x, m.position.y + p.vel.y, m.position.z + p.vel.z);
-      m.scale.setScalar(p.reflected ? 1.35 : 1);
+      if (p.heavy) m.scale.set(0.6, 0.6, 3.2); else m.scale.setScalar(p.reflected ? 1.35 : 1);
       const glob = m.getObjectByName('glob'), wob = Math.sin(t * 22 + i);
       glob.rotation.set(t * 5 + i, t * 3, 0); glob.scale.set(1 + wob * 0.12, 1 - wob * 0.1, 1 + wob * 0.06);
     });

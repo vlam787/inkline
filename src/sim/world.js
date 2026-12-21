@@ -1,7 +1,7 @@
 import { TUNE } from './config.js';
 import { fixedSteps, resetAccumulator } from './physics.js';
 import { createPlayer, updatePlayer } from './player.js';
-import { createEnemy, canStrike, updateEnemies, updateProjectiles } from './enemies.js';
+import { createEnemy, canStrike, updateEnemies, updateHazards, updateProjectiles } from './enemies.js';
 import { medalFor, loadBest, saveBest } from './run.js';
 import { SURV, initSurvival, survivalBefore, survivalAfter } from './survival.js';
 import { STORM, initStorm, stormBefore, stormAfter } from './inkstorm.js';
@@ -38,7 +38,7 @@ function build(world) {
   world.rec = createRecorder();
   world.style = createStyle();
   world.ghostIdx = 0;
-  world.gateOpen = !!world.level.puzzle || !!world.level.race;   // a puzzle's or race's gate is open from the start: reaching it is the goal
+  world.gateOpen = (!!world.level.puzzle && !world.level.puzzle.clear) || !!world.level.race;   // clear: a puzzle whose gate waits for every enemy   // a puzzle's or race's gate is open from the start: reaching it is the goal
   world.uses = {};
   world.surv = null; world.storm = null; world.cad = null;
   if (world.level.survival) initSurvival(world);
@@ -142,6 +142,11 @@ export function stepWorld(world, input, frameDt) {
     const bv = world.player.body.vel;
     evs.push(...updateStyle(world.style, evs, Math.hypot(bv.x, bv.z), h));
     world.projectiles.push(...updateEnemies(world.enemies, pos, world.blocks, h));
+    const hz = updateHazards(world.enemies, world.player, world.blocks, h);   // watchers and drummers
+    world.projectiles.push(...hz.shots);
+    for (const e of hz.beats) evs.push({ type: 'drum', pos: { ...e.pos } });
+    for (const e of hz.locks) evs.push({ type: 'lockOn', pos: { ...e.pos } });
+    for (const q of hz.shots) evs.push({ type: 'bolt', pos: { ...q.pos } });
     const { hitPlayer, kills: returned, parried, caught } = updateProjectiles(world.projectiles, pos, world.blocks, h,
       { active: world.player.deflectT > 0, forward: stepIn.forward, enemies: world.enemies });
     for (const q of parried) evs.push({ type: 'parry', pos: q });
@@ -157,6 +162,7 @@ export function stepWorld(world, input, frameDt) {
     if (returned.length) evs.push(...updateStyle(world.style, evs.filter(e => e.type === 'kill' && e.via === 'deflect'), Math.hypot(bv.x, bv.z), 0));
     if (world.player.dead) die(world, world.surv ? 'caught' : world.storm ? 'overrun' : 'hazard', evs);
     else if (hitPlayer) die(world, 'shot', evs);
+    else if (hz.hit) die(world, hz.hit, evs);
     else if (pos.y < world.level.killY) die(world, 'fall', evs);
     if (world.state === 'running' && !world.surv && !world.storm && !world.cad) {
       if (!world.gateOpen && world.enemies.every(e => !e.alive || e.bonus)) { world.gateOpen = true; evs.push({ type: 'gateOpen' }); }

@@ -5,7 +5,8 @@ import { v, sub, len, norm, scale } from './vec.js';
 /** facing angle a looks along (sin a, 0, cos a) — same convention as the player. */
 export function createEnemy(def, id) {
   const pos = v(def.pos[0], def.pos[1], def.pos[2]);
-  return { id, type: def.type, pos, base: { ...pos }, alive: true, facing: def.facing ?? 0, fireT: 0, t: 0, bonus: !!def.bonus };
+  return { id, type: def.type, pos, base: { ...pos }, alive: true, facing: def.facing ?? 0, fireT: 0, t: 0, bonus: !!def.bonus,
+    charge: 0, beat: def.beat ?? 0, waves: [] };
 }
 
 /** Which attacks can kill this enemy: a mirror turret only falls to its own shot deflected back. */
@@ -14,6 +15,7 @@ export function killableBy(enemy, via) {
   if (enemy.type === 'grub' || enemy.type === 'brute') return false;     // Inkstorm's horde dies to swings and shots only
   if (enemy.type === 'mirror') return via === 'deflect';
   if (enemy.type === 'carapace') return via === 'stomp' || via === 'slam';   // armoured: land on its crown, or Slam
+  if (enemy.type === 'watcher' || enemy.type === 'drummer') return via !== 'stomp';
   return true;
 }
 
@@ -26,6 +28,59 @@ export function canStrike(enemy, playerPos) {
 }
 
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+
+// Puzzle hazards you can't parry, only move out of.
+// A watcher ignores you on the ground. In the air, in its sight, it locks on and fires a bolt too fast to
+// outrun and too heavy to deflect, aimed where your fall will carry you: Slam and you drop out of its aim.
+// A drummer beats its floor: a ring runs out along it, and anyone standing on that floor when it passes dies.
+export const HAZARD = {
+  watchRange: 40, watchCharge: 0.4, watchRest: 0.5, boltSpeed: 80,
+  drumPeriod: 1.6, drumSpeed: 14, drumRange: 24, drumBand: 0.7, drumFeet: 0.4,
+};
+
+/** where a body on a ballistic arc (or mid-Slam) will be in t seconds */
+function ahead(pos, vel, slamming, t) {
+  return slamming ? { x: pos.x, y: pos.y - TUNE.slamSpeed * t, z: pos.z }
+    : { x: pos.x + vel.x * t, y: pos.y + vel.y * t - TUNE.gravity * t * t / 2, z: pos.z + vel.z * t };
+}
+
+/** Advance watchers and drummers. player: { body: { pos, vel, onGround }, slamming }.
+ *  Returns { shots: new bolts, hit: 'wave' if a drummer's ring caught you, else null,
+ *    beats: drummers that beat this step, locks: watchers that began locking on this step }. */
+export function updateHazards(enemies, player, blocks, h) {
+  const shots = [], beats = [], locks = []; let hit = null;
+  const b = player.body, pos = b.pos;
+  for (const e of enemies) {
+    if (e.type === 'drummer') {
+      if (!e.alive) { e.waves.length = 0; continue; }
+      e.beat += h;
+      if (e.beat >= HAZARD.drumPeriod - 1e-9) { e.beat -= HAZARD.drumPeriod; e.waves.push({ r: 0 }); beats.push(e); }
+      const floorY = e.pos.y - TUNE.bodyHalf.y, feet = pos.y - TUNE.bodyHalf.y;
+      const d = Math.hypot(pos.x - e.pos.x, pos.z - e.pos.z);
+      for (const w of e.waves) {
+        const r0 = w.r; w.r += HAZARD.drumSpeed * h;
+        // the ring swept over you this step, and you were standing on its floor
+        if (b.onGround && Math.abs(feet - floorY) < HAZARD.drumFeet && d >= r0 - HAZARD.drumBand && d <= w.r + HAZARD.drumBand) hit = 'wave';
+      }
+      e.waves = e.waves.filter(w => w.r <= HAZARD.drumRange);
+    } else if (e.type === 'watcher' && e.alive) {
+      e.t += h;
+      if (e.charge < 0) { e.charge = Math.min(0, e.charge + h); continue; }   // resting after a shot
+      // it can't follow a Slam: one under way breaks its lock
+      const sees = !b.onGround && !player.slamming && len(sub(pos, e.pos)) <= HAZARD.watchRange && lineOfSight(e.pos, pos, blocks);
+      if (!sees) { e.charge = 0; continue; }
+      if (e.charge === 0) locks.push(e);
+      e.charge += h;
+      if (e.charge >= HAZARD.watchCharge - 1e-9) {
+        e.charge = -HAZARD.watchRest;
+        let t = len(sub(pos, e.pos)) / HAZARD.boltSpeed, aim = pos;
+        for (let k = 0; k < 4; k++) { aim = ahead(pos, b.vel, player.slamming, t); t = len(sub(aim, e.pos)) / HAZARD.boltSpeed; }
+        shots.push({ pos: { ...e.pos }, vel: scale(norm(sub(aim, e.pos)), HAZARD.boltSpeed), age: 0, from: e.id, heavy: true });
+      }
+    }
+  }
+  return { shots, hit, beats, locks };
+}
 
 /** Advance enemies; returns newly fired projectiles. */
 export function updateEnemies(enemies, playerPos, blocks, h) {
@@ -89,7 +144,7 @@ export function updateProjectiles(list, playerPos, blocks, h, deflect = null) {
       continue;
     }
     pr.pos.x += pr.vel.x * h; pr.pos.y += pr.vel.y * h; pr.pos.z += pr.vel.z * h; pr.age += h;
-    if (deflect && deflect.active) {
+    if (deflect && deflect.active && !pr.heavy) {
       const cy = Math.max(playerPos.y - 0.6, Math.min(playerPos.y + 0.6, pr.pos.y));
       if (Math.hypot(pr.pos.x - playerPos.x, pr.pos.y - cy, pr.pos.z - playerPos.z) <= TUNE.deflectRadius) {
         const shooter = (deflect.enemies || []).find(e => e.id === pr.from && e.alive);

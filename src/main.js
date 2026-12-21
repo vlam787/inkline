@@ -531,9 +531,11 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
       walletUI.earn('survive', { mode: 'survival', secs: t });
       hud.flash(e.cause === 'fall' ? 'FELL' : 'CAUGHT', 1);
       setTimeout(() => { if (mode !== 'play' || !world.surv || world.state !== 'dead') return; mode = 'results'; music.setMode('menu'); try { document.exitPointerLock(); } catch { /* not locked */ } showSurvived(world.level, t, improved ? t : best, improved, world.surv.wave, world.surv.kills); boardUI.onFinish(world.level, { improved, time: t, kills: world.surv.kills }); }, 900);
-    } else if (e.type === 'death') { hud.flash(e.cause === 'fall' ? 'FELL' : 'HIT', 0.6); deadT = 0.5; film.iris('out', 0.4); }
+    } else if (e.type === 'death') { hud.flash(e.cause === 'fall' ? 'FELL' : e.cause === 'wave' ? 'SWEPT' : 'HIT', 0.6); deadT = 0.5; film.iris('out', 0.4); }
     if (e.type === 'bounce') audio.play(e.big ? 'bounceBig' : 'bounce');
     if (e.type === 'hookSnap' || e.type === 'hookWait' || e.type === 'spit' || e.type === 'caught') audio.play(e.type);
+    if (e.type === 'lockOn' || e.type === 'bolt') audio.play(e.type);   // puzzle hazards
+    if (e.type === 'drum') { const q = world.player.body.pos; if (Math.hypot(q.x - e.pos.x, q.z - e.pos.z) < 30) audio.play('drum'); }   // only drummers whose rings can reach you
     if (e.type === 'slamWait' || e.type === 'strikeWait' || e.type === 'deflectWait') audio.play('hookWait');
     // survival: waves, events, camping and the floor giving way
     if (e.type === 'wave') { hud.flash(`WAVE ${e.n}`, 1.1); audio.play('rankUp'); }
