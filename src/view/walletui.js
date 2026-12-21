@@ -6,6 +6,7 @@ import { BOX_ODDS, BOX_NAMES, PITY, openBox } from '../boxes.js';
 import { EARLY_GIFT, markEarly, giftReady, collectGift } from '../gift.js';
 import { unpaidGoals, payGoals, goalsFor } from '../goals.js';
 import { earnRun, earnCadence, earnSurvive, DAY_CAP } from '../earn.js';
+import { SHOP_PRICE, todaysShop, buyFromShop, rerollShop, rerollPrice } from '../dailyshop.js';
 import { SLOTS, SHOWN_ITEMS as ITEMS, HIDDEN_SLOTS, MASTERY, MYTHIC, itemById, loadOwned, saveOwned, ALL_IDS, loadCosmetics, saveCosmetics, equip } from '../cosmetics.js';
 
 const $ = id => document.getElementById(id);
@@ -65,7 +66,45 @@ export function createWalletUI({ storage, audio, board, onOpen, onClose, onEquip
     { kind: 'gilded', blurb: 'No Commons, and five times the Legendary chance. Not sold: it comes as a gift.', price: null },
   ];
   let shopMsg = '';
+  // today's four items: tier, what it is, price, and Buy (then Wear once it's yours)
+  function paintDaily() {
+    const S = todaysShop(w, owned); saveWallet(w, storage);
+    const row = $('shDaily'); row.replaceChildren();
+    const L = loadCosmetics(storage);
+    S.items.forEach((id, k) => {
+      const it = id && itemById(id);
+      if (!it) { row.append(el('div', 'shDay empty', 'You own everything this slot could hold.')); return; }
+      const mine = S.bought[k] || owned.has(id), price = SHOP_PRICE[it.tier];
+      const c = el('div', `shDay ${it.tier}${mine ? ' bought' : ''}`); c.style.setProperty('--tc', TIER_HEX_S[it.tier]);
+      c.append(el('span', 'shTier', TIER_NAME[it.tier]), el('b', null, it.name), el('span', 'shSlot', SLOTS[it.slot].name), el('p', null, it.look));
+      if (mine) {
+        const on = L[it.slot] === id, wear = el('button', null, on ? 'Wearing' : 'Wear'); wear.disabled = on;
+        wear.addEventListener('click', () => { const next = equip(loadCosmetics(storage), id); saveCosmetics(next, storage); onEquip?.(next); audio?.play('catch'); paintDaily(); });
+        c.append(el('span', 'shPrice', S.bought[k] ? 'Bought' : 'Already yours'), wear);
+      } else {
+        const buy = el('button', 'primary', 'Buy'); buy.disabled = w.coins < price;
+        buy.addEventListener('click', () => {
+          w = loadWallet(storage); owned = loadOwned(storage);
+          if (!buyFromShop(w, owned, k)) { paintShop(); return; }
+          saveWallet(w, storage); saveOwned(owned, storage); audio?.play('catch'); audio?.play('woodKnock'); refresh(); paintShop();
+        });
+        c.append(el('span', 'shPrice', `${COIN} ${price.toLocaleString()}`), buy);
+        if (buy.disabled) c.append(el('span', 'shNeed', `${(price - w.coins).toLocaleString()} more coins needed`));
+      }
+      row.append(c);
+    });
+    const cost = rerollPrice(w), rb = $('shReroll');
+    rb.textContent = cost === null ? 'No rerolls left' : cost === 0 ? 'Reroll (free)' : `Reroll ${COIN} ${cost}`;
+    rb.disabled = cost === null || w.coins < cost;
+    $('shRerollNote').textContent = cost === null ? 'Rerolls come back at midnight.' : `${cost === 0 ? 2 : 1} of 2 left today. A reroll draws all four again, bought or not.`;
+  }
+  $('shReroll').addEventListener('click', () => {
+    w = loadWallet(storage); owned = loadOwned(storage);
+    if (!rerollShop(w, owned)) { paintShop(); return; }
+    saveWallet(w, storage); audio?.play('woodTap'); refresh(); paintShop();
+  });
   function paintShop() {
+    paintDaily();
     $('shCoins').textContent = $('invCoins').textContent = w.coins.toLocaleString(); $('shStars').textContent = $('invStars').textContent = w.stars.toLocaleString();
     const shelf = $('shShelf'); shelf.replaceChildren();
     for (const P of SHOP) {
@@ -125,7 +164,7 @@ export function createWalletUI({ storage, audio, board, onOpen, onClose, onEquip
       const c = el('button', `collItem ${it.tier}${ok ? '' : ' locked'}${on ? ' on' : ''}`); c.type = 'button';
       c.append(el('span', 'collTier', TIER_NAME[it.tier]), el('b', null, it.name), el('span', 'collLook', it.look));
       if (it.slot === 'mastery' && !owned.has(it.id)) c.append(el('span', 'collHow', `Earn it: Ace 12 stages holding it, and ${it.feat}`));
-      else if (!owned.has(it.id)) c.append(el('span', 'collHow', tester ? 'Not found yet (a tester can still wear it)' : 'Found in boxes'));
+      else if (!owned.has(it.id)) c.append(el('span', 'collHow', tester ? 'Not found yet (a tester can still wear it)' : 'Found in boxes and the shop'));
       if (on) c.append(el('span', 'collOn', 'Wearing'));
       c.disabled = !ok;
       c.addEventListener('click', () => {

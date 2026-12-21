@@ -1,6 +1,6 @@
 // Leaderboard screens: the top 10 on the results card (posting your new bests), and a Leaderboards
 // overlay with a tab per stage and your player name. Everything from the network goes in via textContent.
-import { cleanName, boardKind } from '../online.js';
+import { cleanName, boardKind, heldDays, heldLabel, rowActions } from '../online.js';
 import { fmt } from './hud.js';
 import { loadBest } from '../sim/run.js';
 import { loadGhost } from '../sim/ghost.js';
@@ -43,16 +43,30 @@ export function createBoardUI({ board, levels, puzzles = [], puzzleLabel = (p, i
       const extra = (kind === 'survive' ? [`${r.combo} kills`]
         : kind === 'score' ? [r.rank || '', r.combo ? `\u00d7${r.combo}` : '', r.assist ? 'ASSIST' : '']
         : [r.medal ? r.medal.toUpperCase() : '', r.rank || '', r.combo ? `\u00d7${r.combo}` : '']).filter(Boolean).join(' \u00b7 ');
-      li.append(el('span', 'ex', extra));
-      if (r.hasGhost && levelId && kind === 'time' && onRace) {
+      const ex = el('span', 'ex', extra);
+      const held = i === 0 ? heldLabel(heldDays(r.at)) : '';   // how long the 1st place time has stood; a new 1st place time starts it over
+      if (held) {
+        const h = el('span', 'held', held);
+        h.title = `1st place since ${new Date(r.at).toLocaleDateString()}`;
+        if (extra) ex.append(' \u00b7 ');
+        ex.append(h);
+      }
+      li.append(ex);
+      const acts = levelId ? rowActions(i, r, kind) : [];
+      if (acts.includes('race') && onRace) {
         const b = el('button', 'race', 'Race');
         b.title = `Race ${r.name}'s ghost`;
         b.addEventListener('click', () => race(levelId, r, b));
         li.append(b);
-        if (onWatch) {
+        if (acts.includes('watch') && onWatch) {
           const w = el('button', 'race watch', 'Watch');
           w.title = `Watch ${r.name}'s run in first person`;
           w.addEventListener('click', () => race(levelId, r, w, true));
+          li.append(w);
+        }
+        else if (onWatch) {   // 1st place: raced, not watched; a faded button keeps the row in line with the rest
+          const w = el('button', 'race watch locked', 'Watch');
+          w.setAttribute('aria-disabled', 'true'); w.tabIndex = -1; w.title = 'The 1st place run can be raced, not watched';
           li.append(w);
         }
       }

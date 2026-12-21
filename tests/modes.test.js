@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MODES, SHOWN_MODES, MODE_DEFAULT, modeById, loadMode, saveMode } from '../src/modes.js';
+import { MODES, SHOWN_MODES, MODE_DEFAULT, modeById, loadMode, saveMode, shownBoards } from '../src/modes.js';
 
 const mem = (init = {}) => { const m = new Map(Object.entries(init)); return { getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => m.set(k, String(v)) }; };
 
@@ -29,4 +29,9 @@ test('the menu opens on the tab you used last', () => {
 test('only Stages and Puzzle show for now; the other modes are hidden, not removed', () => {
   assert.deepEqual(SHOWN_MODES.map(m => m.id), ['stages', 'puzzle']);
   for (const id of ['survival', 'swarm', 'cadence']) assert.equal(modeById(id).hidden, true, id);
+});
+
+test('the Leaderboards screen leaves out the boards of hidden modes', () => {
+  const groups = [{ mode: 'survival', group: 'Survival', boards: [{ id: 'sv-a' }] }, { mode: 'swarm', group: 'Inkstorm', boards: [] }, { mode: 'cadence', group: 'Cadence', boards: [] }, { mode: 'stages', group: 'X', boards: [] }];
+  assert.deepEqual(shownBoards(groups).map(g => g.group), ['X']);
 });

@@ -32,6 +32,7 @@ import { createCadenceRings, createCadenceHud, showCadenceList } from './view/ca
 import { makeCadenceLevel } from './sim/cadence.js';
 import { createWalletUI, isTester } from './view/walletui.js';
 import { createModeTabs } from './view/modeui.js';
+import { shownBoards } from './modes.js';
 import { movesetOf } from './movesets.js';
 import { createReplay, stepReplay, enemyCutAt, ghostEndTime, REPLAY_SPEEDS } from './sim/replay.js';
 import { GF, loadGhost } from './sim/ghost.js';
@@ -160,8 +161,8 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   }
   const onlineBoard = createBoard(ONLINE);
   const boardUI = createBoardUI({ board: onlineBoard, levels: LEVELS, puzzles: PUZZLES, puzzleLabel, storage, myTitle: () => worn(cos).title, onClose: () => openMenu(),
-    modes: [{ group: 'Survival', boards: ARENAS.map(l => ({ id: l.id, name: l.name })) }, { group: 'Inkstorm', boards: STORMS.map(l => ({ id: l.id, name: l.name })) },
-      { group: 'Cadence', boards: TRACKS.map(t => ({ id: `cadence-${t.id}`, name: t.name })) }],
+    modes: shownBoards([{ mode: 'survival', group: 'Survival', boards: ARENAS.map(l => ({ id: l.id, name: l.name })) }, { mode: 'swarm', group: 'Inkstorm', boards: STORMS.map(l => ({ id: l.id, name: l.name })) },
+      { mode: 'cadence', group: 'Cadence', boards: TRACKS.map(t => ({ id: `cadence-${t.id}`, name: t.name })) }]),
     onRace: (levelId, ghost) => { const i = ALL.findIndex(l => l.id === levelId); if (i < 0) return; rival = { level: levelId, ghost }; ghostless = null; begin(i); },
     onWatch: (levelId, ghost, label) => { const i = ALL.findIndex(l => l.id === levelId); if (i >= 0) watch(i, ghost, label); } });
   let binds = loadBinds(storage);

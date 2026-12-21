@@ -271,7 +271,7 @@ td.n{font-family:"JetBrains Mono",monospace;font-weight:700;white-space:nowrap}
   <h2>A daily shop of your own</h2>
   <p class="lead">Every player gets four items a day, picked just for them, so two friends see different shops. At least one is Rare and there's a chance of an Epic. It changes at midnight, your time, and you can reroll it twice a day for coins.</p>
   <div class="figs">
-    <div><b>4</b><span>items a day, different for every player, with 2 coin rerolls</span></div>
+    <div><b>4</b><span>items a day, different for every player, with a free reroll and a paid one</span></div>
     <div><b>1 or more</b><span>Rare in every shop, guaranteed</span></div>
     <div><b>about 1 in 4</b><span>days, the shop has an Epic</span></div>
   </div>
@@ -288,7 +288,7 @@ td.n{font-family:"JetBrains Mono",monospace;font-weight:700;white-space:nowrap}
     <tr><td>Slots 2, 3 and 4</td><td class="n">75%</td><td class="n">20%</td><td class="n">5%</td></tr>
   </tbody></table>
   <p><b>Different for everyone:</b> the first time the game runs it gives the player a random id, kept with their saves. Each day's shop comes from that id and the date, so it's the same all day for that player (reloading doesn't change it) but different from everyone else's.</p>
-  <p><b>Two rerolls a day:</b> the first costs 100 coins and the second 200. A reroll draws new items for every slot you haven't bought from, with the same slot rules (slot 1 still Rare or Epic). Items you've bought stay in their slots, so you never see more than four items a day plus what your rerolls bring. Rerolls reset at midnight with the shop.</p>
+  <p><b>Two rerolls a day:</b> the first is free and the second costs 100 coins. A reroll draws all four slots again, whether or not you bought from them, with the same slot rules (slot 1 still Rare or Epic). Rerolls reset at midnight with the shop.</p>
   <p><b>Things you don't have first:</b> the shop picks from items you don't own yet, and the day's four are fixed the first time you open it. Once you own every item of a rarity, the shop stops offering that rarity in its slots. Each slot can be bought once a day.</p>
   <h3>Prices</h3>
   <table class="stack"><thead><tr><th>Rarity</th><th>Shop price</th><th>Compared with</th></tr></thead><tbody>
@@ -515,7 +515,7 @@ function dailyShop(playerId, day, owned, keep = [], n = 0) {
   }
   return picked;
 }
-const REROLL = [100, 200];   // coins for the day's first and second reroll; no third
+const REROLL = [0, 100];   // the day's first reroll is free, the second costs coins; no third
 const PLAYERS = ['Kai', 'Ro', 'Mika', 'Sol'];   // sample players, to show everyone's shop differs
 const dayName = d => { const t = new Date(); t.setDate(t.getDate() + d); return t.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }); };
 let who = PLAYERS[0], dayOff = 0; const bought = new Set(), shops = {};   // shops: each day's four, fixed once seen
@@ -524,9 +524,9 @@ function paintShop() {
   $('dayName').textContent = dayOff ? dayName(dayOff) : `Today, ${dayName(0)}`;
   const day = dayName(dayOff), key = `${who}/${day}`;
   const sh = shops[key] || (shops[key] = { offers: dailyShop(who, day, who === PLAYERS[0] ? S.owned : new Set()), n: 0 }), offers = sh.offers;
-  const cost = REROLL[sh.n], anyLeft = offers.some(i => i && !bought.has(`${key}/${i.id}`));
+  const cost = REROLL[sh.n], anyLeft = true;
   $('reroll').disabled = cost == null || !anyLeft || S.coins < cost;
-  $('reroll').textContent = cost == null ? 'No rerolls left today' : `Reroll ● ${cost}`;
+  $('reroll').textContent = cost == null ? 'No rerolls left today' : (cost ? `Reroll ● ${cost}` : 'Reroll (free)');
   $('rerollLeft').textContent = `${REROLL.length - sh.n} of ${REROLL.length} rerolls left today`;
   $('shopRow').innerHTML = offers.filter(Boolean).map(i => {
     const k = `${who}/${day}/${i.id}`, sold = bought.has(k);
@@ -540,7 +540,7 @@ $('reroll').onclick = () => {
   const day = dayName(dayOff), key = `${who}/${day}`, sh = shops[key], cost = REROLL[sh.n];
   if (cost == null || S.coins < cost) return;
   S.coins -= cost; sh.n++;
-  const keep = sh.offers.map(i => i && bought.has(`${key}/${i.id}`) ? i : null);   // bought items stay where they are
+  const keep = [];   // a reroll draws all four again, bought or not
   sh.offers = dailyShop(who, day, who === PLAYERS[0] ? S.owned : new Set(), keep, sh.n);
   paint(); paintShop();
 };

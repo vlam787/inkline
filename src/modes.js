@@ -11,6 +11,8 @@ export const MODES = [
 ];
 /** the tabs the menu shows */
 export const SHOWN_MODES = MODES.filter(m => !m.hidden);
+/** leaderboard groups ({ mode, group, boards }) whose mode is shown: a hidden mode's boards stay off the Leaderboards screen */
+export const shownBoards = groups => groups.filter(g => SHOWN_MODES.some(m => m.id === g.mode));
 export const MODE_DEFAULT = MODES[0].id;
 export const modeById = id => MODES.find(m => m.id === id) || null;
 

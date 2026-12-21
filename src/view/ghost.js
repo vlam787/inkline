@@ -1,8 +1,8 @@
 // Draws your best run: a jointed, translucent ink runner that replays what you did (running,
-// jumping, dashing, striking, slamming, grappling) in time with you, and its whole path as a dashed line.
+// jumping, dashing, striking, slamming, grappling) in time with you. No route line: to learn a line you have to keep up with it.
 import * as THREE from 'three';
 import { TUNE } from '../sim/config.js';
-import { GF, ghostAt, ghostFlags, ghostPath } from '../sim/ghost.js';
+import { GF, ghostAt, ghostFlags } from '../sim/ghost.js';
 import { accent } from '../accent.js';
 import { LOOK } from '../theme.js';
 import { craneMesh } from './itemfx.js';
@@ -91,19 +91,11 @@ export function createGhostView(scene) {
   const KEYS = ['lean', 'twist', 'hipL', 'kneeL', 'hipR', 'kneeR', 'shLx', 'shLz', 'elL', 'shRx', 'shRz', 'elR', 'bob', 'roll'];
   const pose = Object.fromEntries(KEYS.map(k => [k, 0])), T = { ...pose };
 
-  const pathMat = new THREE.LineDashedMaterial({ color: accent.num, dashSize: 0.6, gapSize: 0.9, transparent: true, opacity: 0.35, depthWrite: false, fog: false });
-  let line = null, shown = null;
+  let shown = null;
   const trailSrc = { pos: null, vel: null, dash: false, on: false };
   let phase = 0, lastI = -1, slashT = 9, slashArm = 1, prevPos = null, prevE = 0, vy = 0, flipT = 9, bonusT = 9;
 
-  function setPath(g) {
-    if (line) { scene.remove(line); line.geometry.dispose(); line = null; }
-    shown = g; lastI = -1;
-    if (!g) return;
-    const pts = ghostPath(g).map(([x, y, z]) => new THREE.Vector3(x, y - TUNE.bodyHalf.y + 0.08, z));
-    line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), pathMat);
-    line.computeLineDistances(); line.frustumCulled = false; scene.add(line);
-  }
+  function setPath(g) { shown = g; lastI = -1; }   // a new ghost: start its pose from scratch
 
   /** pick the target pose for what the runner is doing this frame */
   function target(f, hs, dt) {

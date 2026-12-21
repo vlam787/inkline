@@ -25,6 +25,26 @@ export function cleanName(raw) {
   return String(raw ?? '').replace(/[^A-Za-z0-9 _-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16).trim();
 }
 
+/** whole days since an ISO date (how long a 1st place time has held), never below 0; null for a missing or bad date */
+export function heldDays(iso, now = new Date()) {
+  const t = iso ? Date.parse(iso) : NaN;
+  if (!Number.isFinite(t)) return null;
+  return Math.max(0, Math.floor((now.getTime() - t) / 86400000));
+}
+
+/** the words on the 1st place row: 'held today', 'held 1 day', 'held 12 days'; '' with no count */
+export function heldLabel(days) {
+  if (days == null) return '';
+  return days === 0 ? 'held today' : `held ${days} day${days === 1 ? '' : 's'}`;
+}
+
+/** the buttons a leaderboard row gets (pos counts from 0): any run with a replay can be raced, and watched in first person
+ *  unless it is 1st place, so the record's exact play can't simply be copied (its ghost can still be raced) */
+export function rowActions(pos, row, kind) {
+  if (kind !== 'time' || !row.hasGhost) return [];
+  return pos === 0 ? ['race'] : ['race', 'watch'];
+}
+
 export function createBoard(cfg, fetchImpl = (...a) => globalThis.fetch(...a)) {
   const url = (cfg && cfg.supabaseUrl || '').replace(/\/+$/, ''), key = cfg && cfg.supabaseKey || '';
   const enabled = !!(url && key && fetchImpl);
@@ -36,7 +56,7 @@ export function createBoard(cfg, fetchImpl = (...a) => globalThis.fetch(...a)) {
     async top(level, limit = 10) {
       if (!enabled) return { ok: false, rows: [], reason: 'off' };
       const kind = boardKind(level);
-      const q = new URLSearchParams({ select: 'id,name,time,medal,rank,combo,gv:ghost->v', level: `eq.${boardOf(level)}`, order: kind === 'time' ? 'time.asc' : 'time.desc', limit: String(limit * 5) });
+      const q = new URLSearchParams({ select: 'id,name,time,medal,rank,combo,created_at,gv:ghost->v', level: `eq.${boardOf(level)}`, order: kind === 'time' ? 'time.asc,created_at.asc' : 'time.desc,created_at.asc', limit: String(limit * 5) });
       try {
         const res = await fetchImpl(`${url}/rest/v1/runs?${q}`, { headers });
         if (!res.ok) return { ok: false, rows: [], reason: 'offline' };
@@ -46,11 +66,12 @@ export function createBoard(cfg, fetchImpl = (...a) => globalThis.fetch(...a)) {
           const had = seen.get(r.name);
           if (had) {   // the same run posted again with its replay (old runs filled in): show the copy that has it
             if (kind === 'time' && !had.hasGhost && r.gv != null && Math.abs(had.time - r.time) < 1e-3) { had.id = r.id; had.hasGhost = true; }
+            if (Math.abs(had.time - r.time) < 1e-3 && r.created_at && (!had.at || r.created_at < had.at)) had.at = r.created_at;   // held since the first post of it
             continue;
           }
-          const { gv, ...row } = r;
+          const { gv, created_at, ...row } = r;
           if (kind === 'score') { row.score = Math.round(row.time * 100); row.assist = row.medal === ASSIST; row.medal = null; }
-          const out = { ...row, hasGhost: kind === 'time' && gv != null };
+          const out = { ...row, at: created_at || null, hasGhost: kind === 'time' && gv != null };
           seen.set(r.name, out); rows.push(out);
         }
         return { ok: true, rows: rows.slice(0, limit) };

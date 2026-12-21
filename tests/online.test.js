@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanName, createBoard, boardKind } from '../src/online.js';
+import { cleanName, createBoard, boardKind, heldDays, heldLabel, rowActions } from '../src/online.js';
 import { TRACKS } from '../src/tracks.js';
 
 const CFG = { supabaseUrl: 'https://abc.supabase.co', supabaseKey: 'anon-key' };
@@ -38,7 +38,7 @@ test('top() asks for one level, fastest first, and keeps each name only once', a
   const u = new URL(f.calls[0].url);
   assert.equal(u.pathname, '/rest/v1/runs');
   assert.equal(u.searchParams.get('level'), 'eq.wet-edge');
-  assert.equal(u.searchParams.get('order'), 'time.asc');
+  assert.equal(u.searchParams.get('order'), 'time.asc,created_at.asc');   // on a tie, whoever posted first is ahead
   assert.equal(f.calls[0].opts.headers.apikey, 'anon-key');
 });
 
@@ -196,4 +196,40 @@ test('old runs get their replay: your posted runs without one are re-posted with
   assert.deepEqual(await createBoard(CFG, f2).backfill('Kai', ['pz-undercroft'], () => ({ time: 31.5 }), () => ghost(31.5)), []);
   assert.equal(f2.calls.filter(c => c.opts.method === 'POST').length, 0);
   assert.deepEqual(await createBoard(CFG, f2).backfill('', ['pz-undercroft'], () => null, () => null), [], 'no name: nothing');
+});
+
+test('top() keeps when each run was posted, and a re-posted copy keeps the first date', async () => {
+  const f = fakeFetch(() => ({ status: 200, body: [
+    { id: 1, name: 'Kai', time: 20.5, created_at: '2026-12-10T09:00:00Z', gv: null },
+    { id: 2, name: 'Kai', time: 20.5, created_at: '2026-12-15T09:00:00Z', gv: 1 },
+    { id: 3, name: 'Mo', time: 21, created_at: '2026-12-01T00:00:00Z', gv: null }] }));
+  const r = await createBoard(CFG, f).top('switchback');
+  assert.match(new URL(f.calls[0].url).searchParams.get('select'), /created_at/);
+  assert.deepEqual(r.rows.map(x => [x.name, x.id, x.at]), [['Kai', 2, '2026-12-10T09:00:00Z'], ['Mo', 3, '2026-12-01T00:00:00Z']]);
+});
+
+test('heldDays() counts whole days since a time was posted', () => {
+  const now = new Date('2026-12-21T12:00:00Z');
+  assert.equal(heldDays('2026-12-21T01:00:00Z', now), 0);
+  assert.equal(heldDays('2026-12-20T12:00:00Z', now), 1);
+  assert.equal(heldDays('2026-12-09T13:00:00Z', now), 11);
+  assert.equal(heldDays('2026-12-22T00:00:00Z', now), 0);   // a clock running behind never shows a negative count
+  assert.equal(heldDays(undefined, now), null);
+  assert.equal(heldDays('not a date', now), null);
+});
+
+test('heldLabel() words the count for the 1st place row', () => {
+  assert.equal(heldLabel(0), 'held today');
+  assert.equal(heldLabel(1), 'held 1 day');
+  assert.equal(heldLabel(12), 'held 12 days');
+  assert.equal(heldLabel(null), '');
+});
+
+test('rowActions(): every run with a replay can be raced, but the 1st place run cannot be watched', () => {
+  const g = { hasGhost: true };
+  assert.deepEqual(rowActions(0, g, 'time'), ['race']);
+  assert.deepEqual(rowActions(1, g, 'time'), ['race', 'watch']);
+  assert.deepEqual(rowActions(9, g, 'time'), ['race', 'watch']);
+  assert.deepEqual(rowActions(1, { hasGhost: false }, 'time'), []);
+  assert.deepEqual(rowActions(1, g, 'score'), []);
 });
