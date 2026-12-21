@@ -93,3 +93,45 @@ test('the board asks for one run by a name before the cutoff, and claims with a 
   assert.deepEqual(c, { ok: false, reason: 'taken' });
   assert.equal(calls[1].method, 'POST'); assert.deepEqual(JSON.parse(calls[1].body), { name: 'Old Hand', reward: 'gift:early-gilded' });
 });
+
+// ---------- the one-day gift: 5 Ink Boxes for everyone, until the deadline ----------
+import { DAY_GIFT, dayGiftReady, collectDayGift } from '../src/gift.js';
+
+test('the day gift is 5 Ink Boxes, with its own name and a deadline', () => {
+  assert.equal(DAY_GIFT.boxes, 5); assert.equal(DAY_GIFT.kind, 'ink');
+  assert.notEqual(DAY_GIFT.id, EARLY_GIFT.id); assert.match(DAY_GIFT.id, /^gift:/);
+  assert.ok(!Number.isNaN(Date.parse(DAY_GIFT.until)));
+});
+
+test('everyone can take it before the deadline, nobody after it, and never twice', () => {
+  const before = new Date(Date.parse(DAY_GIFT.until) - 60000), after = new Date(Date.parse(DAY_GIFT.until) + 1);
+  const w = wallet();
+  assert.equal(dayGiftReady(w, before), true);
+  assert.equal(dayGiftReady(w, after), false);
+  w.paid = [DAY_GIFT.id];
+  assert.equal(dayGiftReady(w, before), false);
+});
+
+test('collecting it records it on the server, then adds 5 Ink Boxes; another device gets nothing more', async () => {
+  const now = new Date(Date.parse(DAY_GIFT.until) - 60000), claims = new Set(), board = fakeBoard({ claims });
+  const w = wallet(), r = await collectDayGift(w, { board, name: 'Kai', now });
+  assert.deepEqual(r, { ok: true, boxes: 5 });
+  assert.equal(w.boxes.length, 5); assert.ok(w.boxes.every(b => b.kind === 'ink' && !b.opened));
+  assert.equal(new Set(w.boxes.map(b => b.id)).size, 5);
+  const w2 = wallet(), r2 = await collectDayGift(w2, { board, name: 'Kai', now });
+  assert.deepEqual(r2, { ok: false, reason: 'taken' }); assert.equal(w2.boxes.length, 0); assert.ok(w2.paid.includes(DAY_GIFT.id));
+  assert.deepEqual(await collectDayGift(w, { board, name: 'Kai', now }), { ok: false, reason: 'paid' });
+});
+
+test('after the deadline nothing is given, even if the card was already open', async () => {
+  const w = wallet(), r = await collectDayGift(w, { board: fakeBoard(), name: 'Kai', now: new Date(Date.parse(DAY_GIFT.until) + 1) });
+  assert.deepEqual(r, { ok: false, reason: 'over' }); assert.equal(w.boxes.length, 0);
+});
+
+test('the day gift offline waits; with no board name it is paid on this browser alone', async () => {
+  const now = new Date(Date.parse(DAY_GIFT.until) - 60000);
+  const w = wallet();
+  assert.deepEqual(await collectDayGift(w, { board: fakeBoard({ claims: null }), name: 'Kai', now }), { ok: false, reason: 'offline' });
+  assert.equal(w.boxes.length, 0);
+  assert.deepEqual(await collectDayGift(w, { board: fakeBoard({ claims: null }), name: '', now }), { ok: true, boxes: 5 });
+});

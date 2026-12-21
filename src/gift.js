@@ -33,19 +33,39 @@ export async function giftReady(w, { board, name }) {
   return !!(r.ok && r.yes);
 }
 
+/** paid once by name: the server's claims table refuses a second row, and the wallet's paid list remembers it */
+async function payOnce(w, gift, { board, name, local = false, today }, boxId) {
+  const done = Array.isArray(w.paid) && w.paid.includes(gift.id);
+  if (done) return { ok: false, reason: 'paid' };
+  if (name && !local && board?.enabled) {
+    const r = await board.claim(name, gift.id);
+    if (!r.ok && r.reason === 'taken') { w.paid = [...(w.paid || []), gift.id]; return { ok: false, reason: 'taken' }; }
+    if (!r.ok) return { ok: false, reason: 'offline' };
+  }
+  w.paid = [...(w.paid || []), gift.id];
+  for (let i = 0; i < gift.boxes; i++) w.boxes.push({ id: boxId(i), kind: gift.kind, got: today, opened: false });
+  return { ok: true, boxes: gift.boxes };
+}
+
 /**
  * pay the gift into the wallet: { ok: true, boxes } or { ok: false, reason: 'paid' | 'taken' | 'offline' }.
  * 'taken' (collected on another device) marks it paid here too, so the card stops asking. local: a tester's
  * computer, which never writes to the server.
  */
-export async function collectGift(w, { board, name, local = false, today = new Date().toISOString().slice(0, 10) }) {
-  if (paid(w)) return { ok: false, reason: 'paid' };
-  if (name && !local && board?.enabled) {
-    const r = await board.claim(name, EARLY_GIFT.id);
-    if (!r.ok && r.reason === 'taken') { w.paid = [...(w.paid || []), EARLY_GIFT.id]; return { ok: false, reason: 'taken' }; }
-    if (!r.ok) return { ok: false, reason: 'offline' };
-  }
-  w.paid = [...(w.paid || []), EARLY_GIFT.id];
-  for (let i = 0; i < EARLY_GIFT.boxes; i++) w.boxes.push({ id: `gift-${today}-${i}`, kind: EARLY_GIFT.kind, got: today, opened: false });
-  return { ok: true, boxes: EARLY_GIFT.boxes };
+export function collectGift(w, { board, name, local = false, today = new Date().toISOString().slice(0, 10) }) {
+  return payOnce(w, EARLY_GIFT, { board, name, local, today }, i => `gift-${today}-${i}`);
+}
+
+// A one-day gift for everyone: 5 Ink Boxes, to collect before `until` (the end of 21 December 2026, Sydney time).
+export const DAY_GIFT = { id: 'gift:ink5-2026-12-21', boxes: 5, kind: 'ink', until: '2026-12-21T13:00:00Z' };
+const dayOver = now => now.getTime() >= Date.parse(DAY_GIFT.until);
+/** can this player still take the day gift? */
+export function dayGiftReady(w, now = new Date()) {
+  return !dayOver(now) && !(Array.isArray(w.paid) && w.paid.includes(DAY_GIFT.id));
+}
+/** like collectGift, but nothing once the day is over: { ok: false, reason: 'over' } */
+export async function collectDayGift(w, { board, name, local = false, now = new Date() }) {
+  if (dayOver(now)) return { ok: false, reason: 'over' };
+  const today = now.toISOString().slice(0, 10);
+  return payOnce(w, DAY_GIFT, { board, name, local, today }, i => `day-${today}-${i}`);
 }

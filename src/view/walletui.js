@@ -4,12 +4,13 @@
 import { isTesterOn } from '../tester.js';
 import { DAILY, loadWallet, saveWallet, canClaim, claimDaily, streakDay, BOX_PRICE, buyBox, GILDED_PRICE, buyGilded } from '../rewards.js';
 import { BOX_ODDS, BOX_NAMES, PITY, openBox, openAll, batchTier, revealOrder, kindOf } from '../boxes.js';
-import { EARLY_GIFT, markEarly, giftReady, collectGift } from '../gift.js';
+import { EARLY_GIFT, DAY_GIFT, markEarly, giftReady, collectGift, dayGiftReady, collectDayGift } from '../gift.js';
 import { unpaidGoals, payGoals, goalsFor } from '../goals.js';
 import { earnRun, earnCadence, earnSurvive, DAY_CAP } from '../earn.js';
 import { SHOP_PRICE, todaysShop, buyFromShop, rerollShop, rerollPrice } from '../dailyshop.js';
 import { LOOK, saveTheme } from '../theme.js';
 import { unlockPrice, unlockWithStars } from '../unlock.js';
+import { teasePlan } from '../tease.js';
 import { SLOTS, SHOWN_ITEMS as ITEMS, HIDDEN_SLOTS, MASTERY, MYTHIC, itemById, loadOwned, saveOwned, ALL_IDS, loadCosmetics, saveCosmetics, equip } from '../cosmetics.js';
 
 const $ = id => document.getElementById(id);
@@ -275,19 +276,36 @@ export function createWalletUI({ storage, audio, board, onOpen, onClose, onEquip
     btns.hidden = false; busy = false;
     $('boEquip').focus();
   }
-  /** the crate shakes three times, harder each time, the last leaking tier's colour; then it cracks, bursts and goes */
+  /** the crate shakes three times, harder each time, the last leaking tier's colour; then it cracks, bursts and goes.
+   *  Sometimes it teases (tease.js): the glow lies low or high and then turns, or stays dark until it bursts. The item
+   *  was already rolled and saved, so this is only the show. A tester can force one: inklineTease = 'up' | 'down' | 'dark'. */
   async function shakeCrate(kind, tier) {
+    let plan = teasePlan(tier);
+    const force = tester && globalThis.inklineTease;
+    if (force) for (let i = 0; i < 200 && plan.kind !== force; i++) plan = teasePlan(tier);
     const ov = $('boxOpen'), crate = $('bx3'), glow = $('bxGlow'), rv = $('bxReveal'), card = $('bxCard'), col = TIER_HEX[tier], gilded = kind === 'gilded';
     ov.className = `overlay show ${kind} t-${tier}`;
     crate.className = `bx3 ${kind}`; $('bxSeal').classList.remove('crack'); $('bxSeal').textContent = gilded ? 'G' : 'I';
     $('bxBackTxt').textContent = gilded ? 'GILDED' : 'INK';
     glow.style.opacity = 0; rv.classList.remove('up'); card.classList.remove('flip'); $('boCard').replaceChildren(); delete $('boCard').dataset.item; $('boMsg').textContent = ''; $('boBtns').hidden = true;
     const grid = $('bxBatch'); grid.hidden = true; grid.replaceChildren();
+    const setGlow = (g, a) => { if (!g) { glow.style.opacity = 0; return; } glow.style.setProperty('--glow', g === 'white' ? '#ffffff' : TIER_HEX[g]); glow.style.opacity = a ?? (g === 'white' ? 0.4 : 0.85); };
     for (const k of [1, 2, 3]) {
       restart(crate, 'shake1', 'shake2', 'shake3'); crate.classList.add(`shake${k}`);
-      glow.style.setProperty('--glow', k < 3 ? '#ffffff' : col); glow.style.opacity = k < 3 ? 0.4 : 0.85;
+      setGlow(plan.shakes[k - 1]);
       audio?.play(k < 3 ? 'woodTap' : 'woodKnock');
       await wait(k === 1 ? 480 : k === 2 ? 580 : 820);
+    }
+    if (plan.kind === 'up') {        // it was holding back: one more, harder shake, and the real colour floods out
+      await wait(200);
+      restart(crate, 'shake1', 'shake2', 'shake3'); crate.classList.add('shake3');
+      setGlow(tier, 1); audio?.play('woodKnock'); audio?.play('shing');
+      await wait(700);
+    } else if (plan.kind === 'down') {   // the bright glow sputters and dies back to what it really is
+      await wait(260);
+      for (const g of [tier, plan.shakes[2], tier, plan.shakes[2]]) { setGlow(g, 0.6); await wait(90); }
+      setGlow(tier, 0.55); audio?.play('woodTap');
+      await wait(480);
     }
     $('bxSeal').classList.add('crack'); audio?.play('crack'); await wait(160);
     crate.classList.add('bxPop');
@@ -389,19 +407,20 @@ export function createWalletUI({ storage, audio, board, onOpen, onClose, onEquip
   // ---------- the Welcome back card: stars for goals met (an Ace, an S rank) and the early players' gift ----------
   // shown when the menu opens and something is waiting; "Later" hides what it showed until the next visit
   const later = new Set();
-  let pending = { goals: [], gift: false };
+  let pending = { goals: [], gift: false, day: false };
   async function whatsWaiting() {
     reload();
     const goals = unpaidGoals(w, storage).filter(g => !later.has(g.id));
     let gift = false;
     if (!later.has(EARLY_GIFT.id)) { try { gift = await giftReady(w, { board, name: myName() }); } catch { /* offline */ } }
-    return { goals, gift };
+    const day = !later.has(DAY_GIFT.id) && dayGiftReady(w);
+    return { goals, gift, day };
   }
   function showWelcome(p) {
     pending = p;
     const first = !(w.paid || []).length;
     const stars = p.goals.reduce((n, g) => n + (g.stars || 0), 0), coins = p.goals.reduce((n, g) => n + (g.coins || 0), 0);
-    $('welTitle').textContent = p.gift || first ? 'Welcome back' : 'Rewards earned';
+    $('welTitle').textContent = p.gift || first ? 'Welcome back' : p.day && !p.goals.length ? 'A gift for you' : 'Rewards earned';
     const got = [stars && `${STAR} ${stars}`, coins && `${COIN} ${coins.toLocaleString()}`].filter(Boolean).join(' and ');
     $('welIntro').textContent = p.goals.length
       ? `${first ? 'Stars and coins have arrived. Every Ace and S rank pays a star, and every first clear and medal pays coins, including the ones you already have. ' : ''}You've earned ${got} for:`
@@ -421,7 +440,7 @@ export function createWalletUI({ storage, audio, board, onOpen, onClose, onEquip
     const sorted = rows.sort((a, b) => b.stars - a.stars || b.coins - a.coins), show = sorted.slice(0, 8);
     for (const g of show) list.append(el('li', null, g.stars ? `${STAR} ${g.label}` : `${COIN} ${g.coins}  ${g.label}`));
     if (rows.length > show.length) list.append(el('li', 'more', `and ${rows.length - show.length} more`));
-    $('welGift').hidden = !p.gift;
+    $('welGift').hidden = !p.gift; $('welDay').hidden = !p.day;
     $('welMsg').textContent = ''; $('welTake').hidden = false; $('welTake').disabled = false; $('welOpen').hidden = true; $('welClose').textContent = 'Later';
     $('welcome').classList.add('show'); onOpen?.();
   }
@@ -447,6 +466,13 @@ export function createWalletUI({ storage, audio, board, onOpen, onClose, onEquip
       else if (r.reason === 'taken' || r.reason === 'paid') said.push('The Gilded Boxes were already collected on another device.');
       else offline = true;
     }
+    if (pending.day) {
+      const r = await collectDayGift(w, ctx);
+      if (r.ok) { boxes += r.boxes; said.push(`${r.boxes} Ink Boxes are in your Inventory.`); }
+      else if (r.reason === 'taken' || r.reason === 'paid') said.push('The 5 Ink Boxes were already collected on another device.');
+      else if (r.reason === 'over') said.push('Sorry, the gift ran out at the end of the day.');
+      else offline = true;
+    }
     saveWallet(w, storage); refresh();
     if (offline) said.push("Couldn't reach the server for some of it, so that part wasn't given yet. It'll ask again next time you open the game.");
     $('welMsg').textContent = said.join(' ');
@@ -455,7 +481,7 @@ export function createWalletUI({ storage, audio, board, onOpen, onClose, onEquip
     $('welOpen').hidden = !boxes; $('welClose').textContent = 'Close';
   });
   const closeWelcome = () => {
-    if ($('welClose').textContent === 'Later') { for (const g of pending.goals) later.add(g.id); if (pending.gift) later.add(EARLY_GIFT.id); }
+    if ($('welClose').textContent === 'Later') { for (const g of pending.goals) later.add(g.id); if (pending.gift) later.add(EARLY_GIFT.id); if (pending.day) later.add(DAY_GIFT.id); }
     $('welcome').classList.remove('show');
     if (canClaim(w) && !offered) { offered = true; showDaily(); } else onClose?.();
   };
@@ -523,7 +549,7 @@ export function createWalletUI({ storage, audio, board, onOpen, onClose, onEquip
       reload();
       if (!$('welcome').classList.contains('show')) {
         const p = await whatsWaiting();
-        if ((p.goals.length || p.gift) && $('menu').classList.contains('show')) { showWelcome(p); return; }
+        if ((p.goals.length || p.gift || p.day) && $('menu').classList.contains('show')) { showWelcome(p); return; }
       }
       if (canClaim(w) && !offered) { offered = true; showDaily(); }
     },

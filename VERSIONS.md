@@ -109,3 +109,4 @@ and `git checkout main` to come back to the latest.
 | v4.59 | World themes stay box-only: stars no longer unlock Concrete Jungle or GRASSLINE from the Collection |
 | v4.60 | Mirrors fire in quick bursts soon after they see you, so you no longer stand waiting; sending one shot back breaks the mirror and shatters the rest of its burst |
 | v4.61 | The leaderboard no longer has a minimum time per stage, so new tech can post fast times; it only checks a time is above zero |
+| v4.62 | Boxes sometimes tease: the glow shows a lower or higher tier and then turns, or stays dark until it bursts (the item is already decided). A gift of 5 Ink Boxes for everyone, today only |
