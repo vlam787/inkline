@@ -108,3 +108,4 @@ and `git checkout main` to come back to the latest.
 | v4.58 | Stars unlock items from the Collection (any Epic for 10, any Legendary for 25); watchers show a red aim line as they lock on, and their bolt is a bright red spear |
 | v4.59 | World themes stay box-only: stars no longer unlock Concrete Jungle or GRASSLINE from the Collection |
 | v4.60 | Mirrors fire in quick bursts soon after they see you, so you no longer stand waiting; sending one shot back breaks the mirror and shatters the rest of its burst |
+| v4.61 | The leaderboard no longer has a minimum time per stage, so new tech can post fast times; it only checks a time is above zero |

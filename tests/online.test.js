@@ -66,9 +66,11 @@ test('network failures come back as offline, never as a thrown error', async () 
 
 import { readFileSync } from 'node:fs';
 import { LEVELS } from '../src/sim/levels.js';
-test('supabase.sql is in step with the level list (re-run tools/make-sql.mjs if this fails)', () => {
+test('supabase.sql sets no minimum time (players keep finding faster tech), only a time above zero', () => {
   const sql = readFileSync(new URL('../supabase.sql', import.meta.url), 'utf8');
-  for (const l of LEVELS) assert.match(sql, new RegExp(`when '${l.id}' then \\d`), l.id);
+  assert.match(sql, /drop constraint if exists runs_level_time_ok;/);
+  assert.doesNotMatch(sql, /add constraint runs_level_time_ok/);
+  assert.match(sql, /check \(time > 0\)/);
   assert.match(sql, /enable row level security/);
   assert.doesNotMatch(sql, /for (update|delete)/, 'public key may not edit or delete');
 });
