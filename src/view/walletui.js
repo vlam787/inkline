@@ -168,7 +168,7 @@ export function createWalletUI({ storage, audio, board, onOpen, onClose, onEquip
     const L = loadCosmetics(storage), list = $('coll'); list.replaceChildren();
     const have = [...ITEMS, ...MASTERY].filter(i => owned.has(i.id)).length;
     $('collCount').textContent = `${have}/${ITEMS.length + MASTERY.length}`;
-    $('collNote').textContent = tester ? 'Tester: everything can be worn on this computer.' : `Click something you own to wear it; click it again to take it off. Stars unlock what you haven't found: any Epic for ${STAR} 10, any Legendary for ${STAR} 25 (you have ${STAR} ${w.stars}).`;
+    $('collNote').textContent = tester ? 'Tester: everything can be worn on this computer.' : `Click something you own to wear it; click it again to take it off. Stars unlock what you haven't found: any Epic for ${STAR} 10, any Legendary for ${STAR} 25 (world themes come only from boxes) (you have ${STAR} ${w.stars}).`;
     const worn = it => it.slot === 'theme' ? LOOK.id === it.theme : it.slot === 'mastery' ? L.mastery[it.weapon] === it.id : L[it.slot] === it.id;
     const card = it => {
       const ok = canWear(it.id), on = worn(it), price = ok ? null : unlockPrice(it.id, owned);

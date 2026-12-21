@@ -106,3 +106,4 @@ and `git checkout main` to come back to the latest.
 | v4.56 | Hole Punch looks nothing like Petal Storm now: a hole punched through the air, a ring of paper circles that snaps out and stops, then drops like coins |
 | v4.57 | Ten new puzzles (P10 to P19) built around the Slam, with two new enemies: watchers that fire at you in the air, and drummers whose rings sweep their floor |
 | v4.58 | Stars unlock items from the Collection (any Epic for 10, any Legendary for 25); watchers show a red aim line as they lock on, and their bolt is a bright red spear |
+| v4.59 | World themes stay box-only: stars no longer unlock Concrete Jungle or GRASSLINE from the Collection |
