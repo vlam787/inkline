@@ -22,7 +22,8 @@ import { createSettingsUI } from './view/settingsui.js';
 import { createInput } from './input.js';
 import { loadBinds, saveBinds, bindLabel } from './keybinds.js';
 import { TRACKS, trackById, resolveTrack, loadJukebox, saveJukebox } from './tracks.js';
-import { modeTrack, SURVIVAL_LATE } from './loops.js';
+import { modeTrack, SURVIVAL_LATE, ROOM_MUSIC } from './loops.js';
+import { createRoomUI } from './view/roomui.js';
 import { setAccent, loadAccent, onAccent, applyCss } from './accent.js';
 import { createAccentUI } from './view/accentui.js';
 import { createCustomUI } from './view/customui.js';
@@ -266,11 +267,52 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   $('rpRestart').addEventListener('click', restartReplay);
   $('rpExit').addEventListener('click', exitReplay);
   addEventListener('keydown', e => {
-    if (mode !== 'replay') return;
+    if (mode !== 'replay' || roomClip) return;   // a tournament clip plays straight through
     if (e.code === 'Escape') exitReplay();
     else if (e.code === 'Space') { e.preventDefault(); $('rpPause').click(); }
     else if (e.code === 'KeyR') restartReplay();
   });
+  // ---------- tournament rooms (view/roomui.js): the game starts their race, stops it, and plays their clips ----------
+  let roomClip = false, hurryShown = false;
+  const ROOM_STAGES = [...LEVELS.filter(l => l.medals && !l.race).map(l => ({ id: l.id, label: l.name })), ...PUZZLES.map((p, i) => ({ id: p.id, label: `${puzzleLabel(PUZZLES, i)} · ${p.name}`, practice: !!p.puzzle.practice })).filter(p => !p.practice)];   // practice puzzles are tutorials: not in the vote
+  function roomStop() {
+    clearTimeout(finisherT); itemFx.stopFinisher(); hideFinisherBanner();
+    hud.show('results', false); hud.show('pause', false); hidePuzzleIntro();
+    if (world) setPaused(world, true);
+    mode = 'menu'; music.setMode('menu');
+    try { document.exitPointerLock(); } catch { /* not locked */ }
+  }
+  const roomUI = createRoomUI({ board: onlineBoard, online: ONLINE, audio, music, stages: ROOM_STAGES, storage,
+    getName: () => boardUI.name, setName: n => boardUI.setName(n), local: new URLSearchParams(location.search).has('roomlocal'),
+    hooks: {
+      raceStart(stageId) {
+        const i = ALL.findIndex(l => l.id === stageId); if (i < 0) return;
+        document.body.classList.add('inRoomRace'); hurryShown = false;
+        rival = null; ghostless = stageId; hud.show('menu', false);
+        begin(i); music.setTrack(ROOM_MUSIC.race, true);
+      },
+      raceEnd() { document.body.classList.remove('inRoomRace'); $('roomHurry').classList.remove('on'); ghostless = null; roomStop(); },
+      playClip(stageId, ghost, label) {
+        const i = ALL.findIndex(l => l.id === stageId); if (i < 0) return;
+        roomClip = true; rpBar.classList.add('roomClip'); hud.show('menu', false);
+        watch(i, ghost, label);
+      },
+      clipTime: () => (mode === 'replay' && replay ? replay.t : null),
+      stopClip() {
+        if (mode === 'replay') { rpBar.classList.remove('show'); replay = null; applyCosmetics(); }
+        roomClip = false; rpBar.classList.remove('roomClip'); mode = 'menu';
+      },
+      leave() { document.body.classList.remove('inRoomRace'); openMenu(); },
+    } });
+  $('menuRoom').addEventListener('click', () => { audio.unlock(); audio.play('uiTap'); hud.show('menu', false); roomUI.open(); });
+  $('resLock').addEventListener('click', () => { audio.play('uiTap'); hud.show('results', false); roomUI.openLock(); });
+  /** the race clock under the timer, and the finish-up call at 5 minutes left */
+  function roomClockFrame() {
+    if (!roomUI.racing || !roomUI.endsAt) return;
+    const left = roomUI.endsAt - Date.now(), s = Math.max(0, Math.ceil(left / 1000));
+    const c = $('roomClock'); c.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} left`; c.classList.toggle('hurry', left <= 300000);
+    if (!hurryShown && left <= 300000 && left > 295000 && roomUI.match?.state.raceMins > 5) { hurryShown = true; audio.play('finishUp'); $('roomHurry').classList.add('on'); setTimeout(() => $('roomHurry').classList.remove('on'), 3500); }
+  }
   const hot = window.claude?.hot;
 
   let saveTimer = 0;
@@ -434,6 +476,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     if (world === w0 && mode === 'finisher') { mode = 'results'; showFinish(); }
   }
   function showFinish() {
+    if (roomUI.racing && world.result) roomUI.onRun(world.result);   // a tournament run: kept for Lock in
     const hasNext = isPuzzle(world.index) ? world.index < LEVELS.length + PUZZLES.length - 1 : world.index < LEVELS.length - 1 && !ALL[world.index + 1].race && !world.level.race;
     hud.showResults(world.result, world.level, world.best, hasNext);
     cardFinish(document.querySelector('#results .card'), settings.finishers ? cos.gate : null, world.result?.time ? fmt(world.result.time) : '', n => audio.play(n));
@@ -567,11 +610,12 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   };
   addEventListener('resize', () => arms.resize()); arms.resize();
   // handle for debugging in the console
-  globalThis.inkline = { arms, view, audio, itemFx, ghostView, wallet: walletUI, cosmetics: { get: () => cos, set(L) { cos = L; applyCosmetics(); } }, get world() { return world; }, get mode() { return mode; }, input, begin, settings, music, handle: e => handle(e), watch: (i, g, l) => watch(i, g, l), get replay() { return replay; }, get cadSync() { return cadSync; } };
+  globalThis.inkline = { room: roomUI, arms, view, audio, itemFx, ghostView, wallet: walletUI, cosmetics: { get: () => cos, set(L) { cos = L; applyCosmetics(); } }, get world() { return world; }, get mode() { return mode; }, input, begin, settings, music, handle: e => handle(e), watch: (i, g, l) => watch(i, g, l), get replay() { return replay; }, get cadSync() { return cadSync; } };
 
   let last = performance.now();
   function frame(now) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    roomClockFrame();
     const t = now / 1000;
     // Cadence's assist turns the view along the road (the way it walks you), smoothly
     if (mode === 'play' && world.cad?.assist && world.state === 'running') {
@@ -612,7 +656,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     } else if (mode === 'results') {
       if ((inp.restart || inp.enter) && !world.cad) begin(world.index);
       else if (inp.restart && world.cad) again();
-      else if (inp.next && nextIndex() > world.index) begin(nextIndex());
+      else if (inp.next && nextIndex() > world.index && !roomUI.racing) begin(nextIndex());
     }
     itemFx.update(dt, world);
     const s = fx.update(dt, world), shake = { x: s.x * settings.shake, y: s.y * settings.shake, r: (s.r || 0) * settings.shake, p: (s.p || 0) * settings.shake };

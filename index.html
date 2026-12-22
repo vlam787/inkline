@@ -518,6 +518,66 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
 .set select{grid-column:2/4;justify-self:end;font:inherit;font-size:15px;background:var(--paper);color:var(--ink);border:1.5px solid var(--ink);border-radius:0;padding:4px 8px;min-height:36px}
 #loading{position:fixed;inset:0;display:grid;place-items:center;font:700 14px "JetBrains Mono",monospace;letter-spacing:4px;background:var(--paper2)}
 @media (prefers-reduced-motion:reduce){#speedlines,#inksplash{display:none}#target svg{animation:none}}
+/* tournament rooms */
+.roomOnly{display:none!important}
+body.inRoomRace .roomOnly{display:revert!important}
+body.inRoomRace #resNext,body.inRoomRace #resMenu,body.inRoomRace #resWatch,body.inRoomRace #pauseMenu{display:none}
+#roomClock{position:absolute;top:66px;left:50%;transform:translateX(-50%);font:700 15px "JetBrains Mono",monospace;letter-spacing:2px;color:var(--ink2);text-shadow:0 0 6px var(--paper)}
+#roomClock.hurry{color:var(--red)}
+#roomHurry{position:absolute;top:34%;left:50%;transform:translate(-50%,-50%);font:800 34px/1 "Oxanium",sans-serif;letter-spacing:1px;color:var(--red);text-shadow:3px 3px 0 var(--paper);opacity:0;pointer-events:none;transition:opacity .3s}
+#roomHurry.on{opacity:1}
+#replayBar.roomClip .rpBtns{display:none}
+.roomCard{max-width:860px}
+.roomCard h3{margin:0 0 6px}
+.rmLabel{display:block;font:600 12px "JetBrains Mono",monospace;letter-spacing:1px;text-transform:uppercase;color:var(--ink2);margin:14px 0 4px}
+.roomCard input{font:inherit;font-size:18px;padding:8px 10px;border:1.5px solid var(--ink);background:var(--paper);width:100%;box-sizing:border-box}
+.rmSplit{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:14px;margin-top:18px}
+.rmBox{border:1.5px solid var(--ink);padding:14px;display:grid;gap:10px;align-content:start}
+.codeIn{font:700 26px "JetBrains Mono",monospace!important;letter-spacing:8px;text-align:center;text-transform:uppercase}
+.rmErr{color:var(--red);min-height:1.4em}
+.rmHead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.rmCode{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;color:var(--ink2)}
+.rmBig{display:flex;align-items:center;gap:14px;margin:6px 0 14px}
+.rmBigCode{font:800 54px/1 "JetBrains Mono",monospace;letter-spacing:10px;background:var(--ink);color:var(--paper);padding:10px 16px;box-shadow:5px 5px 0 var(--red)}
+.rmPlayers{display:grid;gap:6px;margin:10px 0}
+.rmP{display:flex;justify-content:space-between;border-bottom:1px dashed var(--wash);padding:4px 0}
+.rmP i{font:600 12px "JetBrains Mono",monospace;color:var(--red);font-style:normal}
+.rmMins{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.rmMins button.on{background:var(--ink);color:var(--paper)}
+.rmTitle{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.rmClock{font:700 26px "JetBrains Mono",monospace;color:var(--red)}
+.rmStages{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(170px,100%),1fr));gap:8px;max-height:46vh;overflow:auto;padding:4px}
+.rmStage{font-size:14px;text-align:left;min-height:52px}
+.rmStage.on{background:var(--ink);color:var(--paper);box-shadow:4px 4px 0 var(--red)}
+.rmStage:disabled{opacity:.4;cursor:not-allowed}
+.rmVoters{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font:600 13px "JetBrains Mono",monospace;color:var(--wash)}
+.rmVoters .yes{color:var(--ink)}
+.reelBox{margin:18px 0}
+.reelWin{position:relative;overflow:hidden;height:118px;border:1.5px solid var(--ink);background:var(--paper2)}
+.reelStrip{position:absolute;top:10px;left:0;display:flex;will-change:transform}
+.reelCard{flex:0 0 160px;height:96px;margin-right:8px;box-sizing:border-box;border:1.5px solid var(--ink);background:var(--paper);display:grid;place-items:center;text-align:center;padding:6px;font:700 14px "Oxanium",sans-serif}
+.reelCard.landed{background:var(--ink);color:var(--paper);box-shadow:inset 0 -6px 0 var(--red)}
+.reelMark{position:absolute;top:0;bottom:0;left:50%;width:3px;margin-left:-1.5px;background:var(--red)}
+.reelMark::before,.reelMark::after{content:"";position:absolute;left:50%;transform:translateX(-50%);border:8px solid transparent}
+.reelMark::before{top:0;border-top-color:var(--red)}.reelMark::after{bottom:0;border-bottom-color:var(--red)}
+.rmWinner,.rmStageName{font:800 28px "Oxanium",sans-serif;text-align:center;min-height:1.2em}
+.rmRules{font-size:22px;font-weight:700;line-height:1.5}
+.rmCount{font:800 72px/1 "Oxanium",sans-serif;text-align:center;color:var(--red);min-height:1em}
+.rmStand{list-style:none;padding:0;display:grid;gap:6px}
+.rmStand li{display:grid;grid-template-columns:70px 1fr auto;gap:12px;align-items:center;border:1.5px solid var(--ink);padding:8px 12px}
+.rmStand li.top{box-shadow:4px 4px 0 var(--ink)}.rmStand li.p1{background:var(--ink);color:var(--paper);box-shadow:4px 4px 0 var(--gold)}
+.rmStand li.dnf{opacity:.55}
+.rmStand .pl{font:800 18px "Oxanium",sans-serif}.rmStand .tm{font:700 16px "JetBrains Mono",monospace}
+.rmCongrats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:14px 0}
+.rmMedal{border:1.5px solid var(--ink);padding:14px;display:grid;gap:4px;text-align:center}
+.rmMedal.p1{background:var(--ink);color:var(--paper);box-shadow:5px 5px 0 var(--gold)}
+.rmMedal b{font:800 24px "Oxanium",sans-serif}.rmMedal i{font:700 14px "JetBrains Mono",monospace;font-style:normal}
+.rmClip{text-align:center;padding:20px 0}
+.rmKind{font:700 13px "JetBrains Mono",monospace;letter-spacing:3px;text-transform:uppercase;color:var(--red);margin:0}
+.rmWho{font-size:44px;margin:6px 0}.rmTime{font:700 24px "JetBrains Mono",monospace;margin:0 0 10px}
+.rmWin{font:800 26px "Oxanium",sans-serif}
+.rmRuns{display:grid;gap:8px;margin:12px 0}
+.rmRun{text-align:left;font-family:"JetBrains Mono",monospace}
 </style>
 <script type="importmap">
 { "imports": {
@@ -538,6 +598,8 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
   <svg id="anchorMark" viewBox="0 0 54 54"><circle cx="27" cy="27" r="22"/><circle cx="27" cy="27" r="22"/></svg>
   <svg id="hookMark" viewBox="0 0 22 22" aria-hidden="true"><path d="M3 3l5 5M19 3l-5 5M3 19l5-5M19 19l-5-5"/><path d="M3 3l5 5M19 3l-5 5M3 19l5-5M19 19l-5-5"/></svg>
   <div id="timer">0:00.00</div>
+  <div id="roomClock" class="roomOnly" aria-live="off"></div>
+  <div id="roomHurry" aria-live="polite">Finish up: 5 minutes left</div>
   <div id="medalLine" class="plate"></div>
   <div id="ghostDelta"></div>
   <div id="ghostTag">BEST</div>
@@ -628,7 +690,7 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
       <div><kbd data-act="restart">R</kbd> restart · <kbd>Esc</kbd> pause · keys can be changed in Settings</div>
       <div>Kills give Ink. Up Stroke, Dash and Slam cost 1.</div>
     </div>
-    <div class="row"><button id="menuBoards">Leaderboards</button><button id="menuSettings">Settings</button><button id="menuFull" class="fullBtn">Fullscreen</button></div>
+    <div class="row"><button id="menuRoom" class="primary">Tournament</button><button id="menuBoards">Leaderboards</button><button id="menuSettings">Settings</button><button id="menuFull" class="fullBtn">Fullscreen</button></div>
   </div>
 </div>
 <div id="pause" class="overlay">
@@ -715,7 +777,7 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
     <div id="resMedal"></div>
     <div id="resBest" class="note"></div>
     <div id="resBoard"></div>
-    <div class="row"><button id="resRetry">Retry (R)</button><button id="resNext">Next level (N)</button><button id="resMenu">Level select</button><button id="resWatch">Watch replay</button></div>
+    <div class="row"><button id="resRetry">Retry (R)</button><button id="resNext">Next level (N)</button><button id="resMenu">Level select</button><button id="resWatch">Watch replay</button><button id="resLock" class="primary roomOnly">Lock in</button></div>
   </div>
 </div>
 <div id="levelCard" class="overlay">
@@ -740,6 +802,7 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
     <div class="row"><button id="boardsBack">Back</button></div>
   </div>
 </div>
+<div id="room" class="overlay"><div class="card roomCard" id="roomCard"></div></div>
 <div id="testerGate" class="overlay"><div class="card">
   <h2>Tester mode</h2>
   <p>Enter the tester phrase to turn on tester mode in this browser: everything can be worn, every theme is open, and you can add test stars and coins. It stays on here until you open the game with <b>?tester=off</b>.</p>

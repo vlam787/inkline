@@ -204,5 +204,5 @@ export function createBoardUI({ board, levels, puzzles = [], puzzleLabel = (p, i
   /** once a visit: re-post your old runs that went up without a replay, with the replay this browser kept for them */
   let filling = null;
   const backfill = () => filling || (filling = board.backfill(name, [...levels, ...puzzles].map(l => l.id), id => loadBest(id, storage), id => loadGhost(id, storage)).catch(() => []));
-  return { open, openLevel, backfill, onFinish: (level, result, box) => postAndShow(level, result, box || undefined), get name() { return name; }, get enabled() { return board.enabled; } };
+  return { open, openLevel, backfill, onFinish: (level, result, box) => postAndShow(level, result, box || undefined), get name() { return name; }, setName: n => saveName(n), get enabled() { return board.enabled; } };
 }
