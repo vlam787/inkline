@@ -123,3 +123,23 @@ test('only what you may wear stays on: anything else in the loadout is taken off
 test('three world themes are box rewards: Night Rare, Concrete Jungle Epic, GRASSLINE Legendary', () => {
   assert.deepEqual(itemsIn('theme').map(i => [i.id, i.tier, i.theme]), [['th-night', 'rare', 'night'], ['th-concrete', 'epic', 'concrete'], ['th-grassline', 'legendary', 'grassline']]);
 });
+
+test('a replay shows its runner\'s loadout, never the watcher\'s', async () => {
+  const { lookOf, lookLoadout, finishFor, worn, itemsIn } = await import('../src/cosmetics.js');
+  const [fin] = itemsIn('finish'), [bur] = itemsIn('burst'), [tr] = itemsIn('trail'), [gt] = itemsIn('gate'), [sk] = itemsIn('ghost');
+  const mine = { finish: fin.id, burst: bur.id, trail: tr.id, ghost: sk.id, title: null, sound: null, gate: gt.id, mythic: null, mastery: { blade: 'm-blade' } };
+  const look = lookOf(mine);
+  assert.deepEqual(look, { skin: sk.id, trail: tr.id, burst: bur.id, finish: fin.id, gate: gt.id, mythic: null, mastery: { blade: 'm-blade' } });
+  const L = lookLoadout(look);
+  assert.equal(finishFor(L, 'blade'), 'm-blade'); assert.equal(finishFor(L, 'claws'), fin.id);
+  assert.deepEqual(worn(L), worn(mine)); assert.equal(L.gate, gt.id); assert.equal(L.ghost, sk.id);
+  // a Mythic runner's replay wears the Mythic
+  assert.equal(finishFor(lookLoadout(lookOf({ ...mine, finish: null, burst: null, trail: null, mythic: 'x-night', mastery: {} })), 'blade'), 'x-night');
+  // an older replay (skin and trail only) or none at all: the usual look for the rest, not the watcher's
+  const old = lookLoadout({ skin: sk.id, trail: tr.id });
+  assert.equal(finishFor(old, 'blade'), null); assert.equal(old.burst, null); assert.equal(old.gate, null); assert.equal(old.trail, tr.id);
+  assert.equal(finishFor(lookLoadout(null), 'blade'), null);
+  // unknown or wrong-slot ids are dropped
+  const bad = lookLoadout({ finish: 'nope', burst: tr.id, mastery: { blade: 'm-claws' } });
+  assert.equal(bad.finish, null); assert.equal(bad.burst, null); assert.deepEqual(bad.mastery, {});
+});

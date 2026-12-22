@@ -26,7 +26,7 @@ import { modeTrack, SURVIVAL_LATE } from './loops.js';
 import { setAccent, loadAccent, onAccent, applyCss } from './accent.js';
 import { createAccentUI } from './view/accentui.js';
 import { createCustomUI } from './view/customui.js';
-import { loadCosmetics, finishFor, worn, loadOwned, onlyWearable, itemById } from './cosmetics.js';
+import { loadCosmetics, finishFor, worn, loadOwned, onlyWearable, itemById, lookOf, lookLoadout } from './cosmetics.js';
 import { createItemFx } from './view/itemfx.js';
 import { LOOK, needsReload } from './theme.js';
 import { createCadenceRings, createCadenceHud, showCadenceList } from './view/cadenceview.js';
@@ -141,13 +141,15 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   // only what you own (from boxes) can be worn; tester mode (see tester.js) can wear everything
   const wearing = () => onlyWearable(loadCosmetics(storage), id => isTester() || loadOwned(storage).has(id));
   let cos = wearing(), finisherT = 0;
+  let shown = cos;   // the loadout on screen: yours, or while watching a replay, its runner's (never mixed)
   const speedLines = createSpeedLines(document.getElementById('speedlines'));
-  function applyCosmetics() {
-    arms.finishResolver = w => finishFor(cos, w);
-    for (const s of ['L', 'R']) arms.setFinish(s, finishFor(cos, arms.weaponIn(s)));
-    const w = worn(cos); itemFx.setItems({ burst: w.burst, trail: w.trail }); speedLines.setStyle(w.trail); fx.setCleanKill(itemFx.cleanKill); fx.setNoSlash(() => !!(arms.finishOf('L') || arms.finishOf('R')));
+  function applyCosmetics(L = cos) {
+    shown = L;
+    arms.finishResolver = w => finishFor(L, w);
+    for (const s of ['L', 'R']) arms.setFinish(s, finishFor(L, arms.weaponIn(s)));
+    const w = worn(L); itemFx.setItems({ burst: w.burst, trail: w.trail }); speedLines.setStyle(w.trail); fx.setCleanKill(itemFx.cleanKill); fx.setNoSlash(() => !!(arms.finishOf('L') || arms.finishOf('R')));
     fx.setKillInk(() => FINISH_STYLE[arms.finishOf('R') || arms.finishOf('L')]?.ink ?? null);
-    view.setGateStyle(cos.gate);
+    view.setGateStyle(L.gate);
   }
   let shownSkin;   // the ghost skin on the runner now (set each frame from whose ghost it is)
   applyCosmetics();
@@ -217,8 +219,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     replayFrom = mode === 'results' ? 'results' : 'menu';
     rival = null; load(i);
     replay = createReplay(ghost, world.blocks, world.anchors); replay.label = label; replay.from = replayFrom; replay.g = replay.g || ghost;
-    itemFx.setItems({ trail: ghost.look ? ghost.look.trail : worn(cos).trail || null });   // their trail on their run (an older run with no look: yours)
-    speedLines.setStyle(ghost.look ? ghost.look.trail : worn(cos).trail);
+    applyCosmetics(lookLoadout(ghost.look));   // the run as its runner wore it: finishes, kill bursts, trail, gate (an older run: the usual look for what it never kept)
     world.state = 'replay';
     mode = 'replay';
     try { document.exitPointerLock(); } catch { /* not locked */ }
@@ -298,7 +299,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     cadHud.hide(); music.setFocus(1); audio.setSfxScale(1);
     world = createWorld(ALL[i], storage);
     world.index = i;
-    world.lookOf = () => ({ skin: cos.ghost || null, trail: worn(cos).trail || null });   // what you wear as you finish goes into the ghost, so others see your run that way
+    world.lookOf = () => lookOf(cos);   // what you wear as you finish goes into the ghost, so anyone watching or racing your run sees it that way
     world.aim = aimFor(settings.aimAssist);
     view.build(world);
     resetView();
@@ -310,6 +311,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   let shownFor = -1;
   function begin(i) {
     clearTimeout(finisherT); itemFx.stopFinisher();
+    if (shown !== cos) applyCosmetics();   // straight from a replay: back in your own look
     audio.unlock(); document.getElementById('blackout')?.classList.remove('on');
     if (i !== world.index) load(i); else doRestart();
     view.hideGate(false); hideFinisherBanner();
@@ -494,12 +496,12 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     if (SOUND.has(e.type) && !e.quiet) audio.play(e.type);
     fx.onEvent(e, world);
     if (['kill', 'strike', 'whiff', 'parry'].includes(e.type)) queueMicrotask(() => {   // after the arms pick the hand that swung
-      const f = finishFor(cos, arms.weaponIn(arms.swingSide === 'both' ? 'R' : arms.swingSide));
+      const f = finishFor(shown, arms.weaponIn(arms.swingSide === 'both' ? 'R' : arms.swingSide));
       itemFx.onEvent(e, world, f);
       if (e.type === 'kill' && f === 'm-mace') audio.bell();
-      if (e.type === 'kill' && cos.mythic) audio.mythic(cos.mythic, 'kill');
-      else if (e.type === 'strike' && cos.mythic) audio.mythic(cos.mythic, e.enemy ? 'hit' : 'swing');
-      else if (e.type === 'whiff' && cos.mythic) audio.mythic(cos.mythic, 'swing');
+      if (e.type === 'kill' && shown.mythic) audio.mythic(shown.mythic, 'kill');
+      else if (e.type === 'strike' && shown.mythic) audio.mythic(shown.mythic, e.enemy ? 'hit' : 'swing');
+      else if (e.type === 'whiff' && shown.mythic) audio.mythic(shown.mythic, 'swing');
     });
     const bk = e.type === 'slamLand' ? BURST.slam : BURST[e.type];
     if (bk) burst = Math.max(burst, bk);
@@ -623,9 +625,10 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     view.camera.updateMatrixWorld();
     view.sync(world, t);
     arms.update(world, view.camera, yaw, pitch, dt, t, look);
-    // a ghost looks as its runner wore it: another player's in their skin and trail (older runs: plain, no trail);
-    // your own best wears what you wear now
-    const gLook = rival ? (rival.ghost?.look || { skin: null, trail: null }) : { skin: cos.ghost || null, trail: worn(cos).trail || null };
+    // a ghost looks as its runner wore it when they set it: another player's in their skin and trail (older runs: plain),
+    // your own best as you wore it then (an older best that kept no look: what you wear now)
+    const gRec = rival ? rival.ghost?.look || { skin: null, trail: null } : world.ghost?.look;
+    const gLook = gRec ? { skin: gRec.skin || null, trail: worn(lookLoadout(gRec)).trail || null } : { skin: cos.ghost || null, trail: worn(cos).trail || null };
     if (gLook.skin !== shownSkin) { shownSkin = gLook.skin; ghostView.setSkin(shownSkin); }
     const gm = ghostView.update(world, view.camera.position, dt, settings.ghost && mode === 'play' && !world.cad);
     itemFx.ghostTrail(gm ? gm.trail : null, dt, gLook.trail);

@@ -19,11 +19,14 @@ export function recordGhost(rec, elapsed, clock, pos, yaw = 0, flags = 0, pitch 
 }
 
 /** Freeze a recording into a ghost (call on finish, with the final clock time). look: what the runner wore
- *  ({ skin, trail }: item ids or null), so whoever races or watches the run sees it that way. */
+ *  (lookOf in cosmetics.js: item ids or null), so whoever races or watches the run sees it that way. */
 export function finishGhost(rec, time, look = null) { return { v: 3, time, stride: 8, n: rec.f.length / 8, f: rec.f.slice(), hooks: (rec.hooks || []).map(r2), look: cleanLook(look || {}) }; }
 const lookId = v => (typeof v === 'string' && /^[a-z0-9-]{1,24}$/.test(v) ? v : null);
-/** a ghost's look with only well-formed ids kept (the view still ignores any it doesn't know) */
-const cleanLook = l => ({ skin: lookId(l.skin), trail: lookId(l.trail) });
+/** a ghost's look with only well-formed ids kept (the view still ignores any it doesn't know): everything that
+ *  shows in a replay, so a run always looks the way its runner wore it, never the way the watcher does.
+ *  Older replays kept only skin and trail; the rest read as null (the usual look). */
+const cleanMastery = m => { const out = {}; if (m && typeof m === 'object' && !Array.isArray(m)) for (const [w, id] of Object.entries(m).slice(0, 16)) if (lookId(w) && lookId(id)) out[w] = id; return out; };
+const cleanLook = l => ({ skin: lookId(l.skin), trail: lookId(l.trail), burst: lookId(l.burst), finish: lookId(l.finish), gate: lookId(l.gate), mythic: lookId(l.mythic), mastery: cleanMastery(l.mastery) });
 
 const S = (g, i, k) => (k < g.stride ? g.f[i * g.stride + k] : 0);
 const angLerp = (a, b, t) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * t; };

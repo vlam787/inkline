@@ -124,10 +124,24 @@ test('a ghost carries its owner\'s look (ghost skin and speed trail), so others 
   const rec = createRecorder();
   for (let i = 0; i < 10; i++) recordGhost(rec, i / 30, i / 30, { x: i, y: 1, z: 0 });
   const g = finishGhost(rec, 0.3, { skin: 'origami', trail: 'comet' });
-  assert.deepEqual(g.look, { skin: 'origami', trail: 'comet' });
-  assert.deepEqual(parseGhost(JSON.parse(JSON.stringify(g))).look, { skin: 'origami', trail: 'comet' });
-  assert.deepEqual(finishGhost(rec, 0.3).look, { skin: null, trail: null }, 'wearing nothing');
+  assert.deepEqual(g.look, { skin: 'origami', trail: 'comet', burst: null, finish: null, gate: null, mythic: null, mastery: {} });
+  assert.deepEqual(parseGhost(JSON.parse(JSON.stringify(g))).look, { skin: 'origami', trail: 'comet', burst: null, finish: null, gate: null, mythic: null, mastery: {} });
+  assert.deepEqual(finishGhost(rec, 0.3).look, { skin: null, trail: null, burst: null, finish: null, gate: null, mythic: null, mastery: {} }, 'wearing nothing');
   // older replays have no look; anything malformed is dropped, not the ghost
   assert.equal(parseGhost({ ...g, look: undefined }).look, null);
-  assert.deepEqual(parseGhost({ ...g, look: { skin: '<b>x</b>', trail: 42 } }).look, { skin: null, trail: null });
+  assert.deepEqual(parseGhost({ ...g, look: { skin: '<b>x</b>', trail: 42 } }).look, { skin: null, trail: null, burst: null, finish: null, gate: null, mythic: null, mastery: {} });
+});
+
+test('a ghost keeps everything its runner wore that shows in a replay: finish, Mastery finishes, Mythic, kill burst, trail, gate, skin', () => {
+  const rec = createRecorder();
+  for (let i = 0; i < 10; i++) recordGhost(rec, i / 30, i / 30, { x: i, y: 0, z: 0 });
+  const look = { skin: 'origami', trail: 'comet', burst: 'confetti', finish: 'graphite', gate: 'torii', mythic: null, mastery: { blade: 'm-blade', claws: 'm-claws' } };
+  const g = finishGhost(rec, 0.3, look);
+  assert.deepEqual(g.look, look);
+  assert.deepEqual(parseGhost(JSON.parse(JSON.stringify(g))).look, look, 'survives the trip to the board and back');
+  // an older replay's look (skin and trail only) still reads; what it never recorded is the usual look
+  assert.deepEqual(parseGhost({ ...g, look: { skin: 'origami', trail: 'comet' } }).look, { skin: 'origami', trail: 'comet', burst: null, finish: null, gate: null, mythic: null, mastery: {} });
+  // malformed Mastery entries are dropped, not the ghost
+  assert.deepEqual(parseGhost({ ...g, look: { ...look, mastery: { blade: 'm-blade', 'x y': 'm-claws', claws: 7 } } }).look.mastery, { blade: 'm-blade' });
+  assert.deepEqual(parseGhost({ ...g, look: { ...look, mastery: 'nope' } }).look.mastery, {});
 });

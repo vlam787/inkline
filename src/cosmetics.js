@@ -136,6 +136,18 @@ export const finishFor = (L, weapon) => L.mythic || L.mastery?.[weapon] || L.fin
 /** what actually plays, with a Mythic wearing over its slots: { burst, trail, title } */
 export const worn = L => ({ burst: L.mythic || L.burst, trail: L.mythic || L.trail, title: L.title || L.mythic || null });
 
+/** what a loadout shows in a replay, saved into each ghost (ghost.js keeps the same fields) */
+export const lookOf = L => ({ skin: L.ghost || null, trail: L.trail || null, burst: L.burst || null, finish: L.finish || null, gate: L.gate || null, mythic: L.mythic || null, mastery: { ...(L.mastery || {}) } });
+/** the loadout a replay is shown in: its runner's look (null or an older replay: the usual look for what it never kept).
+ *  Never mixed with the watcher's own loadout. Unknown or wrong-slot ids are dropped. */
+export function lookLoadout(look) {
+  const L = EMPTY(), l = look && typeof look === 'object' ? look : {};
+  const put = (slot, id) => { const it = itemById(id); if (it && it.slot === slot) L[slot] = id; };
+  put('ghost', l.skin); put('trail', l.trail); put('burst', l.burst); put('finish', l.finish); put('gate', l.gate); put('mythic', l.mythic);
+  for (const [w, id] of Object.entries(l.mastery && typeof l.mastery === 'object' ? l.mastery : {})) { const m = itemById(id); if (m && m.slot === 'mastery' && m.weapon === w) L.mastery[w] = id; }
+  return L;
+}
+
 // ---------- what a player owns ----------
 const OWN = 'inkline.owned';
 /** the ids a player owns (a Set); unknown ids are dropped */

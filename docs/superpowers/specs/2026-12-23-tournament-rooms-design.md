@@ -98,6 +98,13 @@ The user handed the how to me; approach 1 is my call.
 6. **Style results:** the vote tally, and the winner's name. Only 1st place is named; on a tie, all tied
    players are named.
 
+### Every replay looks as its runner wore it
+- Every clip in the show plays in the runner's own customisations (weapon finishes, Mastery finishes,
+  kill bursts, speed trail, gate), never the watcher's. This is the same rule the whole game follows since
+  v4.63: watching any replay, or racing anyone's ghost, shows it as its runner wore it, and watching never
+  changes your own loadout.
+- World themes are the exception: a theme reloads the whole page, so clips play in the watcher's theme.
+
 ### Sound and music
 - A distinct sound for every menu action: join, leave, vote, Random, reel clicks, lock-in, countdown beeps,
   card reveals, podium, winner.
