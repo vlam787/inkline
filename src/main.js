@@ -297,7 +297,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
         roomClip = true; rpBar.classList.add('roomClip'); hud.show('menu', false);
         watch(i, ghost, label);
       },
-      clipTime: () => (mode === 'replay' && replay ? replay.t : null),
+      clipLeft: () => (mode === 'replay' && replay ? ghostEndTime(replay.g) - replay.t : null),   // seconds to the replay's last frame
       stopClip() {
         if (mode === 'replay') { rpBar.classList.remove('show'); replay = null; applyCosmetics(); }
         roomClip = false; rpBar.classList.remove('roomClip'); mode = 'menu';

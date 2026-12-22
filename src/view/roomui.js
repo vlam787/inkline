@@ -1,7 +1,7 @@
 // Tournament rooms on screen: making or joining a room, the lobby, the stage vote, the reel, the rules card, the
 // race's lock-in, and the show at the end (podium, replays, style vote). The room's state lives in match.js; this
 // file draws it and sends what the player does. The game itself is reached only through `hooks`:
-//   raceStart(stageId, endsAt), raceEnd(), playClip(stageId, ghost, label), clipTime() -> seconds | null, stopClip(),
+//   raceStart(stageId, endsAt), raceEnd(), playClip(stageId, ghost, label), clipLeft() -> seconds to its end | null, stopClip(),
 //   leave() (back to the menu).
 import { createLive, createLocalLive } from '../room/live.js';
 import { createMatch } from '../room/match.js';
@@ -178,7 +178,7 @@ export function createRoomUI({ board, online, audio, music, stages, getName, set
       audio.play('cheer');
       const r = S().styleResult || { tally: [], winners: [] };
       const list = el('ol', 'rmStand');
-      for (const t of r.tally) { const li = el('li', r.winners.includes(t.name) ? 'top p1' : ''); li.append(el('span', 'nm', nameOf(t.name)), el('span', 'tm', `${t.votes} vote${t.votes === 1 ? '' : 's'}`)); list.append(li); }
+      r.tally.forEach((t, k) => { const li = el('li', r.winners.includes(t.name) ? 'top p1' : ''); li.append(el('span', 'pl', r.winners.includes(t.name) ? '★' : `${k + 1}`), el('span', 'nm', nameOf(t.name)), el('span', 'tm', `${t.votes} vote${t.votes === 1 ? '' : 's'}`)); list.append(li); });
       const who = r.winners.map(nameOf);
       body.append(el('h2', '', 'Most stylish run'), el('p', 'rmWin', who.length ? (who.length === 1 ? `Congratulations, ${who[0]}!` : `A tie! Congratulations, ${who.join(' and ')}!`) : 'No votes this time.'), list);
       step = { key: 'styleResults', t0: Date.now() };
@@ -322,8 +322,9 @@ export function createRoomUI({ board, online, audio, music, stages, getName, set
       }
     }
     if (step.playing) {
-      const ct = hooks.clipTime();
-      if (ct == null || ct >= step.ghost.time + 0.4) { step.playing = false; step.done = true; hooks.stopClip(); music.setFocus(1); show(true); step.skipAt = Date.now(); }
+      const left = hooks.clipLeft();
+      if (left != null && left <= 0 && !step.endAt) step.endAt = Date.now();   // hold the last frame a moment
+      if (left == null || (step.endAt && Date.now() - step.endAt > 600)) { step.playing = false; step.done = true; hooks.stopClip(); music.setFocus(1); show(true); step.skipAt = Date.now(); }
     }
   }
   // after a clip (or a skipped one) the host moves on a moment later
@@ -332,6 +333,8 @@ export function createRoomUI({ board, online, audio, music, stages, getName, set
   return {
     open() { if (match) { show(true); refresh(); return; } error = ''; renderStart(); music.setTrack(ROOM_MUSIC.lobby, true); music.setMode('play'); },
     onRun, openLock,
+    /** leave the room (back to the menu) */
+    leave: () => { if (match) leave(true); },
     /** true while a room's race is on (the game shows Lock in, a clock, and no ghost) */
     get racing() { return raceOn; },
     get endsAt() { return match ? S().endsAt : null; },
