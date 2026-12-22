@@ -55,11 +55,11 @@ export function podium(entries) {
   return out;
 }
 
-/** the style vote: votes { voter: name }, own votes and votes for anyone not playing dropped. Only the top is named;
+/** the style vote: votes { voter: name } (anyone in the room may vote, DNF too), own votes and votes for anyone with no style run dropped. Only the top is named;
  *  on a tie every tied name. { tally: [{ name, votes }] (most first, then play order), winners } */
 export function styleWinners(votes, players) {
   const n = new Map(players.map(p => [p, 0]));
-  for (const [voter, who] of Object.entries(votes)) if (voter !== who && n.has(who) && n.has(voter)) n.set(who, n.get(who) + 1);
+  for (const [voter, who] of Object.entries(votes)) if (voter !== who && n.has(who)) n.set(who, n.get(who) + 1);
   const tally = players.map((name, i) => ({ name, votes: n.get(name), i })).sort((a, b) => b.votes - a.votes || a.i - b.i).map(({ name, votes }) => ({ name, votes }));
   const best = tally[0]?.votes || 0;
   return { tally, winners: best ? tally.filter(t => t.votes === best).map(t => t.name) : [] };
