@@ -22,17 +22,18 @@ function channelCore(presenceKey) {
   };
 }
 
-export function createLive({ url, key, WebSocket: WS = globalThis.WebSocket, setInterval: si = globalThis.setInterval.bind(globalThis), clearInterval: ci = globalThis.clearInterval.bind(globalThis) } = {}) {
+export function createLive({ url, key, WebSocket: WS = globalThis.WebSocket, setInterval: si = globalThis.setInterval.bind(globalThis), clearInterval: ci = globalThis.clearInterval.bind(globalThis),
+  setTimeout: st = globalThis.setTimeout.bind(globalThis), clearTimeout: ct = globalThis.clearTimeout.bind(globalThis) } = {}) {
   const wsUrl = `${String(url).replace(/^http/, 'ws').replace(/\/$/, '')}/realtime/v1/websocket?apikey=${encodeURIComponent(key)}&vsn=1.0.0`;
   return {
     channel(name, { presenceKey }) {
       const topic = `realtime:${name}`, core = channelCore(presenceKey);
-      let ws = null, ref = 0, joinRef = null, hb = null, joined = false, settle = null;
+      let ws = null, ref = 0, joinRef = null, hb = null, joined = false, settle = null, giveUp = null;
       const out = (event, payload, t = topic) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ topic: t, event, payload, ref: String(++ref), join_ref: joinRef })); return String(ref); };
       const metaOf = m => { const { phx_ref, phx_ref_prev, ...rest } = m || {}; return rest; };
       function onMessage(msg) {
         if (msg.event === 'phx_reply' && msg.ref === joinRef && settle) {
-          const ok = msg.payload?.status === 'ok'; const s = settle; settle = null;
+          const ok = msg.payload?.status === 'ok'; const s = settle; settle = null; ct(giveUp);
           if (ok) { joined = true; out('presence', { type: 'presence', event: 'track', payload: core.meta }); }
           s(ok ? { ok: true } : { ok: false, reason: 'refused' });
           return;
@@ -58,6 +59,8 @@ export function createLive({ url, key, WebSocket: WS = globalThis.WebSocket, set
             ws.onclose = () => { ci(hb); hb = null; if (settle) { const s = settle; settle = null; s({ ok: false, reason: 'offline' }); } if (joined) { joined = false; core.deliver('_closed', {}, null); } };
             ws.onerror = () => {};
             hb = si(() => out('heartbeat', {}, 'phoenix'), 25000);
+            // no answer in 10 s: give up rather than hang
+            giveUp = st(() => { if (settle) { const s = settle; settle = null; ci(hb); hb = null; try { ws.close(); } catch { /* gone */ } s({ ok: false, reason: 'offline' }); } }, 10000);
           });
         },
         send(event, data) { out('broadcast', { type: 'broadcast', event, payload: { from: presenceKey, data } }); },

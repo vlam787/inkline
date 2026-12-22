@@ -62,3 +62,18 @@ test('style vote: own votes ignored, only 1st named unless tied', () => {
 test('a random stage comes from the list', () => {
   assert.equal(randomStage(['x', 'y', 'z'], () => 0.99), 'z'); assert.equal(randomStage(['x', 'y', 'z'], () => 0), 'x');
 });
+
+test('the runs a player shares are the ones the room counted: the fastest the host has, and the style pick', async () => {
+  const { pickShared } = await import('../src/room/rules.js');
+  const runs = [{ time: 12 }, { time: 10.5 }, { time: 11 }];
+  // the host only got the 11.0 before the clock ran out: share that one, not the faster 10.5 it never saw
+  assert.deepEqual(pickShared(runs, { fast: 11, styleTime: 11, auto: true }), { fast: runs[2], style: runs[2] });
+  assert.deepEqual(pickShared(runs, { fast: 10.5, styleTime: 12 }), { fast: runs[1], style: runs[0] });
+  assert.deepEqual(pickShared(runs, null), { fast: runs[1], style: runs[1] }, 'no lock: the fastest for both');
+  assert.equal(pickShared([], null), null);
+});
+
+test('a clip has a wall-clock ceiling, so a hidden or frozen screen cannot hold up the show', async () => {
+  const { clipCeilingMs } = await import('../src/room/rules.js');
+  assert.equal(clipCeilingMs(10), 11500); assert.equal(clipCeilingMs(0), 1500);
+});

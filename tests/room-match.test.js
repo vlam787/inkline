@@ -9,10 +9,10 @@ function room(keys, { stages = ['s1', 's2', 's3'] } = {}) {
   const M = {}; let online = [];
   const send = (from, msgs) => { for (const [ev, data] of msgs) for (const k of online.map(p => p.key)) if (M[k]) send(k, M[k].apply(ev, data, from)); };
   // everyone learns who is here before any message about it goes out
-  const presence = list => { online = list; const out = list.map(p => [p.key, M[p.key].setPlayers(list)]); for (const [k, msgs] of out) send(k, msgs); };
+  const presence = list => { list = list.slice().sort((x, y) => x.meta.at - y.meta.at); online = list; const out = list.map(p => [p.key, M[p.key].setPlayers(list)]); for (const [k, msgs] of out) send(k, msgs); };
   const r = {
     clock, M,
-    join(key) { M[key] = createMatch({ me: key, now, rng: Math.random, stages }); presence([...online, { key, meta: { name: key.toUpperCase(), at: clock.t++ } }]); },
+    join(key, name = key.toUpperCase()) { M[key] = createMatch({ me: key, now, rng: Math.random, stages, creator: !online.length }); presence([...online, { key, meta: { name, at: clock.t++ } }]); },
     leave(key) { const l = online.filter(p => p.key !== key); delete M[key]; presence(l); },
     act(key, kind, data) { send(key, M[key].act(kind, data)); },
     tick() { for (const k of online.map(p => p.key)) send(k, M[k].tick()); },
@@ -139,4 +139,49 @@ test('no one joins after the stage is locked; a room holds at most 8', () => {
   r.join('late'); assert.equal(r.phase('late'), 'closed'); assert.ok(!r.M.a.state.roster.includes('late'));
   const big = room(['p0', 'p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8']);
   assert.equal(big.M.p0.state.roster.length, 8); assert.equal(big.phase('p8'), 'full');
+});
+
+test('a newcomer whose clock is behind does not take over: the host stays while it is here', () => {
+  const r = room(['a', 'b']); r.act('a', 'settings', { raceMins: 15 }); r.act('a', 'start'); r.act('b', 'vote', { stage: 's2' });
+  r.clock.t -= 100000;   // the newcomer's join time sorts before everyone else's
+  r.join('c');
+  assert.ok(r.M.a.isHost(), 'a is still host'); assert.ok(!r.M.c.isHost());
+  assert.equal(r.phase('c'), 'vote', 'the newcomer took the host\'s copy'); assert.equal(r.M.c.state.raceMins, 15);
+  assert.equal(r.M.b.state.votes.b, 's2', 'nothing was wiped');
+});
+
+test('a second player with a name already in the room is not let in', () => {
+  const r = room(['a1', 'b2']);
+  r.join('a9', 'A1');   // the same name as a1
+  assert.deepEqual(r.M.a1.state.roster, ['a1', 'b2']); assert.equal(r.phase('a9'), 'full');
+  assert.ok(r.M.a9.state.dupName, 'the newcomer can tell why');
+});
+
+test('a player who drops and comes back with the same key keeps their place, even mid-race', () => {
+  const r = room(['a', 'b', 'c']); toRace(r);
+  r.act('c', 'run', { time: 9 });
+  r.leave('c'); r.join('c');
+  assert.equal(r.phase('c'), 'race'); assert.ok(r.M.a.state.roster.includes('c'));
+});
+
+test('a joiner who briefly sees only itself does not make itself host', () => {
+  const now = () => 5000;
+  const a = createMatch({ me: 'a', now, stages: ['s1'], creator: true }), b = createMatch({ me: 'b', now, stages: ['s1'] });
+  const A = { key: 'a', meta: { name: 'A', at: 1 } }, B = { key: 'b', meta: { name: 'B', at: 2 } };
+  assert.ok(a.setPlayers([A]).length, 'the creator, alone, is host');
+  assert.deepEqual(b.setPlayers([B]), [], 'the joiner, alone for a moment, is not');
+  const msgs = a.setPlayers([A, B]); b.setPlayers([A, B]);
+  for (const [ev, d] of msgs) b.apply(ev, d, 'a');
+  assert.ok(a.isHost() && !b.isHost()); assert.deepEqual(b.state.roster, ['a', 'b']);
+});
+
+test('if two players both think they are host, they settle on the same one', () => {
+  const now = () => 5000;
+  const a = createMatch({ me: 'a', now, stages: ['s1'], creator: true }), b = createMatch({ me: 'b', now, stages: ['s1'], creator: true });
+  const A = { key: 'a', meta: { name: 'A', at: 1 } }, B = { key: 'b', meta: { name: 'B', at: 2 } };
+  a.setPlayers([A]); b.setPlayers([B]);   // each alone: each made itself host
+  const sa = a.setPlayers([A, B]), sb = b.setPlayers([A, B]);   // then they see each other, and send their copies
+  for (const [ev, d] of sa) b.apply(ev, d, 'a');
+  for (const [ev, d] of sb) a.apply(ev, d, 'b');
+  assert.equal(a.hostKey(), b.hostKey()); assert.ok(a.isHost() !== b.isHost());
 });

@@ -11,25 +11,29 @@
 // (more than 8 in the lobby) or 'closed' (joined after the stage was locked).
 import { ROOM, buildReel, podium, styleWinners, randomStage } from './rules.js';
 
-const SNAP_EVERY = 3000, REEL_MS = 7500, QUICK_MS = 1500;
+const SNAP_EVERY = 3000, REEL_MS = 7500, QUICK_MS = 1500, WAIT_MS = 4000;   // WAIT_MS: how long a newcomer waits for the host's copy
 const OPEN = new Set(['lobby', 'vote']);
-const blank = () => ({ seq: 0, phase: 'lobby', raceMins: ROOM.raceDefault, roster: [], names: {}, votes: {}, reel: null, stage: null, endsAt: null,
+const blank = () => ({ seq: 0, host: null, phase: 'lobby', raceMins: ROOM.raceDefault, roster: [], names: {}, votes: {}, reel: null, stage: null, endsAt: null,
   bests: {}, locks: {}, standings: null, clips: [], styles: [], i: 0, styleVotes: {}, styleResult: null });
 const copy = o => JSON.parse(JSON.stringify(o));
 
-/** me: my presence key; stages: the stage ids anyone may vote for */
-export function createMatch({ me, now = Date.now, rng = Math.random, stages = [] }) {
-  let S = blank(), online = [], lastSnap = -Infinity;
+/** me: my presence key; stages: the stage ids anyone may vote for; creator: I made this room (so, alone, I am its host at once) */
+export function createMatch({ me, now = Date.now, rng = Math.random, stages = [], creator = false }) {
+  let S = blank(), online = [], lastSnap = -Infinity, joinedAt = null;
   const mine = { vote: null, best: null, lock: null, styleVote: null };
   const keys = () => online.map(p => p.key);
   const here = k => keys().includes(k);
+  // The host stays host while it is here, whatever anyone's clock says. A newcomer with no copy of the room yet waits
+  // for the host's (it comes within 3 s), unless it is alone. When the host leaves, the earliest roster member still
+  // here takes over: every member has the room's copy.
   function hostKey() {
     const ks = keys();
-    if (OPEN.has(S.phase) || !S.roster.length) return ks[0] ?? null;
+    if (S.host && ks.includes(S.host)) return S.host;
+    if (!S.host && S.seq === 0) return (creator && ks.length <= 1) || (joinedAt != null && now() - joinedAt >= WAIT_MS) ? ks[0] ?? null : null;
     return ks.find(k => S.roster.includes(k)) ?? ks[0] ?? null;
   }
   const isHost = () => hostKey() === me;
-  const snap = () => { S.seq++; lastSnap = now(); return [['snap', copy(S)]]; };
+  const snap = () => { S.seq++; S.host = me; lastSnap = now(); return [['snap', copy(S)]]; };
   const rosterHere = () => S.roster.filter(here);
 
   function handle(kind, d, from) {
@@ -106,17 +110,28 @@ export function createMatch({ me, now = Date.now, rng = Math.random, stages = []
   return {
     get state() {
       const phase = !S.roster.includes(me) && S.roster.length ? (OPEN.has(S.phase) ? 'full' : 'closed') : S.phase;
-      return { ...S, phase };
+      const myName = (online.find(p => p.key === me)?.meta?.name || '').toLowerCase();
+      const dupName = !S.roster.includes(me) && !!myName && S.roster.some(k => (S.names[k] || '').toLowerCase() === myName);
+      return { ...S, phase, dupName };
     },
     get online() { return online.slice(); },
     me, isHost, hostKey,
     /** the room's players changed (presence, in join order) */
     setPlayers(list) {
       online = list.slice();
+      if (joinedAt == null) joinedAt = now();
       if (!isHost()) return [];
       if (OPEN.has(S.phase)) {
-        S.roster = keys().slice(0, ROOM.max);
-        for (const p of online) if (S.roster.includes(p.key)) S.names[p.key] = p.meta?.name || p.key;
+        // players already in keep their places; a newcomer joins the end, unless their name is already taken
+        const nameOf = k => String(online.find(p => p.key === k)?.meta?.name || k);
+        const taken = new Set(), roster = [];
+        for (const k of [...S.roster.filter(here), ...keys().filter(k => !S.roster.includes(k))]) {
+          const n = nameOf(k).toLowerCase();
+          if (taken.has(n)) continue;
+          taken.add(n); roster.push(k);
+        }
+        S.roster = roster.slice(0, ROOM.max);
+        for (const k of S.roster) S.names[k] = nameOf(k);
       }
       advance();
       return snap();
@@ -124,7 +139,15 @@ export function createMatch({ me, now = Date.now, rng = Math.random, stages = []
     /** a message from the room */
     apply(event, data, from) {
       if (event === 'snap') {
-        if (from === me || from !== hostKey() || !data || typeof data !== 'object') return [];
+        const firstCopy = !S.host && S.seq === 0 && data?.host === from;   // a newcomer takes the first copy from the host it names
+        // two hosts (each was alone for a moment): the bigger room wins, then the smaller key; both sides pick the same
+        if (S.host === me && data?.host === from && from !== me && Array.isArray(data.roster)) {
+          const theirs = data.roster.length > S.roster.length || (data.roster.length === S.roster.length && from < me);
+          if (!theirs) return [];
+          S = { ...blank(), ...copy(data) }; lastSnap = now();
+          return heal();
+        }
+        if (from === me || (from !== hostKey() && !firstCopy) || !data || typeof data !== 'object') return [];
         S = { ...blank(), ...copy(data) }; lastSnap = now();
         return heal();
       }

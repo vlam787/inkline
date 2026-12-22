@@ -303,6 +303,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
         roomClip = false; rpBar.classList.remove('roomClip'); mode = 'menu';
       },
       leave() { document.body.classList.remove('inRoomRace'); openMenu(); },
+      backToRace() { if (mode === 'results') hud.show('results', true); },
     } });
   $('menuRoom').addEventListener('click', () => { audio.unlock(); audio.play('uiTap'); hud.show('menu', false); roomUI.open(); });
   $('resLock').addEventListener('click', () => { audio.play('uiTap'); hud.show('results', false); roomUI.openLock(); });

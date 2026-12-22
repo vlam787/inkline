@@ -2,10 +2,10 @@
 // race's lock-in, and the show at the end (podium, replays, style vote). The room's state lives in match.js; this
 // file draws it and sends what the player does. The game itself is reached only through `hooks`:
 //   raceStart(stageId, endsAt), raceEnd(), playClip(stageId, ghost, label), clipLeft() -> seconds to its end | null, stopClip(),
-//   leave() (back to the menu).
+//   leave() (back to the menu), backToRace() (the results card again, after Keep racing).
 import { createLive, createLocalLive } from '../room/live.js';
 import { createMatch } from '../room/match.js';
-import { makeCode, isCode, ROOM, RULES, randomStage } from '../room/rules.js';
+import { makeCode, isCode, ROOM, RULES, randomStage, pickShared, clipCeilingMs } from '../room/rules.js';
 import { ROOM_MUSIC } from '../loops.js';
 import { cleanName } from '../online.js';
 import { parseGhost } from '../sim/ghost.js';
@@ -34,7 +34,11 @@ export function createRoomUI({ board, online, audio, music, stages, getName, set
 
   let live = null, ch = null, match = null, code = null, me = null, myName = '', myAt = 0, timer = 0;
   let shown = null, stepKey = null, step = null, error = '', joining = false, lastCount = 0;
-  let runs = [], locked = false, shared = false, raceOn = false, sharedRuns = [], fetching = 0, lockOpen = false;
+  let runs = [], locked = false, shared = false, raceOn = false, sharedRuns = [], fetching = 0, lockOpen = false, noRoomT = 0, retries = 0;
+  const session = globalThis.sessionStorage;
+  const keyFor = c => `inkline.roomkey.${c}`, runsFor = c => `inkline.roomrace.${c}`;
+  const keep = (k, v) => { try { session?.setItem(k, JSON.stringify(v)); } catch { /* full or blocked: only a refresh loses it */ } };
+  const kept = k => { try { return JSON.parse(session?.getItem(k) || 'null'); } catch { return null; } };
   const S = () => match.state;
   const nameOf = k => S().names[k] || k?.split('#')[0] || '?';
 
@@ -46,33 +50,54 @@ export function createRoomUI({ board, online, audio, music, stages, getName, set
     myName = cleanName(getName());
     if (!myName) { error = 'Pick a name first.'; renderStart(); return; }
     if (!local && !(online?.supabaseUrl && online?.supabaseKey)) { error = 'Rooms need the online leaderboard, which is off.'; renderStart(); return; }
-    code = roomCode.toUpperCase(); joining = true; error = '';
-    me = `${myName}#${Math.random().toString(36).slice(2, 6)}`; myAt = Date.now();
-    live = local ? createLocalLive() : createLive({ url: online.supabaseUrl, key: online.supabaseKey });
-    ch = live.channel(`room-${code}`, { presenceKey: me });
-    match = createMatch({ me, stages: ids });
-    runs = []; locked = false; shared = false; raceOn = false; sharedRuns = []; shown = null; stepKey = null; lastCount = 0;
-    for (const ev of ['snap', 'vote', 'run', 'lock', 'styleVote']) ch.on(ev, (d, from) => { send(match.apply(ev, d, from)); refresh(); });
-    ch.on('_closed', () => { error = 'Lost the connection to the room.'; leave(false); });
-    ch.onPresence(list => {
-      const dup = list.find(p => p.key !== me && cleanName(p.meta?.name).toLowerCase() === myName.toLowerCase() && (p.meta?.at ?? 0) <= myAt);
-      if (dup && list.some(p => p.key === me)) { error = 'That name is already in this room.'; leave(false); return; }
-      if (S().phase === 'lobby' && lastCount && list.length !== lastCount) audio.play(list.length > lastCount ? 'roomJoin' : 'roomLeave');
-      lastCount = list.length;
-      send(match.setPlayers(list)); refresh();
-    });
-    card.replaceChildren(el('h2', '', `Room ${code}`), el('p', 'note', 'Joining…'));
-    const r = await ch.join({ name: myName, at: myAt });
+    code = roomCode.toUpperCase(); joining = true; error = ''; clearTimeout(noRoomT);
+    const back = kept(keyFor(code));
+    me = back?.me && back.me.startsWith(`${myName}#`) ? back.me : `${myName}#${Math.random().toString(36).slice(2, 6)}`;
+    myAt = back?.at || Date.now();
+    keep(keyFor(code), { me, at: myAt });
+    match = createMatch({ me, stages: ids, creator: creating && !back });
+    runs = (kept(runsFor(code)) || []).filter(r => r.time > 0 && r.ghost); locked = false; shared = false; raceOn = false; sharedRuns = []; shown = null; stepKey = null; lastCount = 0; retries = 0;
+    const leaveBtn = btn('Leave', () => { joining = false; leave(true); }, 'small', true);
+    card.replaceChildren(el('h2', '', `Room ${code}`), el('p', 'note', 'Joining…'), leaveBtn);
+    const r = await openChannel();
+    if (!joining) return;   // left while joining
     joining = false;
     if (!r.ok) { error = r.reason === 'refused' ? 'The room server refused the connection.' : 'Could not reach the room server.'; leave(false); return; }
-    if (!creating) setTimeout(() => { if (ch && match && match.online.length <= 1 && S().phase === 'lobby') { error = `No room with the code ${code}.`; leave(false); } }, 3000);
+    if (!creating) noRoomT = setTimeout(() => { if (ch && match && match.online.length <= 1 && S().phase === 'lobby' && !S().roster.length) { error = `No room with the code ${code}.`; leave(false); } }, 3000);
     music.setTrack(ROOM_MUSIC.lobby, true); music.setMode('play');
     clearInterval(timer); timer = setInterval(frame, 200);
     refresh();
   }
 
+  /** join (or rejoin) the room's channel as me */
+  async function openChannel() {
+    live = local ? createLocalLive() : createLive({ url: online.supabaseUrl, key: online.supabaseKey });
+    const c = live.channel(`room-${code}`, { presenceKey: me }); ch = c;
+    for (const ev of ['snap', 'vote', 'run', 'lock', 'styleVote']) c.on(ev, (d, from) => { if (ch !== c) return; send(match.apply(ev, d, from)); refresh(); });
+    c.on('_closed', () => { if (ch === c) reconnect(); });
+    c.onPresence(list => {
+      if (ch !== c) return;
+      if (S().phase === 'lobby' && lastCount && list.length !== lastCount) audio.play(list.length > lastCount ? 'roomJoin' : 'roomLeave');
+      lastCount = list.length;
+      send(match.setPlayers(list)); refresh();
+    });
+    return c.join({ name: myName, at: myAt });
+  }
+  /** the line dropped: try to come back as the same player a few times before giving up */
+  async function reconnect() {
+    if (!match) return;
+    if (retries >= 4) { error = 'Lost the connection to the room.'; leave(false); return; }
+    retries++;
+    await new Promise(res => setTimeout(res, 1500 * retries));
+    if (!match) return;
+    const r = await openChannel();
+    if (r.ok) retries = 0; else reconnect();
+  }
+
   function leave(toMenu = true) {
-    clearInterval(timer); timer = 0;
+    clearInterval(timer); timer = 0; clearTimeout(noRoomT);
+    if (match && !shared && runs.length && ['race', 'podium'].includes(S().phase)) shareMine(pickShared(runs, S().locks?.[me]));   // your runs still count
+    if (code) { try { session?.removeItem(keyFor(code)); session?.removeItem(runsFor(code)); } catch { /* blocked */ } }
     if (raceOn) { raceOn = false; hooks.raceEnd(); }
     if (step?.playing) hooks.stopClip();
     reel.stop();
@@ -92,6 +117,7 @@ export function createRoomUI({ board, online, audio, music, stages, getName, set
   function refresh() {
     if (!match) return;
     const st = S(), p = st.phase;
+    if (st.dupName) { error = 'That name is already in this room.'; leave(false); return; }
     if (p !== shown) { const was = shown; shown = p; enter(p, was); }
     update(st);
   }
@@ -233,7 +259,9 @@ export function createRoomUI({ board, online, audio, music, stages, getName, set
 
   // ---------- the race ----------
   function startRace() {
-    raceOn = true; runs = []; locked = false; shared = false; lockOpen = false;
+    lockOpen = false; shared = false;
+    if (S().locks?.[me]) { locked = true; card.replaceChildren(el('h2', '', 'Locked in'), el('p', 'note', 'Waiting for the others…'), el('div', 'rmWaitClock rmCount', '')); show(true); return; }
+    raceOn = true; locked = false;
     show(false);
     hooks.raceStart(S().stage, S().endsAt);
   }
@@ -245,6 +273,7 @@ export function createRoomUI({ board, online, audio, music, stages, getName, set
   function onRun(result) {
     if (!match || S().phase !== 'race' || locked || !(result?.time > 0) || !result.ghost) return;
     runs.push({ time: result.time, ghost: result.ghost });
+    keep(runsFor(code), [...runs].sort((a, b) => a.time - b.time).slice(0, 6));   // a refresh keeps them (the fastest six)
     send(match.act('run', { time: result.time }));
   }
   const fastest = () => runs.reduce((a, b) => (b.time < a.time ? b : a));
@@ -255,7 +284,7 @@ export function createRoomUI({ board, online, audio, music, stages, getName, set
     const head = el('div', 'rmHead'); head.append(el('span', 'rmCode', `Room ${code}`), el('span', 'rmClock', ''));
     const list = el('div', 'rmRuns'), f = fastest();
     runs.forEach((r, i) => { const b = btn(`Run ${i + 1} · ${fmt(r.time)}${r === f ? ' · fastest' : ''}`, () => lockIn(i), 'rmRun'); list.append(b); });
-    const back = btn('Keep racing', () => { lockOpen = false; show(false); }, '', true);
+    const back = btn('Keep racing', () => { lockOpen = false; show(false); hooks.backToRace?.(); }, '', true);
     card.replaceChildren(head, el('h2', '', 'Lock in'), el('p', 'note', `Your fastest, ${fmt(f.time)}, is your time. Pick the run you want everyone to see as your style run. You can't race again after locking in.`), list, el('div', 'row', null));
     card.querySelector('.row').append(back);
   }
@@ -266,18 +295,19 @@ export function createRoomUI({ board, online, audio, music, stages, getName, set
     hooks.raceEnd(); raceOn = false;
     card.replaceChildren(el('h2', '', 'Locked in'), el('p', 'note', `Your time: ${fmt(f.time)}. Waiting for the others…`), el('div', 'rmWaitClock rmCount', ''));
     show(true);
-    await shareMine(f, s);
+    await shareMine({ fast: f, style: s });
   }
-  async function shareMine(f, s) {
-    if (shared) return; shared = true;
-    const level = S().stage;
-    const a = await store.share({ room: code, name: myName, kind: 'fast', level, time: f.time, ghost: f.ghost });
-    const b = await store.share({ room: code, name: myName, kind: 'style', level, time: s.time, ghost: s.ghost });
+  /** share the two runs (pickShared) with the room; the room and stage are read now, so leaving mid-share can't mix them up */
+  async function shareMine(pick) {
+    if (shared || !pick) return; shared = true;
+    const room = code, level = S().stage, name = myName;
+    const a = await store.share({ room, name, kind: 'fast', level, time: pick.fast.time, ghost: pick.fast.ghost });
+    const b = await store.share({ room, name, kind: 'style', level, time: pick.style.time, ghost: pick.style.ghost });
     if (!a.ok || !b.ok) shared = false;   // try again at the end of the race
   }
   function endRace() {
     raceOn = false; hooks.raceEnd();
-    if (!shared && runs.length) { const f = fastest(); const own = S().locks?.[me]; const s = own && !own.auto ? runs.find(r => Math.abs(r.time - own.styleTime) < 1e-6) || f : f; shareMine(f, s); }
+    if (!shared && runs.length) shareMine(pickShared(runs, S().locks?.[me]));   // the runs the room counted
   }
 
   // ---------- the show ----------
@@ -314,7 +344,7 @@ export function createRoomUI({ board, online, audio, music, stages, getName, set
       if (t >= CARD_MS + COUNT_MS) {
         const run = runOf(step.who, step.kind);
         if (run) {
-          step.playing = true; step.ghost = run.ghost; if (cnt) cnt.textContent = 'GO'; audio.play('countGo');
+          step.playing = true; step.ghost = run.ghost; step.playAt = Date.now(); if (cnt) cnt.textContent = 'GO'; audio.play('countGo');
           show(false); music.setFocus(0.45);
           hooks.playClip(S().stage, run.ghost, `${nameOf(step.who)} · ${fmt(step.time)}`);
         } else if (!step.missingAt) { step.missingAt = Date.now(); if (cnt) cnt.textContent = '…'; }
@@ -324,7 +354,8 @@ export function createRoomUI({ board, online, audio, music, stages, getName, set
     if (step.playing) {
       const left = hooks.clipLeft();
       if (left != null && left <= 0 && !step.endAt) step.endAt = Date.now();   // hold the last frame a moment
-      if (left == null || (step.endAt && Date.now() - step.endAt > 600)) { step.playing = false; step.done = true; hooks.stopClip(); music.setFocus(1); show(true); step.skipAt = Date.now(); }
+      const g = step.ghost, ceiling = clipCeilingMs(g.f[(g.n - 1) * g.stride] || g.time);   // a hidden or frozen screen can't hold up the show
+      if (left == null || (step.endAt && Date.now() - step.endAt > 600) || Date.now() - step.playAt > ceiling) { step.playing = false; step.done = true; hooks.stopClip(); music.setFocus(1); show(true); step.skipAt = Date.now(); }
     }
   }
   // after a clip (or a skipped one) the host moves on a moment later

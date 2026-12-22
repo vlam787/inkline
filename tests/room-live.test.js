@@ -90,3 +90,11 @@ test('two local channels see each other\'s sends and presence, and their own sen
   assert.equal(pres.at(-1), 'b#2');
   b.leave();
 });
+
+test('a join with no answer gives up after 10 s instead of hanging', async () => {
+  const net = fakeNet(); const timers = [];
+  const ch = createLive({ url: 'https://abc.supabase.co', key: 'KEY', ...net, setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; }, clearTimeout: () => {} }).channel('room-ABCDE', { presenceKey: 'a#1' });
+  const p = ch.join({ name: 'a', at: 1 }); await tick();
+  const t = timers.find(x => x.ms === 10000); assert.ok(t); t.fn();
+  assert.deepEqual(await p, { ok: false, reason: 'offline' });
+});

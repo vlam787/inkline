@@ -64,3 +64,17 @@ export function styleWinners(votes, players) {
   const best = tally[0]?.votes || 0;
   return { tally, winners: best ? tally.filter(t => t.votes === best).map(t => t.name) : [] };
 }
+
+/** the two runs a player shares: the fastest the room counted (the host may have missed a faster one that finished as
+ *  the clock ran out, so share the one it has), and the style pick; with no lock-in, the fastest for both */
+export function pickShared(runs, lock) {
+  if (!runs.length) return null;
+  const fastest = runs.reduce((a, b) => (b.time < a.time ? b : a));
+  const near = t => runs.find(r => Math.abs(r.time - t) < 1e-6);
+  const fast = (lock && near(lock.fast)) || fastest;
+  const style = (lock && !lock.auto && near(lock.styleTime)) || fast;
+  return { fast, style };
+}
+
+/** the longest a clip can hold the show (its length plus a moment), so a hidden or frozen screen can't stall it */
+export const clipCeilingMs = secs => Math.max(0, secs) * 1000 + 1500;
