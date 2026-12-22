@@ -91,6 +91,11 @@ export const LOOPS = [
     { kick: 'boom', bass: 'square', pad: 'strings', snare: 'gated', arp: 'updown', arpWave: 'triangle', echo: 6, space: 0.32, braam: false }),
   L('paper-lantern', 'Paper Lantern', 'calm', 120, 'F', ['F', 'Dm', 'Bb', 'C'], ['Gm', 'Bb', 'F', 'C'], ['Dm', 'Bb', 'F', 'C'], 'four', 'pluck',
     { kick: 'punch', bass: 'square', pad: 'choir', snare: 'gated', arp: 'updown', arpWave: 'triangle', perc: 'shaker', echo: 4, space: 0.3, braam: false }),
+  // ---- tournament rooms: the lobby (calm) and the race (driving); not Cadence songs ----
+  { ...L('room-lobby', 'Waiting Room', 'calm', 110, 'Bb', ['Bb', 'Gm', 'Eb', 'F'], ['Eb', 'F', 'Dm', 'Gm'], ['Cm', 'Eb', 'Bb', 'F'], 'halftime', 'pluck',
+    { kick: 'boom', bass: 'sub', pad: 'choir', snare: 'clap', arp: 'up', arpWave: 'triangle', perc: 'shaker', echo: 4, space: 0.32, braam: false }), room: true },
+  { ...L('room-race', 'Starting Grid', 'upbeat', 160, 'Em', ['Em', 'C', 'G', 'D'], ['Am', 'C', 'Em', 'B'], ['C', 'D', 'Em', 'Em'], 'hard', 'saw',
+    { kick: 'punch', bass: 'reese', pad: 'none', snare: 'gated', arp: 'octave', arpWave: 'square', echo: 3, space: 0.16, braam: true }), room: true },
   // ---- happy ----
   L('sunny-serif', 'Sunny Serif', 'happy', 128, 'D', ['D', 'Bm', 'G', 'A'], ['G', 'A', 'F#m', 'Bm'], ['Em', 'G', 'D', 'A'], 'four', 'pluck',
     { kick: 'punch', bass: 'square', pad: 'strings', snare: 'clap', arp: 'up', perc: 'cowbell', swing: 0.1, space: 0.18, braam: false }),
@@ -143,7 +148,10 @@ export const MODE_MUSIC = {
   survivalLate: ['heavy-stock', 'iron-gall', 'press-break'],   // the swarm has thickened
   storm: ['rush-hour', 'speed-read', 'neon-nib', 'fast-forward', 'loose-leaf', 'fresh-print', 'kite-string'],
   boss: ['the-brute', 'final-proof', 'swarm-front'],
+  room: ['room-lobby', 'room-race'],   // tournament rooms: the lobby, then the race
 };
+/** tournament room music */
+export const ROOM_MUSIC = { lobby: 'room-lobby', race: 'room-race' };
 
 /**
  * The loop for a moment in a mode: 'puzzle' and 'survival' go by the level's place in its list,

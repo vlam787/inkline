@@ -17,7 +17,7 @@ const saves = () => mem({
 });
 
 test('there are 51 star goals in all: an Ace on each of 22 stages and an S on each of 29 songs', () => {
-  assert.equal(LEVELS.filter(l => l.medals).length, 22); assert.equal(TRACKS.length, 29);
+  assert.equal(LEVELS.filter(l => l.medals).length, 22); assert.equal(TRACKS.filter(t => !t.room).length, 29, 'room music has no S rank');
 });
 
 test('the goals met in the saves: Aces (by time, even if the saved medal is older) and S ranks with Assist off', () => {

@@ -168,7 +168,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   const onlineBoard = createBoard(ONLINE);
   const boardUI = createBoardUI({ board: onlineBoard, levels: LEVELS, puzzles: PUZZLES, puzzleLabel, storage, myTitle: () => worn(cos).title, onClose: () => openMenu(),
     modes: shownBoards([{ mode: 'survival', group: 'Survival', boards: ARENAS.map(l => ({ id: l.id, name: l.name })) }, { mode: 'swarm', group: 'Inkstorm', boards: STORMS.map(l => ({ id: l.id, name: l.name })) },
-      { mode: 'cadence', group: 'Cadence', boards: TRACKS.map(t => ({ id: `cadence-${t.id}`, name: t.name })) }]),
+      { mode: 'cadence', group: 'Cadence', boards: TRACKS.filter(t => !t.room).map(t => ({ id: `cadence-${t.id}`, name: t.name })) }]),
     onRace: (levelId, ghost) => { const i = ALL.findIndex(l => l.id === levelId); if (i < 0) return; rival = { level: levelId, ghost }; ghostless = null; begin(i); },
     onWatch: (levelId, ghost, label) => { const i = ALL.findIndex(l => l.id === levelId); if (i >= 0) watch(i, ghost, label); } });
   let binds = loadBinds(storage);
@@ -394,7 +394,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     showPuzzleList(PUZZLES, PUZZLES.map(l => loadBest(l.id, storage)), puzzleCard);
     showArenaList(ARENAS, ARENAS.map(a => loadSurvivalBest(a.id, storage)), k => pick(LEVELS.length + PUZZLES.length + k));
     showStormList(STORMS, STORMS.map(a => loadStormBest(a.id, storage)), k => pick(LEVELS.length + PUZZLES.length + ARENAS.length + k));
-    showCadenceList(TRACKS, storage, id => playCadence(id));
+    showCadenceList(TRACKS.filter(t => !t.room), storage, id => playCadence(id));
   }
   function finish() {
     if (world.cad) {

@@ -1,6 +1,8 @@
 import { LOOK } from '../theme.js';
 // Sound effects, all synthesized and randomised: blade swishes, layered hits with a punchy body thump,
 // whooshes for movement. Hits briefly duck the music so they cut through.
+/** the tournament room's sounds (every menu action has one) */
+export const ROOM_SFX = ['uiTap', 'uiBack', 'roomJoin', 'roomLeave', 'voteCast', 'voteRandom', 'reelTick', 'reelLock', 'countBeep', 'countGo', 'cardReveal', 'podium', 'cheer', 'lockIn', 'finishUp'];
 export function createAudio() {
   let lastErr = null, ctx = null, focusGate = null, away = false, master = null, sfxBus = null, musicBus = null, musicDuck = null, noise = null, windF = null, windG = null, lastNoInk = 0;
   const vol = { master: 0.8, sfx: 0.9, music: 0.7 };
@@ -264,6 +266,22 @@ export function createAudio() {
     // ---- inkstorm ----
     inkShot: () => { sweep('bandpass', R(2500, 3200), R(700, 900), 0.16, 0.35, 4); thump(R(140, 160), 70, 0.1, 0.4); },
     charge: () => { tone('sine', R(880, 920), R(1300, 1400), 0.12, 0.08); },
+    // ---- tournament rooms: every menu action has its own sound ----
+    uiTap: () => { click(0.22, R(2300, 2600)); ring(R(1300, 1400), 0.05, 0.03); },
+    uiBack: () => { click(0.2, R(1500, 1700)); tone('sine', 700, 480, 0.08, 0.05); },
+    roomJoin: () => { tone('triangle', 523, 523, 0.12, 0.09); tone('triangle', 784, 784, 0.18, 0.09, 0.08); },
+    roomLeave: () => { tone('triangle', 659, 659, 0.12, 0.08); tone('triangle', 440, 440, 0.2, 0.07, 0.08); },
+    voteCast: () => { thump(R(200, 220), 110, 0.06, 0.3); click(0.3, 2000); ring(R(950, 1050), 0.12, 0.05); },
+    voteRandom: () => { for (let i = 0; i < 5; i++) click(0.18, R(1800, 3200), i * 0.035); ring(R(1500, 1600), 0.2, 0.05, 0.18); },
+    reelTick: () => { click(0.28, R(1450, 1650)); ring(R(880, 940), 0.025, 0.035); },
+    reelLock: () => { thump(150, 60, 0.18, 0.7); click(0.5, 2400); ring(988, 0.5, 0.08); ring(1319, 0.6, 0.06, 0.05); },
+    countBeep: () => tone('square', 660, 660, 0.12, 0.07),
+    countGo: () => { tone('square', 990, 990, 0.3, 0.08); ring(1980, 0.4, 0.04); },
+    cardReveal: () => { swoosh(600, 2400, 900, 0.22, 0.18, 1.2); click(0.25, 2200, 0.15); },
+    podium: () => { for (const [i, f] of [[0, 392], [1, 523], [2, 659], [3, 784]]) tone('triangle', f, f, 0.24, 0.1, i * 0.11); ring(1568, 0.8, 0.06, 0.44); },
+    cheer: () => { for (let i = 0; i < 14; i++) click(R(0.1, 0.25), R(1200, 4000), i * R(0.02, 0.06)); sweep('bandpass', 800, 2400, 0.7, 0.12, 1.5); },
+    lockIn: () => { thump(170, 80, 0.1, 0.5); click(0.4, 2800); ring(1175, 0.3, 0.07); ring(1760, 0.35, 0.05, 0.06); },
+    finishUp: () => { for (const [i, f] of [[0, 880], [1, 880], [2, 1175]]) tone('square', f, f, 0.1, 0.07, i * 0.16); },
     levelUp: () => { for (const [i, f] of [[0, 523], [1, 659], [2, 784], [3, 1047]]) tone('triangle', f, f, 0.18, 0.12, i * 0.07); },
     chest: () => { for (const [i, f] of [[0, 392], [1, 523], [2, 659], [3, 784], [4, 1047]]) tone('square', f, f, 0.14, 0.06, i * 0.06); ring(2093, 0.6, 0.08, 0.3); },
     hurt: () => { thump(90, 40, 0.25, 0.9); crunchBurst(R(500, 700), 0.1, 0.8); duck(0.5, 0.3); },
@@ -471,6 +489,8 @@ export function createAudio() {
       for (const [id, set] of Object.entries(MYTH)) for (const [kind, fn] of Object.entries(set)) { try { fn(); } catch (e) { bad.push(`mythic ${id} ${kind}: ${e.message}`); } } return bad; },
     /** a weapon's own sound layer: kind from movesets.js; hit = it connected */
     weapon(kind, hit) { if (!ctx || ctx.state !== 'running' || !WEAPON_SFX[kind]) return; try { WEAPON_SFX[kind](hit); } catch { /* ignore */ } },
+    /** is there a sound with this name */
+    has: name => !!SFX[name],
     play(name) { if (!ctx || ctx.state !== 'running' || !SFX[name]) return; try { SFX[name](); } catch (err) { lastErr = String(err); } },
     /** the last error a sound threw (sounds never break the game, but tests can see them) */
     lastError: () => lastErr,

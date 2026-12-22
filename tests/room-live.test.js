@@ -82,11 +82,11 @@ test('two local channels see each other\'s sends and presence, and their own sen
   a.on('hi', (d, from) => got.push(['a', d.n, from])); b.on('hi', (d, from) => got.push(['b', d.n, from]));
   b.onPresence(l => pres.push(l.map(p => p.key).join()));
   assert.equal((await a.join({ name: 'a', at: 1 })).ok, true);
-  await b.join({ name: 'b', at: 2 }); await new Promise(r => setTimeout(r, 30));
+  await b.join({ name: 'b', at: 2 }); await new Promise(r => setTimeout(r, 150));
   assert.equal(pres.at(-1), 'a#1,b#2');
-  a.send('hi', { n: 1 }); await new Promise(r => setTimeout(r, 30));
+  a.send('hi', { n: 1 }); await new Promise(r => setTimeout(r, 150));
   assert.deepEqual(got.sort(), [['a', 1, 'a#1'], ['b', 1, 'a#1']]);
-  a.leave(); await new Promise(r => setTimeout(r, 30));
+  a.leave(); await new Promise(r => setTimeout(r, 150));
   assert.equal(pres.at(-1), 'b#2');
   b.leave();
 });

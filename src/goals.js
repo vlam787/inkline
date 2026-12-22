@@ -18,7 +18,7 @@ export function starGoals(storage) {
     const b = loadBest(l.id, storage);
     if (b && (b.medal === 'ace' || medalFor(b.time, l.medals) === 'ace')) out.push({ id: `ace:${l.id}`, label: `Ace on ${l.name}`, stars: 1 });
   }
-  for (const t of TRACKS) {
+  for (const t of TRACKS.filter(t => !t.room)) {
     const b = loadCadenceBest(t.id, storage);
     if (b && sRank(b)) out.push({ id: `srank:${t.id}`, label: `S rank on ${t.name}`, stars: 1 });
   }

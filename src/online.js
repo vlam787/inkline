@@ -12,7 +12,7 @@ const IDS = new Set(LEVELS.map(l => l.id));
 
 // Survival and Inkstorm boards rank the longest time survived; Cadence boards rank the score (kept in the time column
 // as score / 100, so it fits the table as it is). Neither carries a replay.
-const SURVIVE_IDS = new Set([...ARENAS, ...STORMS].map(l => l.id)), SCORE_IDS = new Set(TRACKS.map(t => `cadence-${t.id}`));
+const SURVIVE_IDS = new Set([...ARENAS, ...STORMS].map(l => l.id)), SCORE_IDS = new Set(TRACKS.filter(t => !t.room).map(t => `cadence-${t.id}`));   // room music isn't a Cadence song
 /** 'time' (fastest first), 'survive' (longest first) or 'score' (highest first) */
 export const boardKind = id => SURVIVE_IDS.has(id) ? 'survive' : SCORE_IDS.has(id) ? 'score' : 'time';
 const ASSIST = 'bronze';   // a Cadence run with the assist on is marked in the (otherwise unused) medal column

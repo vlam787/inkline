@@ -6,10 +6,10 @@ import { TRACKS, chordsOf, SECTIONS, stageTrack, resolveTrack, loadJukebox, save
 const mem = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
 
 const SONGS = TRACKS.filter(t => !t.loop);
-test('six full songs and 23 loops, each with its own name, tempo and feel', () => {
-  assert.equal(SONGS.length, 6); assert.equal(TRACKS.length, 29);
-  assert.equal(new Set(TRACKS.map(t => t.id)).size, 29);
-  assert.equal(new Set(TRACKS.map(t => t.name)).size, 29);
+test('six full songs and 25 loops (2 of them for tournament rooms), each with its own name, tempo and feel', () => {
+  assert.equal(SONGS.length, 6); assert.equal(TRACKS.length, 31);
+  assert.equal(new Set(TRACKS.map(t => t.id)).size, 31);
+  assert.equal(new Set(TRACKS.map(t => t.name)).size, 31);
   assert.ok(new Set(SONGS.map(t => t.bpm)).size >= 5, 'mostly different tempos');
   assert.ok(new Set(SONGS.map(t => t.groove)).size >= 4, 'at least four drum grooves');
   assert.ok(new Set(SONGS.map(t => t.lead)).size >= 3, 'at least three lead sounds');
@@ -17,7 +17,7 @@ test('six full songs and 23 loops, each with its own name, tempo and feel', () =
 
 test('every loop lasts 30 to 60 seconds before it repeats, and the moods are all covered', () => {
   const loops = TRACKS.filter(t => t.loop);
-  assert.equal(loops.length, 23);
+  assert.equal(loops.length, 25);
   for (const t of loops) {
     const secs = (t.song.length - t.loopFrom) * 8 * 4 * 60 / t.bpm;
     assert.ok(secs >= 30 && secs <= 60, `${t.id} loops every ${secs.toFixed(1)} s`);
