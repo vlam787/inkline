@@ -235,3 +235,36 @@ test('rowActions(): every run with a replay can be raced, but the 1st place run 
   assert.deepEqual(rowActions(1, { hasGhost: false }, 'time'), []);
   assert.deepEqual(rowActions(1, g, 'score'), []);
 });
+
+test('shareRun posts one row to room_runs with the parsed replay', async () => {
+  const f = fakeFetch(() => ({ status: 201, body: null }));
+  const r = await createBoard(CFG, f).shareRun({ room: 'abcde', name: ' Kai ', kind: 'style', level: 'switchback', time: 20.12345, ghost: ghostOf(20) });
+  assert.deepEqual(r, { ok: true });
+  assert.equal(f.calls.length, 1);
+  assert.match(f.calls[0].url, /\/rest\/v1\/room_runs$/); assert.equal(f.calls[0].opts.method, 'POST');
+  const row = JSON.parse(f.calls[0].opts.body);
+  assert.equal(row.room, 'ABCDE'); assert.equal(row.name, 'Kai'); assert.equal(row.kind, 'style'); assert.equal(row.level, 'switchback'); assert.equal(row.time, 20.123);
+  assert.equal(row.ghost.v, 2); assert.equal(row.ghost.f.length, 40 * 7);
+});
+
+test('shareRun refuses a bad code, name, kind or replay without calling fetch; a second share of the same kind is fine', async () => {
+  const f = fakeFetch(() => ({ status: 409, body: null }));
+  const b = createBoard(CFG, f);
+  for (const bad of [{ room: 'AB0O1' }, { name: '!!' }, { kind: 'slow' }, { ghost: null }, { time: 0 }]) {
+    assert.equal((await b.shareRun({ room: 'ABCDE', name: 'Kai', kind: 'fast', level: 'switchback', time: 20, ghost: ghostOf(20), ...bad })).ok, false);
+  }
+  assert.equal(f.calls.length, 0);
+  assert.deepEqual(await b.shareRun({ room: 'ABCDE', name: 'Kai', kind: 'fast', level: 'switchback', time: 20, ghost: ghostOf(20) }), { ok: true }, 'already shared (a re-send) counts as done');
+});
+
+test('roomRuns reads only that room and drops malformed replays', async () => {
+  const f = fakeFetch(() => ({ status: 200, body: [
+    { name: 'Kai', kind: 'fast', level: 'switchback', time: 20, ghost: ghostOf(20) },
+    { name: 'Bo', kind: 'style', level: 'switchback', time: 22, ghost: { v: 9 } },
+  ] }));
+  const r = await createBoard(CFG, f).roomRuns('abcde');
+  assert.equal(r.ok, true); assert.equal(r.runs.length, 1); assert.equal(r.runs[0].name, 'Kai'); assert.equal(r.runs[0].ghost.n, 40);
+  const u = new URL(f.calls[0].url);
+  assert.equal(u.pathname, '/rest/v1/room_runs'); assert.equal(u.searchParams.get('room'), 'eq.ABCDE'); assert.equal(f.calls[0].opts.method || 'GET', 'GET');
+  assert.equal((await createBoard(CFG, f).roomRuns('nope!')).ok, false);
+});

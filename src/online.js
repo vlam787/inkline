@@ -6,6 +6,7 @@ import { PUZZLES } from './sim/puzzles.js';
 import { ARENAS } from './sim/survival.js';
 import { STORMS } from './sim/inkstorm.js';
 import { TRACKS } from './tracks.js';
+import { isCode } from './room/rules.js';
 
 const IDS = new Set(LEVELS.map(l => l.id));
 
@@ -127,6 +128,29 @@ export function createBoard(cfg, fetchImpl = (...a) => globalThis.fetch(...a)) {
         const res = await fetchImpl(`${url}/rest/v1/runs`, { method: 'POST', headers: { ...headers, Prefer: 'return=minimal' }, body: JSON.stringify(row) });
         return res.ok ? { ok: true } : { ok: false, reason: 'rejected' };
       } catch { return { ok: false, reason: 'offline' }; }
+    },
+    /** share one of a tournament player's two replays (kind 'fast' or 'style') with the room; sharing again is fine */
+    async shareRun({ room, name, kind, level, time, ghost }) {
+      if (!enabled) return { ok: false, reason: 'off' };
+      const n = cleanName(name), g = ghost && parseGhost(ghost);
+      if (!isCode(room) || !n || !['fast', 'style'].includes(kind) || !IDS_ALL.has(level) || !(time > 0 && time < 3600) || !g) return { ok: false, reason: 'invalid' };
+      const row = { room: room.toUpperCase(), name: n, kind, level, time: Math.round(time * 1000) / 1000, ghost: { v: g.v, time: g.time, f: g.f, hooks: g.hooks, ...(g.look ? { look: g.look } : {}) } };
+      try {
+        const res = await fetchImpl(`${url}/rest/v1/room_runs`, { method: 'POST', headers: { ...headers, Prefer: 'return=minimal' }, body: JSON.stringify(row) });
+        return res.ok || res.status === 409 ? { ok: true } : { ok: false, reason: 'rejected' };
+      } catch { return { ok: false, reason: 'offline' }; }
+    },
+    /** every replay shared in a room: { ok, runs: [{ name, kind, level, time, ghost }] } (malformed replays dropped) */
+    async roomRuns(room) {
+      if (!enabled || !isCode(room)) return { ok: false, runs: [] };
+      const q = new URLSearchParams({ select: 'name,kind,level,time,ghost', room: `eq.${room.toUpperCase()}`, limit: '40' });
+      try {
+        const res = await fetchImpl(`${url}/rest/v1/room_runs?${q}`, { headers });
+        if (!res.ok) return { ok: false, runs: [] };
+        const runs = [];
+        for (const r of (await res.json()) || []) { const g = parseGhost(r.ghost); if (g && typeof r.time === 'number') runs.push({ name: r.name, kind: r.kind, level: r.level, time: r.time, ghost: g }); }
+        return { ok: true, runs };
+      } catch { return { ok: false, runs: [] }; }
     },
     /** has this name posted any run before the time `iso`? { ok, yes } */
     async postedBefore(name, iso) {
