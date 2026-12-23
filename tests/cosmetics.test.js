@@ -22,10 +22,10 @@ test('a new player has nothing equipped; the loadout keeps what was equipped', (
   const s = mem();
   const L0 = loadCosmetics(s);
   assert.equal(L0.finish, null); assert.equal(L0.burst, null);
-  let L = equip(L0, 'goldleaf'); L = equip(L, 'cranes'); L = equip(L, 'm-mace');
+  let L = equip(L0, 'cranes'); L = equip(L, 'm-mace');
   saveCosmetics(L, s);
   const back = loadCosmetics(s);
-  assert.equal(back.finish, 'goldleaf'); assert.equal(back.burst, 'cranes'); assert.equal(back.mastery.mace, 'm-mace');
+  assert.equal(back.burst, 'cranes'); assert.equal(back.mastery.mace, 'm-mace');
   assert.equal(L0.finish, null, 'equip returns a new loadout');
 });
 
@@ -36,11 +36,36 @@ test('unknown items, or items in the wrong slot, are dropped on load', () => {
   s.setItem('inkline.cosmetics', '{broken'); assert.equal(loadCosmetics(s).trail, null);
 });
 
-test('clearing a slot, and a mastery look wins on its own weapon only', () => {
-  let L = equip(equip(loadCosmetics(mem()), 'chalk'), 'm-bat');
-  assert.equal(finishFor(L, 'bat'), 'm-bat'); assert.equal(finishFor(L, 'blade'), 'chalk');
-  L = equip(L, 'finish', null); L = equip(L, 'bat', null);
+test('clearing a slot, and a mastery look shows on its own weapon only', () => {
+  let L = equip(loadCosmetics(mem()), 'm-bat');
+  assert.equal(finishFor(L, 'bat'), 'm-bat'); assert.equal(finishFor(L, 'blade'), null);
+  L = equip(L, 'bat', null);
   assert.equal(finishFor(L, 'bat'), null); assert.equal(itemById('chalk').name, 'Chalk');
+});
+
+test('a Mastery and a weapon finish take each other off', () => {
+  let L = equip(loadCosmetics(mem()), 'chalk');
+  L = equip(L, 'm-mace'); assert.equal(L.finish, null); assert.deepEqual(L.mastery, { mace: 'm-mace' });
+  L = equip(L, 'goldleaf'); assert.equal(L.finish, 'goldleaf'); assert.deepEqual(L.mastery, {});
+});
+
+test('only one Mastery at a time, also from an older save that had several', async () => {
+  const { masteryWeapon } = await import('../src/cosmetics.js');
+  let L = equip(equip(loadCosmetics(mem()), 'm-mace'), 'm-bat');
+  assert.deepEqual(L.mastery, { bat: 'm-bat' }); assert.equal(masteryWeapon(L), 'bat');
+  const s = mem(); s.setItem('inkline.cosmetics', JSON.stringify({ mastery: { mace: 'm-mace', bat: 'm-bat' } }));
+  assert.equal(Object.keys(loadCosmetics(s).mastery).length, 1);
+  assert.equal(masteryWeapon(loadCosmetics(mem())), null);
+});
+
+test('changing a hand off the Mastery\'s weapon takes the Mastery off; holding it in both keeps it', async () => {
+  const { fitMastery } = await import('../src/cosmetics.js');
+  const L = equip(loadCosmetics(mem()), 'm-mace');
+  assert.equal(fitMastery(L, { L: 'mace', R: 'mace' }), L, 'unchanged');
+  assert.deepEqual(fitMastery(L, { L: 'mace', R: 'bat' }).mastery, {});
+  assert.deepEqual(fitMastery(L, { L: 'blade', R: 'mace' }).mastery, {});
+  const plain = equip(loadCosmetics(mem()), 'chalk');
+  assert.equal(fitMastery(plain, { L: 'bat', R: 'blade' }), plain);
 });
 
 import { MYTHIC, MYTHIC_CHANCE, rollMythicBonus, collection, loadOwned, saveOwned, ALL_IDS, worn } from '../src/cosmetics.js';

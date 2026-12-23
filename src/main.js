@@ -29,7 +29,7 @@ import { setAccent, loadAccent, onAccent, applyCss } from './accent.js';
 import { createAccentUI } from './view/accentui.js';
 import { createCustomUI } from './view/customui.js';
 import { masteryMoment } from './masteryplan.js';
-import { loadCosmetics, finishFor, worn, loadOwned, onlyWearable, itemById, lookOf, lookLoadout } from './cosmetics.js';
+import { loadCosmetics, saveCosmetics, finishFor, worn, loadOwned, onlyWearable, itemById, lookOf, lookLoadout, masteryWeapon, fitMastery } from './cosmetics.js';
 import { createItemFx } from './view/itemfx.js';
 import { LOOK, needsReload } from './theme.js';
 import { createCadenceRings, createCadenceHud, showCadenceList } from './view/cadenceview.js';
@@ -99,7 +99,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   let stepRun = 0, birdT = 3;
   const applyTheme = () => view.post.setTheme(themeId, { glow: settings.quality !== 'low' });
   const switchTheme = id => { if (needsReload(themeId, id)) { location.reload(); return; } themeId = id; applyTheme(); };
-  const customUI = createCustomUI({ storage, arms, onClose: () => hud.show('menu', true), onTheme: switchTheme });
+  const customUI = createCustomUI({ storage, arms, onClose: () => hud.show('menu', true), onTheme: switchTheme, onLooks: () => { cos = wearing(); applyCosmetics(); } });
 
   // ---------- jukebox: each stage's own track, or one track for every stage ----------
   let jukebox = loadJukebox(storage);
@@ -143,6 +143,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   const itemFx = createItemFx(view.scene, view.camera);
   // only what you own (from boxes) can be worn; tester mode (see tester.js) can wear everything
   const wearing = () => onlyWearable(loadCosmetics(storage), id => isTester() || loadOwned(storage).has(id));
+  { const L = loadCosmetics(storage), fit = fitMastery(L, { L: arms.weaponIn('L'), R: arms.weaponIn('R') }); if (fit !== L) saveCosmetics(fit, storage); }   // a Mastery worn without its weapon (an older save) comes off
   let cos = wearing(), finisherT = 0;
   let shown = cos;   // the loadout on screen: yours, or while watching a replay, its runner's (never mixed)
   const speedLines = createSpeedLines(document.getElementById('speedlines'));
@@ -203,7 +204,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   }
   const again = () => (world.cad ? playCadence(world.cad.C.track) : begin(world.index));
   // daily login rewards and the inventory (top right of the menu)
-  const walletUI = createWalletUI({ storage, audio, board: onlineBoard, onTheme: switchTheme, onEquip: () => { cos = wearing(); applyCosmetics(); } });
+  const walletUI = createWalletUI({ storage, audio, board: onlineBoard, onTheme: switchTheme, onEquip: () => { cos = wearing(); const mw = masteryWeapon(cos); if (mw) customUI.wield(mw); applyCosmetics(); } });   // a Mastery puts its weapon in both hands
   // point at any item in a menu for a card with a live preview of what it does
   createItemPreview({ storage });
   // the controls list on the menu shows your keys

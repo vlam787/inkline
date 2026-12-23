@@ -9,8 +9,9 @@ import { createWheel } from './wheel.js';
 import { repaintMaterials } from './accentpaint.js';
 import { tickInk } from './inkmat.js';
 import { THEMES, LOOK, saveTheme, themeUnlocked, ownedThemes, isTesterHost } from '../theme.js';
+import { loadCosmetics, saveCosmetics, fitMastery } from '../cosmetics.js';
 
-export function createCustomUI({ storage, arms, onClose, onTheme }) {
+export function createCustomUI({ storage, arms, onClose, onTheme, onLooks }) {
   const $ = id => document.getElementById(id);
   const box = $('custom'), loadout = loadLoadout(storage), colours = loadWeaponColours(storage);
   for (const s of ['L', 'R']) { arms.setWeapon(s, loadout[s]); arms.setColour(s, colours[s]); }
@@ -52,6 +53,15 @@ export function createCustomUI({ storage, arms, onClose, onTheme }) {
   // ---- the weapon buttons, a row for each hand ----
   function pick(s, id) {
     loadout[s] = id; saveLoadout(loadout, storage); arms.setWeapon(s, id); showInPreview(s); mark();
+    // a Mastery needs its weapon in both hands: changing either takes it off
+    const L = loadCosmetics(storage), fit = fitMastery(L, loadout);
+    if (fit !== L) { saveCosmetics(fit, storage); onLooks?.(); }
+  }
+  /** a Mastery was put on: its weapon in both hands */
+  function wield(w) {
+    if (loadout.L === w && loadout.R === w) return;
+    for (const s of ['L', 'R']) { loadout[s] = w; arms.setWeapon(s, w); showInPreview(s); }
+    saveLoadout(loadout, storage); mark();
   }
   function mark() {
     for (const b of box.querySelectorAll('button.wpn')) {
@@ -148,5 +158,5 @@ export function createCustomUI({ storage, arms, onClose, onTheme }) {
     showTab('weapons'); markTheme();   // a theme from a box since last time is unlocked now
   }
   function close() { box.classList.remove('show'); cancelAnimationFrame(raf); const b = back; back = null; (b || onClose)?.(); }
-  return { open, close, get isOpen() { return box.classList.contains('show'); }, get theme() { return theme; } };
+  return { open, close, wield, get isOpen() { return box.classList.contains('show'); }, get theme() { return theme; } };
 }

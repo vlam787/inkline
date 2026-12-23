@@ -110,7 +110,7 @@ export function loadCosmetics(storage) {
   if (!raw || typeof raw !== 'object') return L;
   for (const slot of Object.keys(SLOTS)) { const it = itemById(raw[slot]); if (it && it.slot === slot) L[slot] = it.id; }
   { const m = itemById(raw.mythic); if (m && m.slot === 'mythic') L.mythic = m.id; }
-  for (const [w, id] of Object.entries(raw.mastery || {})) { const m = itemById(id); if (m && m.slot === 'mastery' && m.weapon === w) L.mastery[w] = id; }
+  for (const [w, id] of Object.entries(raw.mastery || {})) { const m = itemById(id); if (m && m.slot === 'mastery' && m.weapon === w) { L.mastery = { [w]: id }; L.finish = null; break; } }   // one Mastery, no finish with it (older saves could hold several)
   return L;
 }
 export function saveCosmetics(L, storage) { try { storage?.setItem(KEY, JSON.stringify(L)); } catch { /* blocked */ } }
@@ -127,8 +127,17 @@ export function equip(L, idOrSlot, maybeNull) {
   // speed trail, title and every Mastery finish; any of those (but a title, which only replaces the Mythic's title) covers the Mythic
   if (it.slot === 'mythic') { for (const k of MYTHIC_COVERS) next[k] = null; next.mastery = {}; }
   else if (it.slot === 'mastery' || (MYTHIC_COVERS.includes(it.slot) && it.slot !== 'title')) next.mythic = null;
-  if (it.slot === 'mastery') next.mastery[it.weapon] = it.id; else next[it.slot] = it.id;
+  // a Mastery and a weapon finish take each other off, and only one Mastery is worn at a time
+  if (it.slot === 'mastery') { next.mastery = { [it.weapon]: it.id }; next.finish = null; }
+  else { if (it.slot === 'finish') next.mastery = {}; next[it.slot] = it.id; }
   return next;
+}
+/** the weapon of the Mastery worn, or null: wearing one puts that weapon in both hands */
+export const masteryWeapon = L => Object.keys(L?.mastery || {})[0] || null;
+/** the loadout with its Mastery taken off if a hand no longer holds that weapon (loadout {L, R} from weapons.js), else L itself */
+export function fitMastery(L, loadout) {
+  const w = masteryWeapon(L);
+  return w && (loadout.L !== w || loadout.R !== w) ? { ...L, mastery: {} } : L;
 }
 
 /** the finish a hand holding weapon shows: a Mythic wears over everything, then the weapon's mastery look, then the loadout's finish */
