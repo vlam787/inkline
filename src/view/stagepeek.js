@@ -4,11 +4,13 @@
 // where there is no WebGL, a flat tilted map stands in; each map is drawn once into its own offscreen
 // canvas and kept, so moving along the list is only a copy.
 import { stageMap, stageFacts } from '../stagemap.js';
+import { LEVELS } from '../sim/levels.js';
+import { PUZZLES } from '../sim/puzzles.js';
 
 const W = 300, GH = 190, H_MAX = 160, H_MIN = 96, LONG_PRESS = 420;
 const cache = new Map();   // `${theme}|${id}` -> canvas
 let box = null, view = null, gl = null, title = null, facts = null, shownFor = null, pressT = 0, pressed = null;
-let orbit = null, orbitLoad = null, current = null;
+let orbit = null, orbitLoad = null, current = null, owner = null, watch = 0;
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -85,13 +87,16 @@ export function showPeek(btn, level) {
   if (shownFor !== key) {
     view.width = img.width; view.height = img.height; view.style.width = `${W}px`; view.style.height = `${img.cssH}px`;
     view.getContext('2d').drawImage(img, 0, 0);
-    title.textContent = btn.querySelector('.n')?.textContent || level.name;
+    title.textContent = btn.querySelector('.n')?.textContent || btn.textContent.trim() || level.name;
     facts.textContent = stageFacts(level);
     shownFor = key;
   }
   box.classList.add('show');
   place(btn);
-  current = level;
+  current = level; owner = btn;
+  // the button can go without a pointerleave (the vote ends, the menu closes): put the peek away with it
+  clearInterval(watch);
+  watch = setInterval(() => { if (!owner || !owner.isConnected || !owner.getClientRects().length) hidePeek(); }, 250);
   startOrbit(level);
 }
 
@@ -108,12 +113,13 @@ function startOrbit(level) {
 
 export function hidePeek() {
   if (!box) return;
-  box.classList.remove('show'); current = null;
+  box.classList.remove('show'); current = null; owner = null; clearInterval(watch);
   if (orbit) orbit.stop();
 }
 
 /** give a level-select button its peek: mouse hover, keyboard focus, or a long press on touch */
 export function attachPeek(btn, level) {
+  btn.dataset.peek = '';
   btn.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') showPeek(btn, level); });
   btn.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hidePeek(); });
   btn.addEventListener('focus', () => { if (btn.matches(':focus-visible')) showPeek(btn, level); });
@@ -133,8 +139,14 @@ export function attachPeek(btn, level) {
   btn.addEventListener('contextmenu', e => { if (pressed === btn) e.preventDefault(); });
 }
 
+/** the same for a button that only knows its stage's id (the tournament's stage vote); unknown ids get no peek */
+export function attachPeekById(btn, id) {
+  const level = LEVELS.find(l => l.id === id) || PUZZLES.find(l => l.id === id);
+  if (level) attachPeek(btn, level);
+}
+
 // a touch anywhere else puts a long-press peek away; so does leaving the menu
 if (typeof document !== 'undefined') {
-  document.addEventListener('pointerdown', e => { if (box && box.classList.contains('show') && e.pointerType !== 'mouse' && !e.target.closest?.('.lv')) hidePeek(); }, true);
+  document.addEventListener('pointerdown', e => { if (box && box.classList.contains('show') && e.pointerType !== 'mouse' && !e.target.closest?.('[data-peek]')) hidePeek(); }, true);
   addEventListener('scroll', hidePeek, true);
 }

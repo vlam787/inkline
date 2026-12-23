@@ -5,6 +5,7 @@
 //   leave() (back to the menu), backToRace() (the results card again, after Keep racing).
 import { createLive, createLocalLive } from '../room/live.js';
 import { createMatch } from '../room/match.js';
+import { attachPeekById } from './stagepeek.js';
 import { makeCode, isCode, ROOM, RULES, randomStage, pickShared, clipCeilingMs } from '../room/rules.js';
 import { ROOM_MUSIC } from '../loops.js';
 import { cleanName } from '../online.js';
@@ -164,7 +165,7 @@ export function createRoomUI({ board, online, audio, music, stages, getName, set
       body.append(el('h2', '', 'Lobby'), el('p', 'note', 'Send your friends this code:'), big, el('div', 'rmPlayers'), el('div', 'rmHost'));
     } else if (p === 'vote') {
       const grid = el('div', 'rmStages');
-      for (const s of stages) { const b = btn(s.label, () => vote(s.id), 'rmStage'); b.dataset.id = s.id; grid.append(b); }
+      for (const s of stages) { const b = btn(s.label, () => vote(s.id), 'rmStage'); b.dataset.id = s.id; attachPeekById(b, s.id); grid.append(b); }   // hover or focus a stage to see it (stagepeek.js)
       body.append(el('div', 'rmTitle', null), grid, el('div', 'row', null), el('div', 'rmVoters'));
       body.querySelector('.rmTitle').append(el('h2', '', 'Vote for the stage'), el('span', 'rmClock', ''));
       const rnd = el('button', 'primary', 'Random'); rnd.type = 'button'; rnd.addEventListener('click', () => { audio.play('voteRandom'); vote(randomStage(ids), true); });
