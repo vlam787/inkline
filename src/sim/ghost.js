@@ -2,10 +2,10 @@
 // v3 samples are [elapsed, clock, x, y, z, yaw, flags, pitch] at GHOST_HZ (v2 had no pitch, v1 no yaw/flags either).
 // `elapsed` is real run time (for playback); `clock` is the timer you see (bonus kills take time off it).
 export const GHOST_HZ = 30;
-/** what the runner was doing; kill/bonus are "happened since the last sample" */
-export const GF = { ground: 1, dash: 2, lunge: 4, slam: 8, grapple: 16, kill: 32, bonus: 64, airJump: 128, hook: 256 };
+/** what the runner was doing; kill/bonus/gate are "happened since the last sample" (gate: the exit opened) */
+export const GF = { ground: 1, dash: 2, lunge: 4, slam: 8, grapple: 16, kill: 32, bonus: 64, airJump: 128, hook: 256, gate: 512 };
 const r2 = v => Math.round(v * 100) / 100;
-const STICKY = GF.kill | GF.bonus | GF.airJump | GF.hook;   // hook: "the hook caught since the last sample" (a quick tap fits between two)
+const STICKY = GF.kill | GF.bonus | GF.airJump | GF.hook | GF.gate;   // hook: "the hook caught since the last sample" (a quick tap fits between two)
 
 // hooks: where each grapple caught, [elapsed, x, y, z, ...], so a replay can draw the rope
 export function createRecorder() { return { f: [], next: 0, pend: 0, hooks: [] }; }

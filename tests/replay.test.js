@@ -178,3 +178,17 @@ test('a replay looks exactly where the runner looked: up, down and round, from t
   assert.equal(old.stride, 7); const r2 = createReplay(old); let o; for (let t = 0; t < 0.5; t += 1 / 60) o = stepReplay(r2, 1 / 60);
   assert.ok(Math.abs(o.pitch) < 0.2);
 });
+
+test('a replay opens the exit when the run did: its record first, else when the runner reaches it', async () => {
+  const { replayGate } = await import('../src/sim/replay.js');
+  const gate = { min: [-1.5, 0, -40.6], max: [1.5, 3.5, -39.4] };
+  assert.equal(replayGate(['kill', 'gateOpen'], { x: 0, y: 1, z: 0 }, gate), true, 'the recorded moment');
+  assert.equal(replayGate(['kill'], { x: 0, y: 1, z: 0 }, gate), false);
+  assert.equal(replayGate([], { x: 0, y: 1, z: -40 }, gate), true, 'an older replay: the runner is at the exit, so it was open');
+  // the recorded flag comes out of stepReplay as an event
+  const rec = createRecorder();
+  for (let k = 0; k <= 30; k++) recordGhost(rec, k / 30, k / 30, { x: 0, y: 0.9, z: -k }, 0, GF.ground | (k === 15 ? GF.gate : 0));
+  const rp = createReplay(finishGhost(rec, 1));
+  const evs = []; for (let i = 0; i < 70; i++) evs.push(...stepReplay(rp, 1 / 60).events);
+  assert.equal(evs.filter(e => e === 'gateOpen').length, 1);
+});

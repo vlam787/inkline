@@ -78,3 +78,13 @@ export function pickShared(runs, lock) {
 
 /** the longest a clip can hold the show (its length plus a moment), so a hidden or frozen screen can't stall it */
 export const clipCeilingMs = secs => Math.max(0, secs) * 1000 + 1500;
+
+/** every stage and puzzle anyone may vote for, labelled the way the menu numbers them: tutorials T1, T2…,
+ *  stages 1, 2…, the race by its name, practice puzzles Pr1…, puzzles P1… */
+export function roomStages(levels, puzzles) {
+  let t = 0, s = 0, pr = 0, p = 0;
+  return [
+    ...levels.map(l => ({ id: l.id, label: l.tutorial ? `T${++t} · ${l.name}` : l.race ? l.name : `${++s} · ${l.name}` })),
+    ...puzzles.map(q => ({ id: q.id, label: q.puzzle?.practice ? `Pr${++pr} · ${q.name}` : `P${++p} · ${q.name}` })),
+  ];
+}

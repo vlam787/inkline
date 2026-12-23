@@ -204,3 +204,15 @@ test('a deflected shot that kills its shooter counts as a kill: Ink back, and th
   assert.equal(w.player.ink, 1);
   assert.equal(w.gateOpen, true);
 });
+
+test('the moment the exit opens is written into the run, so a replay can open it at the same moment', async () => {
+  const { GF } = await import('../src/sim/ghost.js');
+  const w = createWorld(level());
+  steps(w, 0.2, inp({ move: { x: 1, z: 0 } }));
+  for (const e of w.enemies) e.alive = false;
+  steps(w, 0.1);
+  const f = w.rec.f, n = f.length / 8, flagged = [];
+  for (let i = 0; i < n; i++) if (f[i * 8 + 6] & GF.gate) flagged.push(i);
+  assert.equal(flagged.length, 1, 'once');
+  assert.ok(f[flagged[0] * 8] >= 0.19, 'after the enemies died, not before');
+});

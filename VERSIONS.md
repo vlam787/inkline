@@ -113,3 +113,4 @@ and `git checkout main` to come back to the latest.
 | v4.63 | Replays and ghosts show what their runner wore (weapon finishes, kill bursts, trail, gate), never your own look |
 | v4.64 | Stage peek: hover or keyboard-focus a stage or puzzle in the level select (long-press on touch) to see a small 3D model of it that opens on the overview and circles the whole stage, with its enemies, hook points and Ink |
 | v4.65 | Tournament is a tab next to Stages and Puzzle; the game now checks for fresh files after every update, so the tester link and new versions work straight away |
+| v4.66 | Replays open the exit when the run did (older replays: as the runner reaches it); the tournament vote numbers stages like the menu and includes practice puzzles and One Line |

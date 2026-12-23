@@ -77,3 +77,11 @@ test('a clip has a wall-clock ceiling, so a hidden or frozen screen cannot hold 
   const { clipCeilingMs } = await import('../src/room/rules.js');
   assert.equal(clipCeilingMs(10), 11500); assert.equal(clipCeilingMs(0), 1500);
 });
+
+test('the vote lists every stage and puzzle, numbered as the menu numbers them', async () => {
+  const { roomStages } = await import('../src/room/rules.js');
+  const levels = [{ id: 'a', name: 'A', tutorial: true }, { id: 'b', name: 'B', tutorial: true }, { id: 'c', name: 'C' }, { id: 'd', name: 'D' }, { id: 'r', name: 'R', race: true }];
+  const puzzles = [{ id: 'p0', name: 'Q', puzzle: { practice: true } }, { id: 'p1', name: 'X', puzzle: {} }, { id: 'p2', name: 'Y', puzzle: {} }];
+  assert.deepEqual(roomStages(levels, puzzles).map(s => s.label), ['T1 · A', 'T2 · B', '1 · C', '2 · D', 'R', 'Pr1 · Q', 'P1 · X', 'P2 · Y']);
+  assert.deepEqual(roomStages(levels, puzzles).map(s => s.id), ['a', 'b', 'c', 'd', 'r', 'p0', 'p1', 'p2']);
+});

@@ -24,6 +24,7 @@ import { loadBinds, saveBinds, bindLabel } from './keybinds.js';
 import { TRACKS, trackById, resolveTrack, loadJukebox, saveJukebox } from './tracks.js';
 import { modeTrack, SURVIVAL_LATE, ROOM_MUSIC } from './loops.js';
 import { createRoomUI } from './view/roomui.js';
+import { roomStages } from './room/rules.js';
 import { setAccent, loadAccent, onAccent, applyCss } from './accent.js';
 import { createAccentUI } from './view/accentui.js';
 import { createCustomUI } from './view/customui.js';
@@ -37,7 +38,7 @@ import { createItemPreview } from './view/itempreview.js';
 import { createModeTabs } from './view/modeui.js';
 import { shownBoards } from './modes.js';
 import { movesetOf } from './movesets.js';
-import { createReplay, stepReplay, enemyCutAt, ghostEndTime, REPLAY_SPEEDS } from './sim/replay.js';
+import { createReplay, stepReplay, enemyCutAt, ghostEndTime, replayGate, REPLAY_SPEEDS } from './sim/replay.js';
 import { GF, loadGhost } from './sim/ghost.js';
 import { repaintMaterials } from './view/accentpaint.js';
 import { loadSettings, saveSettings, aimFor, mutedWhenAway } from './settings.js';
@@ -252,9 +253,14 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
           const e = enemyCutAt(world.enemies, b.pos);
           if (e) { e.alive = false; safely(handle, { type: 'kill', enemy: e, via: 'lunge' }); }
           if (!world.gateOpen && world.enemies.every(x => !x.alive || x.bonus)) { world.gateOpen = true; safely(handle, { type: 'gateOpen' }); }
-        } else if (ev === 'grapple' || ev === 'bonus') audio.play(ev);
+        } else if (ev === 'gateOpen') { /* below */ } else if (ev === 'grapple' || ev === 'bonus') audio.play(ev);
         else safely(handle, { type: ev });
       } catch { /* a replayed event the effects could not draw: skip it */ }
+    }
+    // the exit opens when the run's did (any enemy the kills above missed was down by then: take it away too)
+    if (!world.gateOpen && replayGate(r.events, b.pos, world.level.gate)) {
+      for (const e of world.enemies) if (e.alive && !e.bonus) e.alive = false;
+      world.gateOpen = true; safely(handle, { type: 'gateOpen' });
     }
     const end = ghostEndTime(replay.g);
     $('rpTime').textContent = `${fmt(world.time)} / ${fmt(replay.g.time || end)}`;
@@ -274,7 +280,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   });
   // ---------- tournament rooms (view/roomui.js): the game starts their race, stops it, and plays their clips ----------
   let roomClip = false, hurryShown = false;
-  const ROOM_STAGES = [...LEVELS.filter(l => l.medals && !l.race).map(l => ({ id: l.id, label: l.name })), ...PUZZLES.map((p, i) => ({ id: p.id, label: `${puzzleLabel(PUZZLES, i)} · ${p.name}`, practice: !!p.puzzle.practice })).filter(p => !p.practice)];   // practice puzzles are tutorials: not in the vote
+  const ROOM_STAGES = roomStages(LEVELS, PUZZLES);   // every stage and puzzle, tutorials and practice included
   function roomStop() {
     clearTimeout(finisherT); itemFx.stopFinisher(); hideFinisherBanner();
     hud.show('results', false); hud.show('pause', false); hidePuzzleIntro();

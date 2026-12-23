@@ -86,7 +86,7 @@ function guessPitch(rp, s, vel) {
 
 /**
  * Advance by dt (scaled by rp.speed). Returns { x, y, z, yaw, pitch, vel, flags, events, done }.
- * events: 'strike' | 'kill' | 'bonus' | 'dash' | 'slam' | 'grapple' | 'jump' | 'airJump' | 'land'
+ * events: 'strike' | 'kill' | 'bonus' | 'gateOpen' | 'dash' | 'slam' | 'grapple' | 'jump' | 'airJump' | 'land'
  */
 export function stepReplay(rp, dt) {
   const g = rp.g, step = dt * rp.speed, events = [];
@@ -99,6 +99,7 @@ export function stepReplay(rp, dt) {
     if (rose(GF.lunge)) events.push('strike');
     if (f & GF.kill) events.push('kill');
     if (f & GF.bonus) events.push('bonus');
+    if (f & GF.gate) events.push('gateOpen');
     if (rose(GF.dash)) events.push('dash');
     if (rose(GF.slam)) events.push('slam');
     if (rose(GF.grapple) || (f & GF.hook)) {
@@ -123,6 +124,16 @@ export function stepReplay(rp, dt) {
 }
 
 export const ghostEndTime = g => g.f[(g.n - 1) * g.stride];
+
+/** should a replay open the exit now: the run recorded the moment it opened, or (an older replay, which didn't
+ *  record it) the runner has reached the exit, which must have been open for the run to finish. Replayed kills
+ *  alone can't tell: a sample keeps one kill however many happened, and a far kill (a deflected shot) has no enemy near. */
+export function replayGate(events, pos, gate) {
+  if (events.includes('gateOpen')) return true;
+  const H = TUNE.bodyHalf;
+  return !!gate && pos.x + H.x > gate.min[0] && pos.x - H.x < gate.max[0] && pos.y + H.y > gate.min[1] &&
+    pos.y - H.y < gate.max[1] && pos.z + H.z > gate.min[2] && pos.z - H.z < gate.max[2];
+}
 
 /** The enemy a replayed kill cuts: the nearest one still alive within reach of the ghost, or null. */
 export function enemyCutAt(enemies, pos, reach = 9) {

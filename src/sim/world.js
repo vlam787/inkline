@@ -165,7 +165,7 @@ export function stepWorld(world, input, frameDt) {
     else if (hz.hit) die(world, hz.hit, evs);
     else if (pos.y < world.level.killY) die(world, 'fall', evs);
     if (world.state === 'running' && !world.surv && !world.storm && !world.cad) {
-      if (!world.gateOpen && world.enemies.every(e => !e.alive || e.bonus)) { world.gateOpen = true; evs.push({ type: 'gateOpen' }); }
+      if (!world.gateOpen && world.enemies.every(e => !e.alive || e.bonus)) { world.gateOpen = true; world.rec.pend |= GF.gate; evs.push({ type: 'gateOpen' }); }   // pend: written with the next sample, so a replay opens it then
       if (world.gateOpen && inGate(pos, world.level.gate)) {
         const medal = medalFor(world.time, world.level.medals), prev = world.best ? world.best.time : null;   // prev: the best before this run (coins for a new best)
         const improved = saveBest(world.level.id, world.time, medal, world.storage);
