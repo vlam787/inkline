@@ -185,3 +185,15 @@ test('if two players both think they are host, they settle on the same one', () 
   for (const [ev, d] of sb) a.apply(ev, d, 'b');
   assert.equal(a.hostKey(), b.hostKey()); assert.ok(a.isHost() !== b.isHost());
 });
+
+test('when the tournament ends, everyone is given the next room to move to together, after a short pause', async () => {
+  const { isCode } = await import('../src/room/rules.js');
+  const r = room(['a', 'b', 'c']); toRace(r);
+  for (const [k, t] of [['a', 10], ['b', 11], ['c', 12]]) r.act(k, 'lock', { fast: t, styleTime: t });
+  while (r.phase('a') !== 'styleVote') r.act('a', 'next');
+  r.act('a', 'styleVote', { for: 'b' }); r.act('b', 'styleVote', { for: 'c' }); r.act('c', 'styleVote', { for: 'a' }); r.act('a', 'next');
+  assert.equal(r.phase('b'), 'done');
+  const n = r.M.b.state.next;
+  assert.ok(n && isCode(n.code)); assert.equal(n.at, r.clock.t + ROOM.backMs); assert.equal(r.M.c.state.next.code, n.code);
+  assert.equal(r.M.b.state.next.raceMins, r.M.b.state.raceMins, 'the race length carries over');
+});

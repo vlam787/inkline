@@ -6,7 +6,7 @@ export const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const makeCode = (rng = Math.random) => Array.from({ length: 5 }, () => CODE_CHARS[Math.min(CODE_CHARS.length - 1, Math.floor(rng() * CODE_CHARS.length))]).join('');
 export const isCode = s => typeof s === 'string' && s.length === 5 && [...s.toUpperCase()].every(c => CODE_CHARS.includes(c));
 
-export const ROOM = { max: 8, raceMins: [5, 10, 15], raceDefault: 10, voteMs: 30000, styleVoteMs: 30000, rulesMs: 5000, finishUpMs: 300000, clipWaitMs: 8000 };
+export const ROOM = { max: 8, raceMins: [5, 10, 15], raceDefault: 10, voteMs: 30000, styleVoteMs: 30000, rulesMs: 5000, finishUpMs: 300000, clipWaitMs: 8000, backMs: 12000 };   // backMs: the pause on 'done' before everyone moves to the next room
 /** the two rules shown before the race */
 export const RULES = ['Your fastest time is submitted automatically', 'Try to make a stylish, creative run'];
 

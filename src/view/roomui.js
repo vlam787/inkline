@@ -1,7 +1,7 @@
 // Tournament rooms on screen: making or joining a room, the lobby, the stage vote, the reel, the rules card, the
 // race's lock-in, and the show at the end (podium, replays, style vote). The room's state lives in match.js; this
 // file draws it and sends what the player does. The game itself is reached only through `hooks`:
-//   raceStart(stageId, endsAt), raceEnd(), playClip(stageId, ghost, label), clipLeft() -> seconds to its end | null, stopClip(),
+//   raceStart(stageId, endsAt), raceEnd(), watchOwn(stageId, ghost, label) (one of your runs, from Lock in), playClip(stageId, ghost, label), clipLeft() -> seconds to its end | null, stopClip(),
 //   leave() (back to the menu), backToRace() (the results card again, after Keep racing).
 import { createLive, createLocalLive } from '../room/live.js';
 import { createMatch } from '../room/match.js';
@@ -13,7 +13,8 @@ import { parseGhost } from '../sim/ghost.js';
 import { createReelView } from './reelview.js';
 
 const REEL_MS = 7500, QUICK_MS = 1500;   // match.js's reel phase lengths: a screen that arrives late catches up
-const CARD_MS = 1600, COUNT_MS = 3000, PODIUM_MS = 7000, CONGRATS_MS = 7000, RESULTS_MS = 9000;
+// PODIUM_MS: the results for STANDINGS_MS, then (when there are replays) the 'time to see the races' countdown
+const STANDINGS_MS = 7000, CARD_MS = 1600, COUNT_MS = 3000, PODIUM_MS = 10000, CONGRATS_MS = 7000, RESULTS_MS = 9000;
 const fmt = t => (t == null ? '—' : `${Math.floor(t / 60) ? `${Math.floor(t / 60)}:${String((t % 60).toFixed(3)).padStart(6, '0')}` : t.toFixed(3)}`);
 const clock = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const PLACE = ['1st', '2nd', '3rd'];
@@ -47,7 +48,7 @@ export function createRoomUI({ board, online, audio, music, stages, getName, set
   function show(on) { overlay.classList.toggle('show', on); }
 
   // ---------- joining and leaving ----------
-  async function connect(roomCode, creating) {
+  async function connect(roomCode, creating, { moving = false, raceMins = null } = {}) {
     myName = cleanName(getName());
     if (!myName) { error = 'Pick a name first.'; renderStart(); return; }
     if (!local && !(online?.supabaseUrl && online?.supabaseKey)) { error = 'Rooms need the online leaderboard, which is off.'; renderStart(); return; }
@@ -64,7 +65,8 @@ export function createRoomUI({ board, online, audio, music, stages, getName, set
     if (!joining) return;   // left while joining
     joining = false;
     if (!r.ok) { error = r.reason === 'refused' ? 'The room server refused the connection.' : 'Could not reach the room server.'; leave(false); return; }
-    if (!creating) noRoomT = setTimeout(() => { if (ch && match && match.online.length <= 1 && S().phase === 'lobby' && !S().roster.length) { error = `No room with the code ${code}.`; leave(false); } }, 3000);
+    if (raceMins) carryMins = raceMins;
+    if (!creating && !moving) noRoomT = setTimeout(() => { if (ch && match && match.online.length <= 1 && S().phase === 'lobby' && !S().roster.length) { error = `No room with the code ${code}.`; leave(false); } }, 3000);
     music.setTrack(ROOM_MUSIC.lobby, true); music.setMode('play');
     clearInterval(timer); timer = setInterval(frame, 200);
     refresh();
@@ -95,6 +97,15 @@ export function createRoomUI({ board, online, audio, music, stages, getName, set
     if (r.ok) retries = 0; else reconnect();
   }
 
+  /** the round is over: everyone moves to the next room the host named, the old host making it, with the same race length */
+  let carryMins = null;
+  function moveOn() {
+    const n = match && S().next; if (!n) return;
+    const wasHost = match.isHost();
+    leave(null);   // quietly: no menu, no start screen
+    connect(n.code, wasHost, { moving: true, raceMins: n.raceMins });
+  }
+
   function leave(toMenu = true) {
     clearInterval(timer); timer = 0; clearTimeout(noRoomT);
     if (match && !shared && runs.length && ['race', 'podium'].includes(S().phase)) shareMine(pickShared(runs, S().locks?.[me]));   // your runs still count
@@ -104,6 +115,7 @@ export function createRoomUI({ board, online, audio, music, stages, getName, set
     reel.stop();
     try { ch?.leave(); } catch { /* gone */ }
     ch = null; live = null; match = null; code = null; step = null; stepKey = null;
+    if (toMenu === null) return;   // moving to the next room
     if (toMenu && !error) { show(false); hooks.leave(); return; }
     renderStart();
   }
@@ -119,6 +131,8 @@ export function createRoomUI({ board, online, audio, music, stages, getName, set
     if (!match) return;
     const st = S(), p = st.phase;
     if (st.dupName) { error = 'That name is already in this room.'; leave(false); return; }
+    if (carryMins && p === 'lobby' && match.isHost()) { if (st.raceMins !== carryMins) send(match.act('settings', { raceMins: carryMins })); carryMins = null; }
+    else if (carryMins && p === 'lobby' && match.hostKey() && !match.isHost()) carryMins = null;   // someone else hosts: theirs stands
     if (p !== shown) { const was = shown; shown = p; enter(p, was); }
     update(st);
   }
@@ -210,7 +224,8 @@ export function createRoomUI({ board, online, audio, music, stages, getName, set
       body.append(el('h2', '', 'Most stylish run'), el('p', 'rmWin', who.length ? (who.length === 1 ? `Congratulations, ${who[0]}!` : `A tie! Congratulations, ${who.join(' and ')}!`) : 'No votes this time.'), list);
       step = { key: 'styleResults', t0: Date.now() };
     } else if (p === 'done') {
-      body.append(el('h2', '', 'That\'s the tournament!'), el('p', 'note', 'Thanks for playing. Leave to go back to the menu, or make a new room.'));
+      body.append(el('h2', '', 'That\'s the tournament!'), el('p', 'note', 'Back to the lobby for another round in'), el('div', 'rmCount rmBack', ''),
+        btn('Back to the lobby now', () => moveOn(), 'primary'), el('p', 'note', 'Or press Leave to go to the main menu.'));
     }
     // clips and style: each step is a card, a countdown and the replay
     if (p === 'clips' || p === 'style') { stepKey = null; body.append(el('div', 'rmClip')); }
@@ -245,12 +260,25 @@ export function createRoomUI({ board, online, audio, music, stages, getName, set
     } else if (p === 'styleVote') {
       for (const b of card.querySelectorAll('.rmStage')) b.classList.toggle('on', st.styleVotes[me] === b.dataset.id);
       const v = card.querySelector('.rmVoters'); if (v) v.replaceChildren(...st.roster.filter(k => match.online.some(o => o.key === k)).map(k => el('span', st.styleVotes[k] ? 'yes' : '', `${nameOf(k)} ${st.styleVotes[k] ? '✓' : '…'}`)));
+    } else if (p === 'podium' && step?.key === 'podium' && st.clips.length) {
+      // after the results: a countdown into the replays
+      const since = Date.now() - step.t0;
+      if (since >= STANDINGS_MS) {
+        let c = card.querySelector('.rmSeeCount');
+        if (!c) { const b = card.querySelector('.rmBody'); c = el('div', 'rmCount rmSeeCount', ''); b.replaceChildren(el('h2', 'rmSee', 'Time to see the races!'), c); }
+        const n = Math.max(1, Math.ceil((PODIUM_MS - since) / 1000));
+        if (c.textContent !== String(n)) { c.textContent = String(n); audio.play('countBeep'); }
+      }
     } else if (p === 'clips' || p === 'style') {
       showStep(st);
+    } else if (p === 'done' && st.next) {
+      const n = Math.max(0, Math.ceil((st.next.at - Date.now()) / 1000)), c = card.querySelector('.rmBack');
+      if (c && c.textContent !== String(n)) c.textContent = String(n);
+      if (n <= 0) { moveOn(); return; }
     }
     // the host moves the show on when a screen has had its time
     if (match.isHost() && step && !step.playing) {
-      const wait = { podium: PODIUM_MS, congrats: CONGRATS_MS, styleResults: RESULTS_MS }[step.key];
+      const wait = { podium: st.clips.length ? PODIUM_MS : STANDINGS_MS, congrats: CONGRATS_MS, styleResults: RESULTS_MS }[step.key];
       if (wait && Date.now() - step.t0 >= wait) { step = null; send(match.act('next')); }
     }
   }
@@ -284,9 +312,13 @@ export function createRoomUI({ board, online, audio, music, stages, getName, set
     lockOpen = true; show(true);
     const head = el('div', 'rmHead'); head.append(el('span', 'rmCode', `Room ${code}`), el('span', 'rmClock', ''));
     const list = el('div', 'rmRuns'), f = fastest();
-    runs.forEach((r, i) => { const b = btn(`Run ${i + 1} · ${fmt(r.time)}${r === f ? ' · fastest' : ''}`, () => lockIn(i), 'rmRun'); list.append(b); });
+    runs.forEach((r, i) => {
+      const row = el('div', 'rmRunRow'), b = btn(`Run ${i + 1} · ${fmt(r.time)}${r === f ? ' · fastest' : ''}`, () => lockIn(i), 'rmRun');
+      const w = btn('Watch', () => { lockOpen = false; show(false); hooks.watchOwn?.(S().stage, r.ghost, `Run ${i + 1} · ${fmt(r.time)}`); }, 'small rmWatch', true);
+      row.append(b, w); list.append(row);
+    });
     const back = btn('Keep racing', () => { lockOpen = false; show(false); hooks.backToRace?.(); }, '', true);
-    card.replaceChildren(head, el('h2', '', 'Lock in'), el('p', 'note', `Your fastest, ${fmt(f.time)}, is your time. Pick the run you want everyone to see as your style run. You can't race again after locking in.`), list, el('div', 'row', null));
+    card.replaceChildren(head, el('h2', '', 'Lock in'), el('p', 'note', `Your fastest, ${fmt(f.time)}, is your time. Pick the run you want everyone to see as your style run (Watch shows it first). You can't race again after locking in.`), list, el('div', 'row', null));
     card.querySelector('.row').append(back);
   }
   async function lockIn(i) {

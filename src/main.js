@@ -235,6 +235,7 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   function restartReplay() { if (!replay) return; const r = replay; watch(world.index, r.g, r.label); replayFrom = r.from; replay.from = r.from; }
   function exitReplay() {
     if (mode !== 'replay') return;
+    if (roomPreview) { endPreview(); load(world.index); mode = 'results'; roomUI.openLock(); return; }   // back to choosing, not the menu
     rpBar.classList.remove('show'); replay = null;
     applyCosmetics();   // back to your own trail
     load(world.index);
@@ -279,9 +280,11 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
     else if (e.code === 'KeyR') restartReplay();
   });
   // ---------- tournament rooms (view/roomui.js): the game starts their race, stops it, and plays their clips ----------
-  let roomClip = false, hurryShown = false;
+  let roomClip = false, hurryShown = false, roomPreview = false;   // roomPreview: watching one of your own runs from Lock in, mid-race
   const ROOM_STAGES = roomStages(LEVELS, PUZZLES);   // every stage and puzzle, tutorials and practice included
+  function endPreview() { roomPreview = false; rpBar.classList.remove('show'); replay = null; applyCosmetics(); }
   function roomStop() {
+    if (roomPreview) endPreview();
     clearTimeout(finisherT); itemFx.stopFinisher(); hideFinisherBanner();
     hud.show('results', false); hud.show('pause', false); hidePuzzleIntro();
     if (world) setPaused(world, true);
@@ -300,7 +303,13 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
       raceEnd() { document.body.classList.remove('inRoomRace'); $('roomHurry').classList.remove('on'); ghostless = null; roomStop(); },
       playClip(stageId, ghost, label) {
         const i = ALL.findIndex(l => l.id === stageId); if (i < 0) return;
+        if (roomPreview) endPreview();
         roomClip = true; rpBar.classList.add('roomClip'); hud.show('menu', false);
+        watch(i, ghost, label);
+      },
+      watchOwn(stageId, ghost, label) {   // one of your runs, from Lock in: the replay bar's Back returns to Lock in
+        const i = ALL.findIndex(l => l.id === stageId); if (i < 0) return;
+        roomPreview = true; hud.show('results', false);
         watch(i, ghost, label);
       },
       clipLeft: () => (mode === 'replay' && replay ? ghostEndTime(replay.g) - replay.t : null),   // seconds to the replay's last frame

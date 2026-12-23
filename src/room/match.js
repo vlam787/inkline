@@ -9,12 +9,12 @@
 // Phases: lobby -> vote -> reel -> rules -> race -> podium -> clips (top 3, 3rd to 1st) -> congrats -> style
 // (every style pick) -> styleVote -> styleResults -> done. A player who isn't in the room's roster sees 'full'
 // (more than 8 in the lobby) or 'closed' (joined after the stage was locked).
-import { ROOM, buildReel, podium, styleWinners, randomStage } from './rules.js';
+import { ROOM, makeCode, buildReel, podium, styleWinners, randomStage } from './rules.js';
 
 const SNAP_EVERY = 3000, REEL_MS = 7500, QUICK_MS = 1500, WAIT_MS = 4000;   // WAIT_MS: how long a newcomer waits for the host's copy
 const OPEN = new Set(['lobby', 'vote']);
 const blank = () => ({ seq: 0, host: null, phase: 'lobby', raceMins: ROOM.raceDefault, roster: [], names: {}, votes: {}, reel: null, stage: null, endsAt: null,
-  bests: {}, locks: {}, standings: null, clips: [], styles: [], i: 0, styleVotes: {}, styleResult: null });
+  bests: {}, locks: {}, standings: null, clips: [], styles: [], i: 0, styleVotes: {}, styleResult: null, next: null });
 const copy = o => JSON.parse(JSON.stringify(o));
 
 /** me: my presence key; stages: the stage ids anyone may vote for; creator: I made this room (so, alone, I am its host at once) */
@@ -55,13 +55,15 @@ export function createMatch({ me, now = Date.now, rng = Math.random, stages = []
     return false;
   }
 
+  // the end: a new room for the next round (a room's shared replays are one round's), which everyone moves to together
+  function done() { S.phase = 'done'; S.endsAt = null; S.next = { code: makeCode(rng), at: now() + ROOM.backMs, raceMins: S.raceMins }; }
   function next() {
     const p = S.phase;
-    if (p === 'podium') { if (S.clips.length) { S.phase = 'clips'; S.i = 0; } else S.phase = 'done'; return true; }
+    if (p === 'podium') { if (S.clips.length) { S.phase = 'clips'; S.i = 0; } else done(); return true; }
     if (p === 'clips') { if (S.i + 1 < S.clips.length) S.i++; else { S.phase = 'congrats'; S.i = 0; } return true; }
-    if (p === 'congrats') { if (S.styles.length) { S.phase = 'style'; S.i = 0; } else S.phase = 'done'; return true; }
+    if (p === 'congrats') { if (S.styles.length) { S.phase = 'style'; S.i = 0; } else done(); return true; }
     if (p === 'style') { if (S.i + 1 < S.styles.length) S.i++; else { S.phase = 'styleVote'; S.i = 0; S.endsAt = now() + ROOM.styleVoteMs; } return true; }
-    if (p === 'styleResults') { S.phase = 'done'; return true; }
+    if (p === 'styleResults') { done(); return true; }
     return false;
   }
 
