@@ -68,46 +68,46 @@ test('reel, then rules, then the race with its clock', () => {
   r.after(ROOM.rulesMs + 1); assert.equal(r.phase('b'), 'race'); assert.equal(r.M.b.state.endsAt, r.clock.t + 5 * 60000);
 });
 
-test('the race ends when everyone has locked in; standings and the show order follow', () => {
+// the clock runs out, then the 30 s to pick a run
+const raceOver = r => { r.after(ROOM.raceDefault * 60000 + 1); r.after(ROOM.pickMs + 1); };
+
+test('locking in never ends the race early: the clock always runs out', () => {
   const r = room(['a', 'b', 'c']); toRace(r);
-  r.act('a', 'run', { time: 12 }); r.act('b', 'run', { time: 9 }); r.act('c', 'run', { time: 10 });
-  r.act('a', 'lock', { fast: 12, styleTime: 12 }); r.act('b', 'lock', { fast: 9, styleTime: 14 }); assert.equal(r.phase('a'), 'race');
-  r.act('c', 'lock', { fast: 10, styleTime: 10 });
-  assert.equal(r.phase('a'), 'podium');
-  assert.deepEqual(r.M.a.state.standings.map(s => [s.key, s.place]), [['b', 1], ['c', 2], ['a', 3]]);
-  assert.deepEqual(r.M.a.state.clips, ['a', 'c', 'b'], '3rd, 2nd, 1st');
-  assert.deepEqual(r.M.a.state.styles, ['a', 'b', 'c'], 'join order');
+  for (const [k, t] of [['a', 12], ['b', 9], ['c', 10]]) { r.act(k, 'run', { time: t }); r.act(k, 'lock', { time: t }); }
+  assert.equal(r.phase('a'), 'race', 'everyone locked in, still racing');
+  r.after(ROOM.raceDefault * 60000 - 1000); assert.equal(r.phase('a'), 'race');
+  r.after(1001); assert.equal(r.phase('a'), 'see', 'time up; everyone had already picked, so no pick time');
 });
 
-test('the race ends at its clock: finished players are locked in with their fastest as style, the rest DNF', () => {
+test('the run each player picked is their place; nothing is shown until a countdown, then 3rd, 2nd and 1st', () => {
   const r = room(['a', 'b', 'c']); toRace(r);
-  r.act('a', 'run', { time: 12 }); r.act('a', 'run', { time: 11 }); r.act('b', 'lock', { fast: 9, styleTime: 9.5 });
+  r.act('a', 'run', { time: 8 }); r.act('a', 'run', { time: 12 }); r.act('a', 'lock', { time: 12 });   // picked a slower favourite
+  r.act('b', 'lock', { time: 9 }); r.act('c', 'lock', { time: 10 });
+  r.act('a', 'lock', { time: 8 }); assert.equal(r.M.b.state.locks.a.time, 12, 'a lock-in is final');
   r.after(ROOM.raceDefault * 60000 + 1);
-  assert.equal(r.phase('c'), 'podium');
-  const s = r.M.c.state;
-  assert.deepEqual(s.locks.a, { fast: 11, styleTime: 11, auto: true });
-  assert.deepEqual(s.standings.map(x => [x.key, x.dnf]), [['b', false], ['a', false], ['c', true]]);
-  assert.deepEqual(s.clips, ['a', 'b']); assert.deepEqual(s.styles, ['a', 'b']);
+  const s = r.M.b.state;
+  assert.equal(s.phase, 'see'); assert.equal(s.endsAt, r.clock.t + ROOM.seeMs);
+  assert.deepEqual(s.standings.map(x => [x.key, x.place]), [['b', 1], ['c', 2], ['a', 3]]);
+  assert.deepEqual(s.clips, ['a', 'c', 'b'], '3rd, 2nd, 1st');
+  r.after(ROOM.seeMs + 1); assert.equal(r.phase('c'), 'clips'); assert.equal(r.M.c.state.i, 0);
 });
 
-test('the show steps on only when the host says so: clips, congrats, style clips, style vote', () => {
-  const r = room(['a', 'b']); toRace(r);
-  r.act('a', 'lock', { fast: 10, styleTime: 10 }); r.act('b', 'lock', { fast: 9, styleTime: 13 });
-  r.act('b', 'next'); assert.equal(r.phase('a'), 'podium', 'only the host moves the show');
-  const seen = []; for (let k = 0; k < 6; k++) { r.act('a', 'next'); seen.push(`${r.phase('b')}:${r.M.b.state.i}`); }
-  assert.deepEqual(seen, ['clips:0', 'clips:1', 'congrats:0', 'style:0', 'style:1', 'styleVote:0']);
-  assert.equal(r.M.b.state.endsAt, r.clock.t + ROOM.styleVoteMs);
-});
-
-test('style vote: your own run is refused, it ends early when everyone has voted, and names the winner', () => {
+test('out of time: a player who never locked in submits their fastest; no run at all is DNF', () => {
   const r = room(['a', 'b', 'c']); toRace(r);
-  for (const [k, t] of [['a', 10], ['b', 11], ['c', 12]]) r.act(k, 'lock', { fast: t, styleTime: t });
-  while (r.phase('a') !== 'styleVote') r.act('a', 'next');
-  r.act('a', 'styleVote', { for: 'a' }); assert.equal(r.M.b.state.styleVotes.a, undefined);
-  r.act('a', 'styleVote', { for: 'c' }); r.act('b', 'styleVote', { for: 'c' }); assert.equal(r.phase('a'), 'styleVote');
-  r.act('c', 'styleVote', { for: 'b' });
-  assert.equal(r.phase('a'), 'styleResults'); assert.deepEqual(r.M.b.state.styleResult.winners, ['c']);
-  r.act('a', 'next'); assert.equal(r.phase('b'), 'done');
+  r.act('a', 'run', { time: 12 }); r.act('a', 'run', { time: 11 }); r.act('b', 'lock', { time: 9.5 });
+  raceOver(r);
+  const s = r.M.c.state;
+  assert.deepEqual(s.locks.a, { time: 11, auto: true });
+  assert.deepEqual(s.standings.map(x => [x.key, x.dnf]), [['b', false], ['a', false], ['c', true]]);
+  assert.deepEqual(s.clips, ['a', 'b']);
+});
+
+test('the show steps on only when the host says so: the replays, the winner, the scoreboard, the end', () => {
+  const r = room(['a', 'b']); toRace(r);
+  r.act('a', 'lock', { time: 10 }); r.act('b', 'lock', { time: 9 }); raceOver(r); r.after(ROOM.seeMs + 1);
+  r.act('b', 'next'); assert.equal(r.M.a.state.i, 0, 'only the host moves the show');
+  const seen = []; for (let k = 0; k < 4; k++) { r.act('a', 'next'); seen.push(`${r.phase('b')}:${r.M.b.state.i}`); }
+  assert.deepEqual(seen, ['clips:1', 'winner:0', 'board:0', 'done:0']);
 });
 
 test('messages claiming to be the host from anyone else are ignored', () => {
@@ -121,8 +121,8 @@ test('the host leaving mid-race hands over and keeps the same clock', () => {
   const ends = r.M.b.state.endsAt;
   r.leave('a');
   assert.ok(r.M.b.isHost()); assert.equal(r.phase('c'), 'race'); assert.equal(r.M.c.state.endsAt, ends);
-  r.act('b', 'lock', { fast: 9, styleTime: 9 }); r.act('c', 'lock', { fast: 8, styleTime: 8 });
-  assert.equal(r.phase('c'), 'podium', 'only players still here need to lock in');
+  r.act('b', 'lock', { time: 9 }); r.act('c', 'lock', { time: 8 });
+  r.after(ROOM.raceDefault * 60000 + 1); assert.equal(r.phase('c'), 'see');
   assert.ok(r.M.c.state.standings.find(s => s.key === 'a').dnf, 'the leaver is DNF');
 });
 
@@ -189,11 +189,39 @@ test('if two players both think they are host, they settle on the same one', () 
 test('when the tournament ends, everyone is given the next room to move to together, after a short pause', async () => {
   const { isCode } = await import('../src/room/rules.js');
   const r = room(['a', 'b', 'c']); toRace(r);
-  for (const [k, t] of [['a', 10], ['b', 11], ['c', 12]]) r.act(k, 'lock', { fast: t, styleTime: t });
-  while (r.phase('a') !== 'styleVote') r.act('a', 'next');
-  r.act('a', 'styleVote', { for: 'b' }); r.act('b', 'styleVote', { for: 'c' }); r.act('c', 'styleVote', { for: 'a' }); r.act('a', 'next');
-  assert.equal(r.phase('b'), 'done');
+  for (const [k, t] of [['a', 10], ['b', 11], ['c', 12]]) r.act(k, 'lock', { time: t });
+  raceOver(r); r.after(ROOM.seeMs + 1);
+  while (r.phase('a') !== 'done') r.act('a', 'next');
   const n = r.M.b.state.next;
   assert.ok(n && isCode(n.code)); assert.equal(n.at, r.clock.t + ROOM.backMs); assert.equal(r.M.c.state.next.code, n.code);
   assert.equal(r.M.b.state.next.raceMins, r.M.b.state.raceMins, 'the race length carries over');
+});
+
+test('time up: 30 s to pick; a pick then still counts, and anyone who hasn\'t picked gets their fastest', () => {
+  const r = room(['a', 'b', 'c']); toRace(r);
+  r.act('a', 'run', { time: 9 }); r.act('a', 'run', { time: 12 });
+  r.act('b', 'run', { time: 10 }); r.act('b', 'run', { time: 11 });
+  r.after(ROOM.raceDefault * 60000 + 1);
+  assert.equal(r.phase('a'), 'pick'); assert.equal(r.M.a.state.endsAt, r.clock.t + ROOM.pickMs);
+  r.act('a', 'run', { time: 5 }); assert.equal(r.M.a.state.bests.a, 9, 'no new runs once time is up');
+  r.act('a', 'lock', { time: 12 });
+  r.after(ROOM.pickMs - 1000); assert.equal(r.phase('a'), 'pick', 'b has not picked: the full 30 s');
+  r.after(1001);
+  const s = r.M.c.state;
+  assert.deepEqual(s.locks.a, { time: 12 }); assert.deepEqual(s.locks.b, { time: 10, auto: true });
+  assert.deepEqual(s.standings.map(x => [x.key, x.place, x.dnf]), [['b', 1, false], ['a', 2, false], ['c', null, true]], 'no finished run: DNF');
+});
+
+test('a replay over a minute long is left out of the show (its time still places), even if that leaves one or two', () => {
+  const r = room(['a', 'b', 'c']); toRace(r);
+  r.act('a', 'lock', { time: 30 }); r.act('b', 'lock', { time: 75 }); r.act('c', 'lock', { time: 50 });
+  raceOver(r);
+  const s = r.M.a.state;
+  assert.deepEqual(s.standings.map(x => [x.key, x.place]), [['a', 1], ['c', 2], ['b', 3]]);
+  assert.deepEqual(s.clips, ['c', 'a'], 'b\'s 75 s run has no replay');
+});
+
+test('nobody finished: straight to the scoreboard, everyone DNF', () => {
+  const r = room(['a', 'b']); toRace(r); raceOver(r);
+  assert.equal(r.phase('a'), 'board'); assert.ok(r.M.a.state.standings.every(x => x.dnf));
 });

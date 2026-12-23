@@ -1,5 +1,5 @@
 // Tournament rooms on screen: making or joining a room, the lobby, the stage vote, the reel, the rules card, the
-// race's lock-in, and the show at the end (podium, replays, style vote). The room's state lives in match.js; this
+// race's lock-in, and the show at the end (a countdown, the top three's replays 3rd to 1st, the winner, the scoreboard). The room's state lives in match.js; this
 // file draws it and sends what the player does. The game itself is reached only through `hooks`:
 //   raceStart(stageId, endsAt), raceEnd(), watchOwn(stageId, ghost, label) (one of your runs, from Lock in), playClip(stageId, ghost, label), clipLeft() -> seconds to its end | null, stopClip(),
 //   leave() (back to the menu), backToRace() (the results card again, after Keep racing).
@@ -13,11 +13,12 @@ import { parseGhost } from '../sim/ghost.js';
 import { createReelView } from './reelview.js';
 
 const REEL_MS = 7500, QUICK_MS = 1500;   // match.js's reel phase lengths: a screen that arrives late catches up
-// PODIUM_MS: the results for STANDINGS_MS, then (when there are replays) the 'time to see the races' countdown
-const STANDINGS_MS = 7000, CARD_MS = 1600, COUNT_MS = 3000, PODIUM_MS = 10000, CONGRATS_MS = 7000, RESULTS_MS = 9000;
+// the show: each replay is a card (CARD_MS), a 3-2-1 (COUNT_MS) and the run; then the winner and the scoreboard
+const CARD_MS = 1600, COUNT_MS = 3000, WINNER_MS = 6000, BOARD_MS = 10000;
 const fmt = t => (t == null ? '—' : `${Math.floor(t / 60) ? `${Math.floor(t / 60)}:${String((t % 60).toFixed(3)).padStart(6, '0')}` : t.toFixed(3)}`);
 const clock = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const PLACE = ['1st', '2nd', '3rd'];
+const placeName = n => PLACE[n - 1] || `${n}th`;
 
 /** stages: [{ id, label }] (every stage and puzzle anyone may vote for) */
 export function createRoomUI({ board, online, audio, music, stages, getName, setName, local = false, storage = globalThis.localStorage, hooks }) {
@@ -76,7 +77,7 @@ export function createRoomUI({ board, online, audio, music, stages, getName, set
   async function openChannel() {
     live = local ? createLocalLive() : createLive({ url: online.supabaseUrl, key: online.supabaseKey });
     const c = live.channel(`room-${code}`, { presenceKey: me }); ch = c;
-    for (const ev of ['snap', 'vote', 'run', 'lock', 'styleVote']) c.on(ev, (d, from) => { if (ch !== c) return; send(match.apply(ev, d, from)); refresh(); });
+    for (const ev of ['snap', 'vote', 'run', 'lock']) c.on(ev, (d, from) => { if (ch !== c) return; send(match.apply(ev, d, from)); refresh(); });
     c.on('_closed', () => { if (ch === c) reconnect(); });
     c.onPresence(list => {
       if (ch !== c) return;
@@ -108,7 +109,8 @@ export function createRoomUI({ board, online, audio, music, stages, getName, set
 
   function leave(toMenu = true) {
     clearInterval(timer); timer = 0; clearTimeout(noRoomT);
-    if (match && !shared && runs.length && ['race', 'podium'].includes(S().phase)) shareMine(pickShared(runs, S().locks?.[me]));   // your runs still count
+    if (match && !shared && runs.length && ['race', 'see'].includes(S().phase)) shareMine(pickShared(runs, S().locks?.[me]));   // your run still counts
+    setLocked(false);
     if (code) { try { session?.removeItem(keyFor(code)); session?.removeItem(runsFor(code)); } catch { /* blocked */ } }
     if (raceOn) { raceOn = false; hooks.raceEnd(); }
     if (step?.playing) hooks.stopClip();
@@ -167,8 +169,10 @@ export function createRoomUI({ board, online, audio, music, stages, getName, set
   function enter(p, was) {
     show(true);
     if (was === 'race' && raceOn) endRace();
-    if (step?.playing && !['clips', 'style'].includes(p)) { hooks.stopClip(); step = null; }
-    if (['lobby', 'vote', 'podium'].includes(p) && was !== 'lobby' && was !== 'vote') { music.setTrack(ROOM_MUSIC.lobby, true); music.setMode('play'); music.setFocus(1); }
+    if (was === 'pick' || (was === 'race' && p !== 'pick')) hooks.raceEnd();   // a replay of your own still open: closed
+    if (['see', 'winner', 'board'].includes(p) && !shared && runs.length) shareMine(pickShared(runs, S().locks?.[me]));   // the run the room counted
+    if (step?.playing && p !== 'clips') { hooks.stopClip(); step = null; }
+    if (['lobby', 'vote', 'see', 'board'].includes(p) && was !== 'lobby' && was !== 'vote' && was !== 'see') { music.setTrack(ROOM_MUSIC.lobby, true); music.setMode('play'); music.setFocus(1); }
     const head = el('div', 'rmHead'); head.append(el('span', 'rmCode', `Room ${code}`), btn('Leave', () => leave(true), 'small', true));
     const body = el('div', 'rmBody');
     card.replaceChildren(head, body);
@@ -193,42 +197,34 @@ export function createRoomUI({ board, online, audio, music, stages, getName, set
       body.append(el('p', 'rmStageName', labelOf(S().stage)), el('h2', '', 'The rules'), ol, el('div', 'rmCount', ''));
     } else if (p === 'race') {
       startRace();
-    } else if (p === 'podium') {
-      audio.play('podium'); fetchRuns();
-      const list = el('ol', 'rmStand');
-      for (const e of S().standings) {
+    } else if (p === 'pick') {
+      timeUp();
+    } else if (p === 'see') {
+      audio.play('podium'); fetchRuns();   // nothing is revealed yet: a countdown into the replays
+      body.append(el('h2', 'rmSee', 'Time to see the races!'), el('p', 'note rmSee', 'The top three, 3rd to 1st.'), el('div', 'rmCount rmSeeCount', ''));
+    } else if (p === 'winner') {
+      audio.play('cheer');
+      const top = S().standings.filter(e => !e.dnf && e.place === 1).map(e => nameOf(e.key));
+      const t = S().standings.find(e => e.place === 1)?.time;
+      body.append(el('p', 'rmKind', 'The winner'), el('h2', 'rmWho', top.length > 1 ? `${top.join(' and ')}!` : `${top[0]}!`), el('p', 'rmTime', fmt(t)),
+        el('p', 'note rmSee', top.length > 1 ? 'A tie for first. Congratulations!' : 'Congratulations!'));
+      step = { key: 'winner', t0: Date.now() };
+    } else if (p === 'board') {
+      const st = S(), list = el('ol', 'rmStand');
+      if (!st.clips.length) audio.play('podium');
+      for (const e of st.standings) {
         const li = el('li', e.dnf ? 'dnf' : e.place <= 3 ? `top p${e.place}` : '');
-        li.append(el('span', 'pl', e.dnf ? 'DNF' : PLACE[e.place - 1] || `${e.place}th`), el('span', 'nm', nameOf(e.key)), el('span', 'tm', e.dnf ? 'did not finish' : fmt(e.time)));
+        li.append(el('span', 'pl', e.dnf ? 'DNF' : placeName(e.place)), el('span', 'nm', nameOf(e.key)), el('span', 'tm', e.dnf ? 'did not finish' : fmt(e.time)));
         list.append(li);
       }
-      body.append(el('h2', '', 'Results'), list);
-      step = { key: 'podium', t0: Date.now() };
-    } else if (p === 'congrats') {
-      audio.play('cheer');
-      const top = S().standings.filter(e => !e.dnf && e.place <= 3);
-      const box = el('div', 'rmCongrats');
-      for (const e of top) { const d = el('div', `rmMedal p${e.place}`); d.append(el('b', '', PLACE[e.place - 1]), el('span', '', nameOf(e.key)), el('i', '', fmt(e.time))); box.append(d); }
-      body.append(el('h2', '', 'Congratulations!'), box, el('p', 'note', 'Next: everyone\'s style pick.'));
-      step = { key: 'congrats', t0: Date.now() };
-    } else if (p === 'styleVote') {
-      const grid = el('div', 'rmStages');
-      for (const k of S().styles) { const b = btn(nameOf(k), () => styleVote(k), 'rmStage'); b.dataset.id = k; if (k === me) { b.disabled = true; b.title = 'Your own run'; } grid.append(b); }
-      body.append(el('div', 'rmTitle', null), el('p', 'note', 'Pick your favourite style run (not your own).'), grid, el('div', 'rmVoters'));
-      body.querySelector('.rmTitle').append(el('h2', '', 'Vote for the most stylish run'), el('span', 'rmClock', ''));
-    } else if (p === 'styleResults') {
-      audio.play('cheer');
-      const r = S().styleResult || { tally: [], winners: [] };
-      const list = el('ol', 'rmStand');
-      r.tally.forEach((t, k) => { const li = el('li', r.winners.includes(t.name) ? 'top p1' : ''); li.append(el('span', 'pl', r.winners.includes(t.name) ? '★' : `${k + 1}`), el('span', 'nm', nameOf(t.name)), el('span', 'tm', `${t.votes} vote${t.votes === 1 ? '' : 's'}`)); list.append(li); });
-      const who = r.winners.map(nameOf);
-      body.append(el('h2', '', 'Most stylish run'), el('p', 'rmWin', who.length ? (who.length === 1 ? `Congratulations, ${who[0]}!` : `A tie! Congratulations, ${who.join(' and ')}!`) : 'No votes this time.'), list);
-      step = { key: 'styleResults', t0: Date.now() };
+      body.append(el('h2', '', st.clips.length ? 'The scoreboard' : 'Nobody finished'), list);
+      step = { key: 'board', t0: Date.now() };
     } else if (p === 'done') {
       body.append(el('h2', '', 'That\'s the tournament!'), el('p', 'note', 'Back to the lobby for another round in'), el('div', 'rmCount rmBack', ''),
         btn('Back to the lobby now', () => moveOn(), 'primary'), el('p', 'note', 'Or press Leave to go to the main menu.'));
     }
-    // clips and style: each step is a card, a countdown and the replay
-    if (p === 'clips' || p === 'style') { stepKey = null; body.append(el('div', 'rmClip')); }
+    // the replays: each is a card, a countdown and the run
+    if (p === 'clips') { stepKey = null; body.append(el('div', 'rmClip')); }
   }
 
   function update(st) {
@@ -255,21 +251,12 @@ export function createRoomUI({ board, online, audio, music, stages, getName, set
     } else if (p === 'rules') {
       const c = card.querySelector('.rmCount'); const n = Math.ceil(left / 1000);
       if (c && c.textContent !== String(n)) { c.textContent = n > 0 ? String(n) : 'GO'; audio.play(n > 0 ? 'countBeep' : 'countGo'); }
-    } else if (p === 'race') {
+    } else if (p === 'race' || p === 'pick') {
       updateRace(st, left);
-    } else if (p === 'styleVote') {
-      for (const b of card.querySelectorAll('.rmStage')) b.classList.toggle('on', st.styleVotes[me] === b.dataset.id);
-      const v = card.querySelector('.rmVoters'); if (v) v.replaceChildren(...st.roster.filter(k => match.online.some(o => o.key === k)).map(k => el('span', st.styleVotes[k] ? 'yes' : '', `${nameOf(k)} ${st.styleVotes[k] ? '✓' : '…'}`)));
-    } else if (p === 'podium' && step?.key === 'podium' && st.clips.length) {
-      // after the results: a countdown into the replays
-      const since = Date.now() - step.t0;
-      if (since >= STANDINGS_MS) {
-        let c = card.querySelector('.rmSeeCount');
-        if (!c) { const b = card.querySelector('.rmBody'); c = el('div', 'rmCount rmSeeCount', ''); b.replaceChildren(el('h2', 'rmSee', 'Time to see the races!'), c); }
-        const n = Math.max(1, Math.ceil((PODIUM_MS - since) / 1000));
-        if (c.textContent !== String(n)) { c.textContent = String(n); audio.play('countBeep'); }
-      }
-    } else if (p === 'clips' || p === 'style') {
+    } else if (p === 'see') {
+      const c = card.querySelector('.rmSeeCount'), n = Math.max(1, Math.ceil(left / 1000));
+      if (c && c.textContent !== String(n)) { c.textContent = String(n); audio.play('countBeep'); }
+    } else if (p === 'clips') {
       showStep(st);
     } else if (p === 'done' && st.next) {
       const n = Math.max(0, Math.ceil((st.next.at - Date.now()) / 1000)), c = card.querySelector('.rmBack');
@@ -278,27 +265,29 @@ export function createRoomUI({ board, online, audio, music, stages, getName, set
     }
     // the host moves the show on when a screen has had its time
     if (match.isHost() && step && !step.playing) {
-      const wait = { podium: st.clips.length ? PODIUM_MS : STANDINGS_MS, congrats: CONGRATS_MS, styleResults: RESULTS_MS }[step.key];
+      const wait = { winner: WINNER_MS, board: BOARD_MS }[step.key];
       if (wait && Date.now() - step.t0 >= wait) { step = null; send(match.act('next')); }
     }
   }
 
   function vote(id, quiet = false) { if (!quiet) audio.play('voteCast'); send(match.act('vote', { stage: id })); refresh(); }
-  function styleVote(k) { if (k === me) return; audio.play('voteCast'); send(match.act('styleVote', { for: k })); refresh(); }
 
   // ---------- the race ----------
   function startRace() {
     lockOpen = false; shared = false;
-    if (S().locks?.[me]) { locked = true; card.replaceChildren(el('h2', '', 'Locked in'), el('p', 'note', 'Waiting for the others…'), el('div', 'rmWaitClock rmCount', '')); show(true); return; }
-    raceOn = true; locked = false;
+    locked = !!S().locks?.[me];   // a rejoin after locking in: still free to play on
+    setLocked(locked);
+    raceOn = true;
     show(false);
     hooks.raceStart(S().stage, S().endsAt);
   }
+  /** after locking in: the results card drops its Lock in button, and new runs are just for fun (and the stage's own leaderboard) */
+  function setLocked(on) { document.body.classList.toggle('roomLocked', !!on); }
   function updateRace(st, left) {
-    if (locked || lockOpen) show(true);
+    if (lockOpen || st.phase === 'pick') show(true);
     const w = card.querySelector('.rmWaitClock'); if (w) w.textContent = clock(left);
   }
-  /** the game finished a run in the race */
+  /** the game finished a run in the race (after locking in it still counts for the stage's leaderboard, not the room) */
   function onRun(result) {
     if (!match || S().phase !== 'race' || locked || !(result?.time > 0) || !result.ghost) return;
     runs.push({ time: result.time, ghost: result.ghost });
@@ -306,9 +295,10 @@ export function createRoomUI({ board, online, audio, music, stages, getName, set
     send(match.act('run', { time: result.time }));
   }
   const fastest = () => runs.reduce((a, b) => (b.time < a.time ? b : a));
-  /** the Lock in screen: pick this race's style run */
+  /** the Lock in screen: pick the one run you submit (its time is your place, its replay is what everyone sees) */
   function openLock() {
-    if (!match || S().phase !== 'race' || locked || !runs.length) return;
+    const pickTime = S()?.phase === 'pick';
+    if (!match || !['race', 'pick'].includes(S().phase) || locked || !runs.length) return;
     lockOpen = true; show(true);
     const head = el('div', 'rmHead'); head.append(el('span', 'rmCode', `Room ${code}`), el('span', 'rmClock', ''));
     const list = el('div', 'rmRuns'), f = fastest();
@@ -318,29 +308,33 @@ export function createRoomUI({ board, online, audio, music, stages, getName, set
       row.append(b, w); list.append(row);
     });
     const back = btn('Keep racing', () => { lockOpen = false; show(false); hooks.backToRace?.(); }, '', true);
-    card.replaceChildren(head, el('h2', '', 'Lock in'), el('p', 'note', `Your fastest, ${fmt(f.time)}, is your time. Pick the run you want everyone to see as your style run (Watch shows it first). You can't race again after locking in.`), list, el('div', 'row', null));
-    card.querySelector('.row').append(back);
+    const why = pickTime ? `Time's up! Pick the one run you submit before the clock above runs out, or your fastest (${fmt(f.time)}) is submitted for you. Its time is your place, and its replay is what everyone sees (a run over a minute has no replay).`
+      : 'Pick the one run you submit: its time is your place, and its replay is what everyone sees (Watch shows it first; a run over a minute has no replay). After that you can keep playing until time is up, but you can\'t change it.';
+    card.replaceChildren(head, el('h2', '', pickTime ? 'Pick your run' : 'Lock in'), el('p', 'note', why), list, el('div', 'row', null));
+    if (!pickTime) card.querySelector('.row').append(back);
   }
   async function lockIn(i) {
-    const f = fastest(), s = runs[i]; if (!s) return;
-    locked = true; lockOpen = false; audio.play('lockIn');
-    send(match.act('lock', { fast: f.time, styleTime: s.time }));
-    hooks.raceEnd(); raceOn = false;
-    card.replaceChildren(el('h2', '', 'Locked in'), el('p', 'note', `Your time: ${fmt(f.time)}. Waiting for the others…`), el('div', 'rmWaitClock rmCount', ''));
+    const run = runs[i]; if (!run) return;
+    locked = true; lockOpen = false; audio.play('lockIn'); setLocked(true);
+    send(match.act('lock', { time: run.time }));
+    const go = btn('Keep playing', () => { show(false); hooks.backToRace?.(); }, 'primary', true), racing = S().phase === 'race';
+    card.replaceChildren(el('div', 'rmHead', null), el('h2', '', 'Locked in'), el('p', 'note', racing ? `You submitted ${fmt(run.time)}. Play on until time is up if you like: those runs count on the stage's leaderboard, not in the tournament.` : `You submitted ${fmt(run.time)}. Waiting for everyone to pick…`), el('div', 'rmWaitClock rmCount', ''), ...(racing ? [go] : []));
+    card.querySelector('.rmHead').append(el('span', 'rmCode', `Room ${code}`));
     show(true);
-    await shareMine({ fast: f, style: s });
+    await shareMine(run);
   }
-  /** share the two runs (pickShared) with the room; the room and stage are read now, so leaving mid-share can't mix them up */
-  async function shareMine(pick) {
-    if (shared || !pick) return; shared = true;
-    const room = code, level = S().stage, name = myName;
-    const a = await store.share({ room, name, kind: 'fast', level, time: pick.fast.time, ghost: pick.fast.ghost });
-    const b = await store.share({ room, name, kind: 'style', level, time: pick.style.time, ghost: pick.style.ghost });
-    if (!a.ok || !b.ok) shared = false;   // try again at the end of the race
+  /** share the submitted run with the room; the room and stage are read now, so leaving mid-share can't mix them up */
+  async function shareMine(run) {
+    if (shared || !run) return; shared = true;
+    const r = await store.share({ room: code, name: myName, kind: 'fast', level: S().stage, time: run.time, ghost: run.ghost });
+    if (!r.ok) shared = false;   // try again at the end of the race
   }
-  function endRace() {
-    raceOn = false; hooks.raceEnd();
-    if (!shared && runs.length) shareMine(pickShared(runs, S().locks?.[me]));   // the runs the room counted
+  function endRace() { raceOn = false; setLocked(false); hooks.raceEnd(); }
+  /** the clock ran out: 30 s to pick (straight to Lock in, from playing or watching); not picked in time, the host submits your fastest */
+  function timeUp() {
+    if (S().locks?.[me]) { card.replaceChildren(el('h2', '', 'Time\'s up'), el('p', 'note', 'Waiting for everyone to pick their run…'), el('div', 'rmWaitClock rmCount', '')); show(true); return; }
+    if (!runs.length) { card.replaceChildren(el('h2', '', 'Time\'s up'), el('p', 'note', 'You didn\'t finish a run, so you\'re DNF this time. Waiting for the others to pick…'), el('div', 'rmWaitClock rmCount', '')); show(true); return; }
+    openLock();
   }
 
   // ---------- the show ----------
@@ -349,25 +343,24 @@ export function createRoomUI({ board, online, audio, music, stages, getName, set
     for (let k = 0; k < 20 && id === fetching && match; k++) {
       const r = await store.list(code);
       if (r.ok) sharedRuns = r.runs;
-      const need = [...S().clips.map(c => [c, 'fast']), ...S().styles.map(c => [c, 'style'])];
-      if (need.every(([c, kind]) => runOf(c, kind))) return;
+      if (S().clips.every(c => runOf(c))) return;
       await new Promise(res => setTimeout(res, 1500));
     }
   }
-  const runOf = (key, kind) => sharedRuns.find(r => r.name === nameOf(key) && r.kind === kind) || null;
+  const runOf = key => sharedRuns.find(r => r.name === nameOf(key) && r.kind === 'fast' && r.level === S().stage) || null;
 
   function showStep(st) {
     const key = `${st.phase}:${st.i}`, box = card.querySelector('.rmClip');
     if (key !== stepKey) {
       if (step?.playing) hooks.stopClip();
       stepKey = key; show(true);
-      const who = st.phase === 'clips' ? st.clips[st.i] : st.styles[st.i];
-      const time = st.phase === 'clips' ? st.locks[who]?.fast : st.locks[who]?.styleTime;
-      const place = st.phase === 'clips' ? st.standings.find(e => e.key === who)?.place : null;
-      step = { key, who, time, kind: st.phase === 'clips' ? 'fast' : 'style', t0: Date.now(), playing: false, done: false, beeps: 0, missingAt: 0 };
+      const who = st.clips[st.i], time = st.locks[who]?.time, place = st.standings.find(e => e.key === who)?.place;
+      // the last replay is the winner's: who it is stays secret until the winner card
+      const secret = st.i === st.clips.length - 1 && place === 1;
+      step = { key, who, time, secret, place, t0: Date.now(), playing: false, done: false, beeps: 0, missingAt: 0 };
       audio.play('cardReveal');
-      box?.replaceChildren(el('p', 'rmKind', st.phase === 'clips' ? `${PLACE[place - 1] || ''} place` : `Style pick ${st.i + 1} of ${st.styles.length}`), el('h2', 'rmWho', nameOf(who)), el('p', 'rmTime', fmt(time)), el('div', 'rmCount', ''));
-      if (!sharedRuns.length || !runOf(who, step.kind)) fetchRuns();
+      box?.replaceChildren(el('p', 'rmKind', `${placeName(place)} place`), el('h2', 'rmWho', secret ? 'Who won?' : nameOf(who)), el('p', 'rmTime', secret ? '' : fmt(time)), el('div', 'rmCount', ''));
+      if (!sharedRuns.length || !runOf(who)) fetchRuns();
     }
     if (!step || step.done) return;
     const t = Date.now() - step.t0, cnt = card.querySelector('.rmCount');
@@ -375,11 +368,11 @@ export function createRoomUI({ board, online, audio, music, stages, getName, set
       const n = 3 - Math.floor((t - CARD_MS) / 1000);
       if (n >= 1 && step.beeps < 4 - n) { step.beeps = 4 - n; if (cnt) cnt.textContent = String(n); audio.play('countBeep'); }
       if (t >= CARD_MS + COUNT_MS) {
-        const run = runOf(step.who, step.kind);
+        const run = runOf(step.who);
         if (run) {
           step.playing = true; step.ghost = run.ghost; step.playAt = Date.now(); if (cnt) cnt.textContent = 'GO'; audio.play('countGo');
           show(false); music.setFocus(0.45);
-          hooks.playClip(S().stage, run.ghost, `${nameOf(step.who)} · ${fmt(step.time)}`);
+          hooks.playClip(S().stage, run.ghost, step.secret ? `${placeName(step.place)} place` : `${nameOf(step.who)} · ${placeName(step.place)}`);
         } else if (!step.missingAt) { step.missingAt = Date.now(); if (cnt) cnt.textContent = '…'; }
         else if (Date.now() - step.missingAt > ROOM.clipWaitMs) { step.done = true; if (cnt) cnt.textContent = ''; const b = card.querySelector('.rmClip'); b?.append(el('p', 'note', 'Their replay didn\'t arrive, so it\'s skipped.')); step.skipAt = Date.now(); }
       }
@@ -392,7 +385,7 @@ export function createRoomUI({ board, online, audio, music, stages, getName, set
     }
   }
   // after a clip (or a skipped one) the host moves on a moment later
-  setInterval(() => { if (match?.isHost() && step?.done && step.skipAt && Date.now() - step.skipAt > 900 && ['clips', 'style'].includes(S().phase)) { step.skipAt = 0; send(match.act('next')); } }, 200);
+  setInterval(() => { if (match?.isHost() && step?.done && step.skipAt && Date.now() - step.skipAt > 900 && S().phase === 'clips') { step.skipAt = 0; send(match.act('next')); } }, 200);
 
   return {
     open() { if (match) { show(true); refresh(); return; } error = ''; renderStart(); music.setTrack(ROOM_MUSIC.lobby, true); music.setMode('play'); },

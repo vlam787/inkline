@@ -1,14 +1,13 @@
-// Tournament rooms: the fixed rules and the pure sums behind them (room codes, the stage reel, the podium and
-// the style vote). No network, no screen: the room's phases (match.js) and views use these.
+// Tournament rooms: the fixed rules and the pure sums behind them (room codes, the stage reel, the standings). No network, no screen: the room's phases (match.js) and views use these.
 
 /** room code letters: no 0/O, 1/I/L, so a code read out loud or off a screen can't be mistyped */
 export const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const makeCode = (rng = Math.random) => Array.from({ length: 5 }, () => CODE_CHARS[Math.min(CODE_CHARS.length - 1, Math.floor(rng() * CODE_CHARS.length))]).join('');
 export const isCode = s => typeof s === 'string' && s.length === 5 && [...s.toUpperCase()].every(c => CODE_CHARS.includes(c));
 
-export const ROOM = { max: 8, raceMins: [5, 10, 15], raceDefault: 10, voteMs: 30000, styleVoteMs: 30000, rulesMs: 5000, finishUpMs: 300000, clipWaitMs: 8000, backMs: 12000 };   // backMs: the pause on 'done' before everyone moves to the next room
+export const ROOM = { max: 8, raceMins: [5, 10, 15], raceDefault: 10, voteMs: 30000, pickMs: 30000, clipMaxSecs: 60, seeMs: 3500, rulesMs: 5000, finishUpMs: 300000, clipWaitMs: 8000, backMs: 12000 };   // backMs: the pause on 'done' before everyone moves to the next room
 /** the two rules shown before the race */
-export const RULES = ['Your fastest time is submitted automatically', 'Try to make a stylish, creative run'];
+export const RULES = ['Race as many times as you like, then pick the one run you submit: its time is your place', 'If time runs out first, your fastest run is submitted'];
 
 const SLOTS = 40, LAND_FROM = 30, LAND_SPAN = 8;
 const pick = (n, rng) => Math.min(n - 1, Math.floor(rng() * n));
@@ -55,25 +54,11 @@ export function podium(entries) {
   return out;
 }
 
-/** the style vote: votes { voter: name } (anyone in the room may vote, DNF too), own votes and votes for anyone with no style run dropped. Only the top is named;
- *  on a tie every tied name. { tally: [{ name, votes }] (most first, then play order), winners } */
-export function styleWinners(votes, players) {
-  const n = new Map(players.map(p => [p, 0]));
-  for (const [voter, who] of Object.entries(votes)) if (voter !== who && n.has(who)) n.set(who, n.get(who) + 1);
-  const tally = players.map((name, i) => ({ name, votes: n.get(name), i })).sort((a, b) => b.votes - a.votes || a.i - b.i).map(({ name, votes }) => ({ name, votes }));
-  const best = tally[0]?.votes || 0;
-  return { tally, winners: best ? tally.filter(t => t.votes === best).map(t => t.name) : [] };
-}
-
-/** the two runs a player shares: the fastest the room counted (the host may have missed a faster one that finished as
- *  the clock ran out, so share the one it has), and the style pick; with no lock-in, the fastest for both */
+/** the run a player shares: the one they submitted (lock {time}); with none (or one the list lost), their fastest */
 export function pickShared(runs, lock) {
   if (!runs.length) return null;
   const fastest = runs.reduce((a, b) => (b.time < a.time ? b : a));
-  const near = t => runs.find(r => Math.abs(r.time - t) < 1e-6);
-  const fast = (lock && near(lock.fast)) || fastest;
-  const style = (lock && !lock.auto && near(lock.styleTime)) || fast;
-  return { fast, style };
+  return (lock && runs.find(r => Math.abs(r.time - lock.time) < 1e-6)) || fastest;
 }
 
 /** the longest a clip can hold the show (its length plus a moment), so a hidden or frozen screen can't stall it */

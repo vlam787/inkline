@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CODE_CHARS, makeCode, isCode, ROOM, RULES, buildReel, podium, styleWinners, randomStage } from '../src/room/rules.js';
+import { CODE_CHARS, makeCode, isCode, ROOM, RULES, buildReel, podium, randomStage } from '../src/room/rules.js';
 
 // a fixed list of "random" numbers, repeating
 const seq = (...xs) => { let i = 0; return () => xs[i++ % xs.length]; };
@@ -16,7 +16,7 @@ test('codes are 5 unambiguous characters', () => {
 test('the room limits and the rules text', () => {
   assert.equal(ROOM.max, 8); assert.deepEqual(ROOM.raceMins, [5, 10, 15]); assert.equal(ROOM.raceDefault, 10);
   assert.equal(ROOM.voteMs, 30000); assert.equal(ROOM.rulesMs, 5000); assert.equal(ROOM.finishUpMs, 300000);
-  assert.deepEqual(RULES, ['Your fastest time is submitted automatically', 'Try to make a stylish, creative run']);
+  assert.deepEqual(RULES, ['Race as many times as you like, then pick the one run you submit: its time is your place', 'If time runs out first, your fastest run is submitted']);
 });
 
 test('the reel gives each voted stage slots by votes and lands on a slot of the winner', () => {
@@ -51,25 +51,16 @@ test('podium: fastest first, ties share a place, DNF last', () => {
   assert.deepEqual(podium([]), []);
 });
 
-test('style vote: own votes ignored, only 1st named unless tied', () => {
-  assert.deepEqual(styleWinners({ a: 'b', b: 'b', c: 'b', d: 'a' }, ['a', 'b', 'c', 'd']).winners, ['b']);
-  assert.deepEqual(styleWinners({ a: 'b', b: 'a' }, ['a', 'b']).winners, ['a', 'b']);
-  assert.deepEqual(styleWinners({}, ['a', 'b']).winners, []);
-  assert.deepEqual(styleWinners({ a: 'zz', b: 'a' }, ['a', 'b']).winners, ['a'], 'a vote for someone not playing is dropped');
-  assert.deepEqual(styleWinners({ a: 'b', c: 'b' }, ['a', 'b', 'c']).tally, [{ name: 'b', votes: 2 }, { name: 'a', votes: 0 }, { name: 'c', votes: 0 }]);
-});
-
 test('a random stage comes from the list', () => {
   assert.equal(randomStage(['x', 'y', 'z'], () => 0.99), 'z'); assert.equal(randomStage(['x', 'y', 'z'], () => 0), 'x');
 });
 
-test('the runs a player shares are the ones the room counted: the fastest the host has, and the style pick', async () => {
+test('the run a player shares is the one they submitted; out of time, their fastest', async () => {
   const { pickShared } = await import('../src/room/rules.js');
   const runs = [{ time: 12 }, { time: 10.5 }, { time: 11 }];
-  // the host only got the 11.0 before the clock ran out: share that one, not the faster 10.5 it never saw
-  assert.deepEqual(pickShared(runs, { fast: 11, styleTime: 11, auto: true }), { fast: runs[2], style: runs[2] });
-  assert.deepEqual(pickShared(runs, { fast: 10.5, styleTime: 12 }), { fast: runs[1], style: runs[0] });
-  assert.deepEqual(pickShared(runs, null), { fast: runs[1], style: runs[1] }, 'no lock: the fastest for both');
+  assert.equal(pickShared(runs, { time: 12 }), runs[0], 'their pick, even a slower one');
+  assert.equal(pickShared(runs, { time: 11, auto: true }), runs[2], 'the fastest the room had when time ran out');
+  assert.equal(pickShared(runs, null), runs[1]);
   assert.equal(pickShared([], null), null);
 });
 

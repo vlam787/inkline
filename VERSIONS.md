@@ -117,3 +117,4 @@ and `git checkout main` to come back to the latest.
 | v4.67 | Tournament race countdown at the top left, live the whole race on every screen (red near the end, flashing in the last 10 s) |
 | v4.68 | Tournament: watch your own runs before picking your style run, a "Time to see the races!" countdown before the replays, and everyone goes back to a fresh lobby together after the show |
 | v4.69 | Puzzles: no ink ring around the crosshair; Ink is a row on the moves panel with the other resources |
+| v4.70 | Tournament: pick the one run you submit (its time is your place); locking in never ends the race and you can keep playing; 30 s to pick once time is up, else your fastest; no replay for runs over a minute; the top three replays 3rd to 1st with the winner kept secret, then the winner and the full scoreboard |

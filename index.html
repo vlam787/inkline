@@ -531,6 +531,7 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
 /* tournament rooms */
 .roomOnly{display:none!important}
 body.inRoomRace .roomOnly{display:revert!important}
+body.roomLocked #resLock{display:none!important}
 body.inRoomRace #resNext,body.inRoomRace #resMenu,body.inRoomRace #resWatch,body.inRoomRace #pauseMenu{display:none}
 /* the race countdown: top left, over every screen (results, lock-in, menus) while the race is on */
 #roomClock{display:none;position:fixed;top:16px;left:16px;z-index:55;background:var(--paper);border:2px solid var(--ink);box-shadow:4px 4px 0 var(--ink);padding:7px 14px 9px;min-width:132px;pointer-events:none}
@@ -678,7 +679,7 @@ body.roomClockOn #roomClock{display:block}
       <button id="wShop">Shop</button>
       <button id="wInv">Inventory <i id="wBoxes"></i></button>
     </div>
-    <div class="seal" aria-hidden="true">v4.69</div>
+    <div class="seal" aria-hidden="true">v4.70</div>
     </div>
     <p class="presents">// SPEED · INK · KILL</p>
     <h1>INK<span>LINE</span></h1>

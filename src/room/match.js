@@ -1,26 +1,27 @@
 // A tournament room's phases, as one player's copy sees them. Pure: no network, no clock of its own.
 //
 // The host (the earliest player still here) holds the room's state and sends everyone a full copy ('snap') on every
-// change and every 3 seconds. Everyone else sends only their own vote, finished runs, lock-in and style vote, and
+// change and every 3 seconds. Everyone else sends only their own vote, finished runs and lock-in, and
 // sends them again if the host's copy lacks them, so a lost message heals itself. When the host leaves, the next
 // player already has the latest copy and carries on from it: every clock is an absolute time (endsAt), so nothing
 // restarts.
 //
-// Phases: lobby -> vote -> reel -> rules -> race -> podium -> clips (top 3, 3rd to 1st) -> congrats -> style
-// (every style pick) -> styleVote -> styleResults -> done. A player who isn't in the room's roster sees 'full'
+// Phases: lobby -> vote -> reel -> rules -> race -> pick (30 s to lock in a run, once time is up) -> see (a countdown: nothing is revealed yet) -> clips (the top 3's
+// replays, 3rd to 1st; a run over a minute has no replay) -> winner -> board (everyone's place) -> done. With no
+// finishers it goes from pick to board. Each player submits one run (lock {time}); not picked by the end of pick: their fastest. A player who isn't in the room's roster sees 'full'
 // (more than 8 in the lobby) or 'closed' (joined after the stage was locked).
-import { ROOM, makeCode, buildReel, podium, styleWinners, randomStage } from './rules.js';
+import { ROOM, makeCode, buildReel, podium, randomStage } from './rules.js';
 
 const SNAP_EVERY = 3000, REEL_MS = 7500, QUICK_MS = 1500, WAIT_MS = 4000;   // WAIT_MS: how long a newcomer waits for the host's copy
 const OPEN = new Set(['lobby', 'vote']);
 const blank = () => ({ seq: 0, host: null, phase: 'lobby', raceMins: ROOM.raceDefault, roster: [], names: {}, votes: {}, reel: null, stage: null, endsAt: null,
-  bests: {}, locks: {}, standings: null, clips: [], styles: [], i: 0, styleVotes: {}, styleResult: null, next: null });
+  bests: {}, locks: {}, standings: null, clips: [], i: 0, next: null });
 const copy = o => JSON.parse(JSON.stringify(o));
 
 /** me: my presence key; stages: the stage ids anyone may vote for; creator: I made this room (so, alone, I am its host at once) */
 export function createMatch({ me, now = Date.now, rng = Math.random, stages = [], creator = false }) {
   let S = blank(), online = [], lastSnap = -Infinity, joinedAt = null;
-  const mine = { vote: null, best: null, lock: null, styleVote: null };
+  const mine = { vote: null, best: null, lock: null };
   const keys = () => online.map(p => p.key);
   const here = k => keys().includes(k);
   // The host stays host while it is here, whatever anyone's clock says. A newcomer with no copy of the room yet waits
@@ -42,12 +43,11 @@ export function createMatch({ me, now = Date.now, rng = Math.random, stages = []
     if (kind === 'vote') { if (S.phase === 'vote' && inRoom && stages.includes(d.stage)) { S.votes[from] = d.stage; return true; } return false; }
     if (kind === 'run') { if (S.phase === 'race' && inRoom && d.time > 0 && !(S.bests[from] <= d.time)) { S.bests[from] = d.time; return true; } return false; }
     if (kind === 'lock') {
-      if (S.phase !== 'race' || !inRoom || S.locks[from] || !(d.fast > 0) || !(d.styleTime > 0)) return false;
-      S.locks[from] = { fast: d.fast, styleTime: d.styleTime };
-      if (!(S.bests[from] <= d.fast)) S.bests[from] = d.fast;
+      if ((S.phase !== 'race' && S.phase !== 'pick') || !inRoom || S.locks[from] || !(d.time > 0)) return false;
+      S.locks[from] = { time: d.time };   // the run they picked: its time is their place
+      if (!(S.bests[from] <= d.time)) S.bests[from] = d.time;
       return true;
     }
-    if (kind === 'styleVote') { if (S.phase === 'styleVote' && inRoom && S.styles.includes(d.for) && d.for !== from) { S.styleVotes[from] = d.for; return true; } return false; }
     if (from !== me) return false;   // what follows is the host's own
     if (kind === 'settings') { if (S.phase === 'lobby' && ROOM.raceMins.includes(d.raceMins)) { S.raceMins = d.raceMins; return true; } return false; }
     if (kind === 'start') { if (S.phase === 'lobby' && rosterHere().length >= 2) { S.phase = 'vote'; S.endsAt = now() + ROOM.voteMs; return true; } return false; }
@@ -59,20 +59,18 @@ export function createMatch({ me, now = Date.now, rng = Math.random, stages = []
   function done() { S.phase = 'done'; S.endsAt = null; S.next = { code: makeCode(rng), at: now() + ROOM.backMs, raceMins: S.raceMins }; }
   function next() {
     const p = S.phase;
-    if (p === 'podium') { if (S.clips.length) { S.phase = 'clips'; S.i = 0; } else done(); return true; }
-    if (p === 'clips') { if (S.i + 1 < S.clips.length) S.i++; else { S.phase = 'congrats'; S.i = 0; } return true; }
-    if (p === 'congrats') { if (S.styles.length) { S.phase = 'style'; S.i = 0; } else done(); return true; }
-    if (p === 'style') { if (S.i + 1 < S.styles.length) S.i++; else { S.phase = 'styleVote'; S.i = 0; S.endsAt = now() + ROOM.styleVoteMs; } return true; }
-    if (p === 'styleResults') { done(); return true; }
+    if (p === 'clips') { if (S.i + 1 < S.clips.length) S.i++; else { S.phase = 'winner'; S.i = 0; } return true; }
+    if (p === 'winner') { S.phase = 'board'; return true; }
+    if (p === 'board') { done(); return true; }
     return false;
   }
 
   function endRace() {
-    for (const k of S.roster) if (!S.locks[k] && S.bests[k] > 0) S.locks[k] = { fast: S.bests[k], styleTime: S.bests[k], auto: true };
-    S.standings = podium(S.roster.map(k => ({ name: k, time: S.locks[k]?.fast ?? null }))).map(e => ({ key: e.name, time: e.time, place: e.place, dnf: e.dnf }));
-    S.clips = S.standings.filter(e => !e.dnf).slice(0, 3).reverse().map(e => e.key);
-    S.styles = S.roster.filter(k => S.locks[k]);
-    S.phase = 'podium'; S.i = 0; S.endsAt = null;
+    for (const k of S.roster) if (!S.locks[k] && S.bests[k] > 0) S.locks[k] = { time: S.bests[k], auto: true };   // out of time: their fastest
+    S.standings = podium(S.roster.map(k => ({ name: k, time: S.locks[k]?.time ?? null }))).map(e => ({ key: e.name, time: e.time, place: e.place, dnf: e.dnf }));
+    S.clips = S.standings.filter(e => !e.dnf).slice(0, 3).filter(e => e.time <= ROOM.clipMaxSecs).reverse().map(e => e.key);   // no replay over a minute
+    S.i = 0;
+    if (S.clips.length) { S.phase = 'see'; S.endsAt = now() + ROOM.seeMs; } else { S.phase = 'board'; S.endsAt = null; }
   }
 
   /** the host moves on whatever is due; true if anything changed */
@@ -86,12 +84,10 @@ export function createMatch({ me, now = Date.now, rng = Math.random, stages = []
         S.phase = 'reel'; S.endsAt = t + (S.reel.quick ? QUICK_MS : REEL_MS);
       } else if (p === 'reel' && due) { S.phase = 'rules'; S.endsAt = t + ROOM.rulesMs; }
       else if (p === 'rules' && due) { S.phase = 'race'; S.endsAt = t + S.raceMins * 60000; }
-      else if (p === 'race' && (due || (rh.length && rh.every(k => S.locks[k])))) endRace();
-      else if (p === 'styleVote') {
-        const voters = rh.filter(k => S.styles.some(s => s !== k));
-        if (!due && !(voters.length && voters.every(k => S.styleVotes[k]))) break;
-        S.styleResult = styleWinners(S.styleVotes, S.styles); S.phase = 'styleResults'; S.endsAt = null;
-      } else break;
+      else if (p === 'race' && due) { S.phase = 'pick'; S.endsAt = t + ROOM.pickMs; }   // the clock always runs out: locking in rushes nobody
+      else if (p === 'pick' && (due || (rh.length && rh.every(k => S.locks[k] || !(S.bests[k] > 0))))) endRace();   // everyone who can pick has
+      else if (p === 'see' && due) { S.phase = 'clips'; S.i = 0; S.endsAt = null; }
+      else break;
       changed = true;
     }
     return changed;
@@ -101,11 +97,10 @@ export function createMatch({ me, now = Date.now, rng = Math.random, stages = []
   function heal() {
     const out = [];
     if (S.phase === 'vote' && mine.vote && S.votes[me] !== mine.vote) out.push(['vote', { stage: mine.vote }]);
-    if (S.phase === 'race') {
+    if (S.phase === 'race' || S.phase === 'pick') {
       if (mine.best && !(S.bests[me] <= mine.best)) out.push(['run', { time: mine.best }]);
       if (mine.lock && !S.locks[me]) out.push(['lock', mine.lock]);
     }
-    if (S.phase === 'styleVote' && mine.styleVote && S.styleVotes[me] !== mine.styleVote) out.push(['styleVote', { for: mine.styleVote }]);
     return out;
   }
 
@@ -156,14 +151,13 @@ export function createMatch({ me, now = Date.now, rng = Math.random, stages = []
       if (!isHost()) return [];
       return handle(event, data, from) ? (advance(), snap()) : [];
     },
-    /** something I did: vote {stage}, run {time}, lock {fast, styleTime}, styleVote {for}; host only: settings {raceMins}, start, next */
+    /** something I did: vote {stage}, run {time}, lock {time} (the run I submit); host only: settings {raceMins}, start, next */
     act(kind, data = {}) {
       if (kind === 'vote') mine.vote = data.stage;
       if (kind === 'run' && data.time > 0 && !(mine.best <= data.time)) mine.best = data.time;
-      if (kind === 'lock') mine.lock = { fast: data.fast, styleTime: data.styleTime };
-      if (kind === 'styleVote') mine.styleVote = data.for;
+      if (kind === 'lock') mine.lock = { time: data.time };
       if (isHost()) return handle(kind, data, me) ? (advance(), snap()) : [];
-      return ['vote', 'run', 'lock', 'styleVote'].includes(kind) ? [[kind, data]] : [];
+      return ['vote', 'run', 'lock'].includes(kind) ? [[kind, data]] : [];
     },
     /** call often: the host moves on whatever is due, and sends its regular copy */
     tick() {
