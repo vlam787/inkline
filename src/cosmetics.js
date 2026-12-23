@@ -63,15 +63,15 @@ export const SHOWN_ITEMS = ITEMS.filter(i => !HIDDEN_SLOTS.includes(i.slot));
 
 /** mastery finishes: one per weapon, earned with it (Ace 12 stages holding it, plus its feat) */
 export const MASTERY = [
-  ['m-blade', 'blade', 'Inkwell Edge', 'The blade becomes a sheet of flowing ink with your accent colour running down the fuller; every kill flicks a small brush flourish in the air.', '1,500 kills with it'],
-  ['m-claws', 'claws', 'Raptor Script', 'Each hit leaves three thin ink claw lines in the air for a moment.', '150 times: three kills within one second'],
-  ['m-scythe', 'scythe', 'Crescent', 'The crescent glows softly pale, and each swing leaves a short moon-white arc.', '600 kills while in the air'],
-  ['m-karambit', 'karambit', 'Coil', 'The finger ring spins when idle, and the hook draws a spiral of ink on every cut.', '300 kills straight off a hook'],
-  ['m-lightblade', 'lightblade', 'Prism', 'The blade splits light into a thin rainbow edge in shades of your accent colour.', 'Reach top style rank 60 times'],
-  ['m-kunai', 'kunai', 'Paper Plane', 'Kills leave a little folded dart spinning away.', '1,000 kills with it'],
-  ['m-fists', 'fists', 'Iron Ink', 'The wraps turn into bands of ink-black iron, and every kill sends a small ripple through the air.', '600 slam kills'],
-  ['m-mace', 'mace', 'Bell', 'The head rings like a bell on every hit, and the ring shows as a ripple.', '1,000 kills with it'],
-  ['m-bat', 'bat', 'Home Run', 'Chalk-white tape and stitched seams; a deflect leaves a streak like a ball leaving the park.', '300 deflect kills'],
+  ['m-blade', 'blade', 'Inkwell Edge', 'The blade becomes a sheet of flowing ink in your accent colour; every slash flings a wet brush stroke across the air that drips as it fades, and a kill splashes a circle of ink round the enemy.', '1,500 kills with it'],
+  ['m-claws', 'claws', 'Raptor Script', 'Every slash rakes three glowing claw gashes through the air in your accent colour; a kill crosses five of them through the enemy.', '150 times: three kills within one second'],
+  ['m-scythe', 'scythe', 'Crescent', 'The crescent glows softly pale; every slash leaves a moon-white crescent hanging in the air with silver motes, and a kill raises a full moon behind the enemy.', '600 kills while in the air'],
+  ['m-karambit', 'karambit', 'Coil', 'The finger ring spins when idle; every slash coils an ink spiral off the hook, and a kill winds it into the enemy until it snaps.', '300 kills straight off a hook'],
+  ['m-lightblade', 'lightblade', 'Prism', 'The blade splits light into a rainbow edge; every slash fans out rainbow beams, and a kill bursts into rainbow rays and sparkles.', 'Reach top style rank 60 times'],
+  ['m-kunai', 'kunai', 'Paper Plane', 'Every slash launches folded paper darts off the edge, and a kill sends a flock of paper planes swirling up.', '1,000 kills with it'],
+  ['m-fists', 'fists', 'Iron Ink', 'The wraps turn into bands of ink-black iron; every punch sends out a shockwave ring, and a kill blasts an impact ring and flying iron shards.', '600 slam kills'],
+  ['m-mace', 'mace', 'Bell', 'Every swing rings out golden rings of sound, and a kill swings a ghostly bell over the enemy that rings like the real thing.', '1,000 kills with it'],
+  ['m-bat', 'bat', 'Home Run', 'Chalk-white tape and stitched seams; every swing knocks a chalk-white ball streaking off, and a kill is a home run that rockets away with a crack of light.', '300 deflect kills'],
 ].map(([id, weapon, name, look, feat]) => ({ id, slot: 'mastery', tier: 'mastery', weapon, name, look, feat }));
 
 /** Mythic: five secret sets, never listed, priced or shown anywhere until someone owns one. Each one is a whole

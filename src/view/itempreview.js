@@ -10,6 +10,7 @@ import { finishMaterial, finishParts, tickFinishes } from './finishes.js';
 import { tickInk } from './inkmat.js';
 import { createItemFx } from './itemfx.js';
 import { createGhostView } from './ghost.js';
+import { createViewmodel } from './viewmodel.js';
 import { addGateStyle } from './gatestyles.js';
 import { titleEl } from './titles.js';
 import { LOOK } from '../theme.js';
@@ -35,7 +36,11 @@ export function createItemPreview({ storage }) {
   document.body.append(card);
 
   // ---------- the 3D: one renderer, a close-up scene (weapons) and a world scene (everything else) ----------
-  let renderer = null, close = null, world = null, show = null, raf = 0, t0 = 0, last = 0;
+  let renderer = null, close = null, world = null, show = null, raf = 0, t0 = 0, last = 0, fp = null;
+  /** the first-person arms for a Mastery card: their own viewmodel, made the first time one is shown */
+  const fpArms = () => { if (!fp) { fp = createViewmodel(); fp.camera.aspect = W / H; fp.camera.updateProjectionMatrix(); } return fp; };
+  // the world the first-person arms and effects read: you, standing still a few steps from the dummy, facing it
+  const fpWorld = { player: { body: { pos: { x: 0, y: 1.6, z: 2.6 }, vel: { x: 0, y: 0, z: -3 }, onGround: true }, dash: null, slamming: false, grapple: null }, state: 'menu', blocks: [], time: 0 };
   function setup() {
     if (renderer) return true;
     try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); } catch { return false; }
@@ -94,6 +99,7 @@ export function createItemPreview({ storage }) {
     const w = world, wc = w.camera;
     w.fx.clear(); w.fx.setItems({ burst: null, trail: null }); w.runner.setSkin(null);
     w.dummy.visible = false; w.gate.visible = false; setGate(null);
+    w.runner.update({ ghost: null, state: 'menu' }, wc.position, 0, true);   // the last card's runner, put away
     const runWorld = { ghost: null, state: 'running', elapsed: 0 };
     const runner = (g, skin, trail) => (t, dt) => {
       runWorld.ghost = g; runWorld.elapsed = t % g.time;
@@ -109,7 +115,6 @@ export function createItemPreview({ storage }) {
       if (burstT > every) { burstT = 0; w.dummy.visible = false; try { w.fx.burstAt(id, V(0, 1.2, 0), { vel: V(7, 0, 0), heading: V(1, 0, 0) }); } catch { /* an effect that needs the real world */ } }
       if (!w.dummy.visible && burstT > every * 0.55) w.dummy.visible = true;
     };
-    const killFx = fin => { try { for (const type of ['strike', 'kill', 'parry']) w.fx.onEvent({ type, enemy: { pos: { x: 0, y: 0.6, z: 0 } } }, fxWorld, fin); } catch { /* skip */ } };
     if (kind === 'weapon') { setWeapon(weapon, finishFor(cos, weapon)); return { scene: 'close' }; }
     if (kind === 'finish') { setWeapon(loadout.R, it.id); return { scene: 'close' }; }
     if (kind === 'burst') {
@@ -133,18 +138,33 @@ export function createItemPreview({ storage }) {
         prevE = e; go(t, dt); w.gateFx?.update(dt);
       } };
     }
-    // mastery and mythic: the weapon close up, then what it does out in the world, in turn
-    const wid = kind === 'mastery' ? it.weapon : loadout.R;
+    if (kind === 'mastery') {
+      // as you see it: your own hands holding its weapon, slashing a dummy a few steps away; two kills, then a miss
+      const v = fpArms();
+      for (const s of ['R', 'L']) { v.setWeapon(s, it.weapon); v.setFinish(s, it.id); }
+      v.reset();
+      camAt([0, 1.6, 2.6], [0, 1.3, 0]); w.dummy.visible = true;
+      const hit = { pos: { x: 0, y: 0.6, z: 0 } };
+      const fire = (type, enemy) => { v.onEvent({ type }); try { w.fx.onEvent({ type, enemy, side: v.swingSide === 'L' ? 'L' : 'R' }, fpWorld, it.id); } catch { /* skip */ } };
+      let beat = 0.9, n = -1, killed = false;
+      return { scene: 'fp', step: (t, dt) => {
+        beat += dt;
+        if (beat > 1.3) { beat = 0; n++; killed = false; if (n % 3 === 2) fire('whiff'); else fire('strike', hit); }
+        if (n % 3 !== 2 && !killed && beat > 0.08) { killed = true; fire('kill', hit); w.dummy.visible = false; }
+        if (!w.dummy.visible && beat > 0.9) w.dummy.visible = true;
+        v.update(fpWorld, wc, 0, 0, dt, t, { bobPhase: 0, speedK: 0 });
+      } };
+    }
+    // mythic: the weapon close up, then what it does out in the world, in turn
+    const wid = loadout.R;
     setWeapon(wid, it.id);
     camAt([0, 7, 12], [0, 0.8, 0]);
-    let killT = 0;
-    const go = runner(loop, null, kind === 'mythic' ? it.id : null);
+    const go = runner(loop, null, it.id);
     return { scene: t => ((t % 8) < 4 ? 'close' : 'world'), step: (t, dt) => {
       const phase = (t % 8) < 4 ? 0 : 1;
-      if (phase !== phaseWas) { phaseWas = phase; w.fx.clear(); burstT = 1.2; killT = 1; w.dummy.visible = true; }
+      if (phase !== phaseWas) { phaseWas = phase; w.fx.clear(); burstT = 1.2; w.dummy.visible = true; }
       if (!phase) return;
-      if (kind === 'mythic') { go(t, dt); pop(it.id, dt); }
-      else if ((killT += dt) > 1.4) { killT = 0; killFx(it.id); }
+      go(t, dt); pop(it.id, dt);
     } };
   }
 
@@ -157,7 +177,10 @@ export function createItemPreview({ storage }) {
     const S = show.plan, which = typeof S.scene === 'function' ? S.scene(t) : S.scene;
     S.step?.(t, dt);
     if (which === 'close') { close.holder.rotation.y = t * 0.9; renderer.render(close.scene, close.camera); }
-    else { world.fx.update(dt, fxWorld); renderer.render(world.scene, world.camera); }
+    else if (which === 'fp') {
+      world.fx.update(dt, fpWorld); renderer.render(world.scene, world.camera);
+      renderer.autoClear = false; renderer.clearDepth(); renderer.render(fp.scene, fp.camera); renderer.autoClear = true;
+    } else { world.fx.update(dt, fxWorld); renderer.render(world.scene, world.camera); }
   }
 
   function fill(it, weapon) {

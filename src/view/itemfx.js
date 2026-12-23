@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { accent } from '../accent.js';
 import { LOOK } from '../theme.js';
 import { createMythicFx, floorBelow } from './mythicfx.js';
+import { createMasteryFx } from './masteryfx.js';
+import { masteryMoment } from '../masteryplan.js';
 import { createRibbon } from './ribbons.js';
 
 // The world side of the cosmetic items: what an enemy bursts into (kill bursts), what you leave behind at speed
@@ -176,12 +178,6 @@ export function craneMesh(mat) {
   g.userData.wings = [wing(1), wing(-1)];
   return g;
 }
-function dartMesh(mat) {
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -0.3, 0.18, 0, 0.2, 0, 0.05, 0.12, 0, 0, -0.3, -0.18, 0, 0.2, 0, 0.05, 0.12, 0, 0, -0.3, 0, 0.05, 0.12, 0, -0.08, 0.15], 3));
-  geo.computeVertexNormals(); return new THREE.Mesh(geo, mat);
-}
-
 export function createItemFx(scene, camera) {
   const live = [];   // every moving piece: { obj, life, max, step(dt, k, p) }
   const add = (obj, life, step) => { scene.add(obj); live.push({ obj, life, max: life, step }); return obj; };
@@ -360,6 +356,8 @@ export function createItemFx(scene, camera) {
 
   const MY = createMythicFx({ scene, camera, add, sprite, fade, camDir });
   const burstFn = id => BURSTS[id] || MY.BURSTS[id];
+  const MA = createMasteryFx({ camera, add, camDir });
+  let lastSlash = -9;
 
   // ---------- finish effects out in the world ----------
   /** Woodcut: a print of a carved block pressed into the floor where the enemy fell, with shavings curling out */
@@ -395,34 +393,6 @@ export function createItemFx(scene, camera) {
       m.position.copy(from).addScaledVector(dir, 3); m.lookAt(camera.position); m.rotateZ(rnd(0.6));
       add(m, 0.35, (dt, k) => fade(m, k));
     }
-  }
-  function flourish(at) {
-    const s = sprite(TEX.stroke(), accent.num, { rotation: rnd(1) }); s.position.copy(at).add(V(0, 1.6, 0));
-    add(s, 0.5, (dt, k, p) => { s.scale.set(2 * Math.min(1, p * 8), 0.55, 1); fade(s, Math.min(1, k * 2) * 0.75); });
-  }
-  function clawLines() {
-    const f = camDir(), right = V().crossVectors(f, UP).normalize(), up = V().crossVectors(right, f), a = -0.5 + rnd(0.3);
-    for (let i = -1; i <= 1; i++) {
-      const s = sprite(TEX.line(), LOOK.col.ink, { rotation: a, depthTest: false }); s.renderOrder = 12;
-      s.position.copy(camera.position).addScaledVector(f, 3).addScaledVector(right, i * 0.2 * Math.sin(a + Math.PI / 2)).addScaledVector(up, i * 0.2 * Math.cos(a));
-      add(s, 0.3, (dt, k) => { s.scale.set(1.7, 0.07, 1); fade(s, Math.min(1, k * 2) * 0.7); });
-    }
-  }
-  function spiral(at) { const s = sprite(TEX.spiral(), LOOK.col.ink); s.position.copy(at).add(V(0, 1, 0)); add(s, 0.45, (dt, k, p) => { s.material.rotation += dt * 9; const z = 1 * Math.min(1, p * 6); s.scale.set(z, z, 1); fade(s, k); }); }
-  function dart(at, heading) {
-    const m = dartMesh(new THREE.MeshBasicMaterial({ color: LOOK.col.white, side: THREE.DoubleSide, transparent: true })); m.scale.setScalar(1); m.position.copy(at).add(V(0, 1, 0));
-    const v = (heading.lengthSq() > 0.1 ? heading.clone().normalize() : camDir()).multiplyScalar(6).add(V(rnd(2), 3, rnd(2)));
-    add(m, 0.9, (dt, k) => { v.y -= 4 * dt; m.position.addScaledVector(v, dt); m.lookAt(m.position.clone().sub(v)); m.rotateZ(k * 20); fade(m, Math.min(1, k * 3)); });
-  }
-  function ripple(at, colour = 0xffffff) {
-    const s = sprite(TEX.ring(), colour); s.position.copy(at).add(V(0, 0.8, 0));
-    add(s, 0.35, (dt, k, p) => { const z = 0.4 + p * 5; s.scale.set(z, z, 1); fade(s, k * 0.6); });
-  }
-  function homeRun() {
-    const s = sprite(TEX.streak(), 0xffffff, { depthTest: false }); s.renderOrder = 12;
-    const f = camDir(), v = f.clone().multiplyScalar(40).add(V(0, 14, 0));
-    s.position.copy(camera.position).addScaledVector(f, 2); s.material.rotation = -0.35;
-    add(s, 0.6, (dt, k) => { s.position.addScaledVector(v, dt); v.y -= 10 * dt; s.scale.set(2.2, 0.12, 1); fade(s, k * 0.8); });
   }
 
   // ---------- speed trails ----------
@@ -570,17 +540,15 @@ export function createItemFx(scene, camera) {
         if (finish === 'woodcut') stamp(at, world);
         const fire = () => burstFn(L.burst)?.(at, { vel, heading, now, world });
         fire();
-        if (finish === 'm-blade') flourish(at);
-        if (finish === 'm-karambit') spiral(at);
-        if (finish === 'm-kunai') dart(at, heading);
-        if (finish === 'm-fists') ripple(at, 0x9fb0ff);
-        if (finish === 'm-mace') ripple(at, 0xffe8b0);
       }
       // a Mythic's hit lands on the enemy the blade connects with
       if (e.type === 'strike' && e.enemy && finish?.startsWith('x-')) MY.hit(finish, V(e.enemy.pos.x, e.enemy.pos.y + 0.6, e.enemy.pos.z));
       if ((e.type === 'strike' || e.type === 'kill' || e.type === 'whiff') && finish === 'living') inkArc(world);
-      if ((e.type === 'strike' || e.type === 'kill') && finish === 'm-claws') clawLines();   // on hits only: Legendary Living Ink reacts to every swing
-      if (e.type === 'parry' && finish === 'm-bat') homeRun();
+      // a Mastery: its own effect on every slash, and a bigger one on a kill (a kill with no slash of its own, like a
+      // slam, still gets the slash); deflects play nothing
+      const mm = masteryMoment(e.type, finish);
+      if (mm === 'swing' || (mm === 'kill' && now - lastSlash > 0.15)) { lastSlash = now; MA.slash(finish, e.side); }
+      if (mm === 'kill' && e.enemy) MA.kill(finish, V(e.enemy.pos.x, e.enemy.pos.y + 0.6, e.enemy.pos.z), { heading, world });
     },
     update(dt, world, now = performance.now() / 1000) {
       const p = world.player, st = world.state; curWorld = world;

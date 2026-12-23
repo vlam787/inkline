@@ -28,6 +28,7 @@ import { roomStages } from './room/rules.js';
 import { setAccent, loadAccent, onAccent, applyCss } from './accent.js';
 import { createAccentUI } from './view/accentui.js';
 import { createCustomUI } from './view/customui.js';
+import { masteryMoment } from './masteryplan.js';
 import { loadCosmetics, finishFor, worn, loadOwned, onlyWearable, itemById, lookOf, lookLoadout } from './cosmetics.js';
 import { createItemFx } from './view/itemfx.js';
 import { LOOK, needsReload } from './theme.js';
@@ -561,10 +562,10 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   function handle(e) {
     if (SOUND.has(e.type) && !e.quiet) audio.play(e.type);
     fx.onEvent(e, world);
-    if (['kill', 'strike', 'whiff', 'parry'].includes(e.type)) queueMicrotask(() => {   // after the arms pick the hand that swung
+    if (['kill', 'strike', 'whiff', 'parry', 'pierce'].includes(e.type)) queueMicrotask(() => {   // after the arms pick the hand that swung
       const f = finishFor(shown, arms.weaponIn(arms.swingSide === 'both' ? 'R' : arms.swingSide));
-      itemFx.onEvent(e, world, f);
-      if (e.type === 'kill' && f === 'm-mace') audio.bell();
+      itemFx.onEvent({ ...e, side: arms.swingSide === 'L' ? 'L' : 'R' }, world, f);
+      const mm = masteryMoment(e.type, f); if (mm) audio.mastery(f, mm);
       if (e.type === 'kill' && shown.mythic) audio.mythic(shown.mythic, 'kill');
       else if (e.type === 'strike' && shown.mythic) audio.mythic(shown.mythic, e.enemy ? 'hit' : 'swing');
       else if (e.type === 'whiff' && shown.mythic) audio.mythic(shown.mythic, 'swing');

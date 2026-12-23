@@ -433,6 +433,47 @@ export function createAudio() {
     sweep('bandpass', 400, 3200, 0.3, vol * 2, 1.5, delay, false, 0.9, 1);
     thump(110, 22, 0.7, vol * 1.2, delay + 0.28); tone('sine', 70, 26, 0.9, vol * 0.7, delay + 0.28); sweep('lowpass', 2000, 80, 0.6, vol * 1.6, 1, delay + 0.28, true, 0.02, 1);
   }
+  // each Mastery's own sounds (masteryplan.js): 'swing' on every slash, 'kill' on a kill
+  const bellAt = (f, v = 1, d = 0) => { for (const [k, a] of [[1, 0.2], [2.4, 0.09], [3.9, 0.05], [5.4, 0.03]]) tone('sine', f * k, f * k * 0.998, 1.4 / Math.sqrt(k), a * v, d); };
+  const MASTERY_SFX = {
+    'm-blade': {
+      swing: () => { swoosh(R(500, 600), R(1400, 1700), R(500, 600), 0.2, 0.22, 0.9); hiss('bandpass', 1400, 600, 0.22, 0.12, 0.8, 0.03); },
+      kill: () => { thump(160, 60, 0.12, 0.5); crunchBurst(R(420, 520), 0.12, 0.45, 0, 0.7); hiss('lowpass', 1800, 400, 0.35, 0.14, 0.7, 0.04); },
+    },
+    'm-claws': {
+      swing: () => { for (let i = 0; i < 3; i++) sweep('bandpass', R(2600, 3200), R(1500, 1800), 0.07, 0.22, 2.5, i * 0.035, true, 0.05, 0.5); },
+      kill: () => { for (let i = 0; i < 5; i++) sweep('bandpass', R(2400, 3400), R(1200, 1600), 0.08, 0.24, 2.5, i * 0.03, true, 0.05, 0.5); crunchBurst(900, 0.1, 0.35, 0.05); },
+    },
+    'm-scythe': {
+      swing: () => { swoosh(R(800, 950), R(2600, 3100), R(900, 1100), 0.28, 0.2, 1.4); chime(R(1560, 1580), 0.035, 0.04, 0.8); },
+      kill: () => { [1046.5, 1318.5, 1568].forEach((f, i) => chime(f, 0.05, i * 0.07, 1.6)); tone('sine', 261.6, 261.6, 1.8, 0.06, 0, 0.2, 1.5); },
+    },
+    'm-karambit': {
+      swing: () => { tone('triangle', R(560, 640), R(1700, 1900), 0.16, 0.11); click(0.25, 4200); },
+      kill: () => { tone('triangle', 500, 2400, 0.34, 0.12); tone('sine', 900, 900, 0.5, 0.08, 0.36, 9, 60); click(0.5, 3600, 0.36); crunchBurst(1300, 0.06, 0.3, 0.37); },
+    },
+    'm-lightblade': {
+      swing: () => { tone('sawtooth', R(280, 320), R(1100, 1300), 0.18, 0.045); chime(R(2600, 2800), 0.03, 0.02, 0.5); },
+      kill: () => { tone('sawtooth', 220, 1600, 0.3, 0.05); [1047, 1175, 1319, 1568, 1760, 2093].forEach((f, i) => chime(f, 0.035, i * 0.045, 0.9)); },
+    },
+    'm-kunai': {
+      swing: () => { click(0.35, 5200); hiss('bandpass', 3200, 2400, 0.08, 0.16, 2); tone('sine', R(1900, 2100), R(1300, 1500), 0.28, 0.05, 0.03); },
+      kill: () => { for (let i = 0; i < 4; i++) { click(0.3, R(4500, 5500), i * 0.05); hiss('bandpass', 3000, 2200, 0.07, 0.12, 2, i * 0.05); } tone('sine', 1500, 2300, 0.6, 0.05, 0.1); tone('sine', 1900, 2900, 0.6, 0.035, 0.18); },
+    },
+    'm-fists': {
+      swing: () => { thump(R(120, 140), 45, 0.14, 0.5); click(0.3, 1800); },
+      kill: () => { thump(110, 32, 0.3, 0.8); tone('square', 220, 200, 0.12, 0.05, 0.01); for (const f of [660, 1046, 1580]) tone('sine', f, f * 0.995, 0.5, 0.05, 0.01); crunchBurst(700, 0.12, 0.4, 0.02); },
+    },
+    'm-mace': {
+      swing: () => bellAt(R(780, 800), 0.25),
+      kill: () => { bellAt(392); click(0.3, 2600); bellAt(392, 0.35, 0.3); },
+    },
+    'm-bat': {
+      swing: () => { click(0.6, 2400); crunchBurst(R(1700, 1900), 0.05, 0.4, 0, 2); swoosh(400, 1100, 500, 0.25, 0.14, 1, 0.02); },
+      kill: () => { click(0.9, 2200); crunchBurst(1800, 0.07, 0.6, 0, 2); thump(180, 90, 0.08, 0.4); tone('sine', 900, 2400, 0.9, 0.05, 0.05); sweep('highpass', 3000, 7000, 0.9, 0.1, 1, 0.05); },
+    },
+  };
+  const mastT = { swing: -9, kill: -9 };
   const mythT = { kill: -9, hit: -9 };
   const MYTH = {
     'x-dragon': {
@@ -486,7 +527,8 @@ export function createAudio() {
     /** for checking in the console: play every effect, return the ones that throw */
     selfTest() { if (!ctx) return ['no audio yet']; const bad = []; for (const k of Object.keys(SFX)) { try { SFX[k](); } catch (e) { bad.push(`${k}: ${e.message}`); } }
       for (const k of Object.keys(WEAPON_SFX)) for (const h of [false, true]) { try { WEAPON_SFX[k](h); } catch (e) { bad.push(`weapon ${k}: ${e.message}`); } }
-      for (const [id, set] of Object.entries(MYTH)) for (const [kind, fn] of Object.entries(set)) { try { fn(); } catch (e) { bad.push(`mythic ${id} ${kind}: ${e.message}`); } } return bad; },
+      for (const [id, set] of Object.entries(MYTH)) for (const [kind, fn] of Object.entries(set)) { try { fn(); } catch (e) { bad.push(`mythic ${id} ${kind}: ${e.message}`); } }
+      for (const [id, set] of Object.entries(MASTERY_SFX)) for (const [kind, fn] of Object.entries(set)) { try { fn(); } catch (e) { bad.push(`mastery ${id} ${kind}: ${e.message}`); } } return bad; },
     /** a weapon's own sound layer: kind from movesets.js; hit = it connected */
     weapon(kind, hit) { if (!ctx || ctx.state !== 'running' || !WEAPON_SFX[kind]) return; try { WEAPON_SFX[kind](hit); } catch { /* ignore */ } },
     /** is there a sound with this name */
@@ -509,7 +551,6 @@ export function createAudio() {
         } else SFX[top ? 'cadHit' : 'cadGood']();
       } catch { /* ignore */ }
     },
-    /** the Bell mastery: a struck bell on a hit */
     /** a Mythic set's own sound: kind 'kill' on every kill, 'finish' for its finisher at the gate */
     /**
      * each Mythic's own sounds. kind: 'swing' (a miss), 'hit' (the blade connects), 'kill', 'finish' (crossing the line).
@@ -525,6 +566,14 @@ export function createAudio() {
       if (kind === 'hit' && now - mythT.hit < 0.12) return;
       if (kind === 'kill' || kind === 'hit') mythT[kind] = now;
       try { (MYTH[id]?.[kind] || MYTH[id]?.kill)?.(afterHit); } catch (err) { lastErr = String(err); }
+    },
+    /** a Mastery's own sound: kind 'swing' on a slash, 'kill' on a kill; fast chains don't stack up */
+    mastery(id, kind = 'swing') {
+      if (!ctx || ctx.state !== 'running' || !MASTERY_SFX[id]) return;
+      const now = ctx.currentTime;
+      if (now - mastT[kind] < (kind === 'kill' ? 0.12 : 0.06)) return;
+      mastT[kind] = now;
+      try { MASTERY_SFX[id][kind](); } catch (err) { lastErr = String(err); }
     },
     bell() { if (!ctx || ctx.state !== 'running') return; try { for (const [k, v] of [[1, 0.2], [2.4, 0.09], [3.9, 0.05], [5.4, 0.03]]) tone('sine', 392 * k, 392 * k * 0.998, 1.4 / Math.sqrt(k), v); click(0.3, 2600); } catch { /* ignore */ } },
   };
