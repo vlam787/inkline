@@ -532,8 +532,14 @@ legend{font:700 12px "JetBrains Mono",monospace;letter-spacing:3px;text-transfor
 .roomOnly{display:none!important}
 body.inRoomRace .roomOnly{display:revert!important}
 body.inRoomRace #resNext,body.inRoomRace #resMenu,body.inRoomRace #resWatch,body.inRoomRace #pauseMenu{display:none}
-#roomClock{position:absolute;top:66px;left:50%;transform:translateX(-50%);font:700 15px "JetBrains Mono",monospace;letter-spacing:2px;color:var(--ink2);text-shadow:0 0 6px var(--paper)}
-#roomClock.hurry{color:var(--red)}
+/* the race countdown: top left, over every screen (results, lock-in, menus) while the race is on */
+#roomClock{display:none;position:fixed;top:16px;left:16px;z-index:55;background:var(--paper);border:2px solid var(--ink);box-shadow:4px 4px 0 var(--ink);padding:7px 14px 9px;min-width:132px;pointer-events:none}
+body.roomClockOn #roomClock{display:block}
+#roomClock .rcLbl{display:block;font:700 11px "JetBrains Mono",monospace;letter-spacing:2px;text-transform:uppercase;color:var(--red);margin-bottom:3px}
+#roomClock .rcTime{display:block;font:800 32px/1 "Oxanium",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+#roomClock.hurry .rcTime{color:var(--red)}
+#roomClock.last .rcTime{animation:rcPulse 1s steps(2) infinite}
+@keyframes rcPulse{50%{opacity:.35}}
 #roomHurry{position:absolute;top:34%;left:50%;transform:translate(-50%,-50%);font:800 34px/1 "Oxanium",sans-serif;letter-spacing:1px;color:var(--red);text-shadow:3px 3px 0 var(--paper);opacity:0;pointer-events:none;transition:opacity .3s}
 #roomHurry.on{opacity:1}
 #replayBar.roomClip .rpBtns{display:none}
@@ -608,7 +614,6 @@ body.inRoomRace #resNext,body.inRoomRace #resMenu,body.inRoomRace #resWatch,body
   <svg id="anchorMark" viewBox="0 0 54 54"><circle cx="27" cy="27" r="22"/><circle cx="27" cy="27" r="22"/></svg>
   <svg id="hookMark" viewBox="0 0 22 22" aria-hidden="true"><path d="M3 3l5 5M19 3l-5 5M3 19l5-5M19 19l-5-5"/><path d="M3 3l5 5M19 3l-5 5M3 19l5-5M19 19l-5-5"/></svg>
   <div id="timer">0:00.00</div>
-  <div id="roomClock" class="roomOnly" aria-live="off"></div>
   <div id="roomHurry" aria-live="polite">Finish up: 5 minutes left</div>
   <div id="medalLine" class="plate"></div>
   <div id="ghostDelta"></div>
@@ -671,7 +676,7 @@ body.inRoomRace #resNext,body.inRoomRace #resMenu,body.inRoomRace #resWatch,body
       <button id="wShop">Shop</button>
       <button id="wInv">Inventory <i id="wBoxes"></i></button>
     </div>
-    <div class="seal" aria-hidden="true">v4.66</div>
+    <div class="seal" aria-hidden="true">v4.67</div>
     </div>
     <p class="presents">// SPEED · INK · KILL</p>
     <h1>INK<span>LINE</span></h1>
@@ -812,6 +817,7 @@ body.inRoomRace #resNext,body.inRoomRace #resMenu,body.inRoomRace #resWatch,body
     <div class="row"><button id="boardsBack">Back</button></div>
   </div>
 </div>
+<div id="roomClock" aria-live="off"><span class="rcLbl">Tournament</span><span class="rcTime">0:00</span></div>
 <div id="room" class="overlay"><div class="card roomCard" id="roomCard"></div></div>
 <div id="testerGate" class="overlay"><div class="card">
   <h2>Tester mode</h2>

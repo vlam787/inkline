@@ -315,9 +315,16 @@ import { createWorld, stepWorld, restart, setPaused } from './sim/world.js';
   $('resLock').addEventListener('click', () => { audio.play('uiTap'); hud.show('results', false); roomUI.openLock(); });
   /** the race clock under the timer, and the finish-up call at 5 minutes left */
   function roomClockFrame() {
-    if (!roomUI.racing || !roomUI.endsAt) return;
+    // shown the whole race, whatever screen you're on (playing, results, locked in and waiting)
+    const st = roomUI.inRoom ? roomUI.match?.state : null, on = !!(st && st.phase === 'race' && roomUI.endsAt);
+    document.body.classList.toggle('roomClockOn', on);
+    if (!on) return;
     const left = roomUI.endsAt - Date.now(), s = Math.max(0, Math.ceil(left / 1000));
-    const c = $('roomClock'); c.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} left`; c.classList.toggle('hurry', left <= 300000);
+    const c = $('roomClock'), text = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, lbl = `Tournament · ${st.raceMins} min`;
+    if (c.lastChild.textContent !== text) c.lastChild.textContent = text;
+    if (c.firstChild.textContent !== lbl) c.firstChild.textContent = lbl;
+    c.classList.toggle('hurry', left <= Math.min(300000, st.raceMins * 60000 / 2)); c.classList.toggle('last', left <= 10000);
+    if (!roomUI.racing) return;
     if (!hurryShown && left <= 300000 && left > 295000 && roomUI.match?.state.raceMins > 5) { hurryShown = true; audio.play('finishUp'); $('roomHurry').classList.add('on'); setTimeout(() => $('roomHurry').classList.remove('on'), 3500); }
   }
   const hot = window.claude?.hot;
