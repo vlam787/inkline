@@ -189,6 +189,9 @@ const NOISE = `
   float nn(vec2 p){ vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
     return mix(mix(hh(i), hh(i + vec2(1, 0)), u.x), mix(hh(i + vec2(0, 1)), hh(i + vec2(1, 1)), u.x), u.y); }`;
 const clock = { value: 0 };
+/** the game's accent, for the finishes that light up in it (Raptor Script's scratches) */
+const accU = { value: new THREE.Color(accent.num) };
+onAccent(() => accU.value.set(accent.num));
 /** advance the finishes' time (Newsprint's type, Living Ink's flow) */
 export const tickFinishes = t => { clock.value = t; };
 
@@ -202,13 +205,13 @@ export function finishMaterial(id) {
     uniforms: {
       map: { value: canvasTex(DRAW[id], id.length * 97 + 13) }, scale: { value: L.scale }, time: clock,
       scroll: { value: new THREE.Vector2(...(L.scroll || [0, 0])) }, rim: { value: L.rim }, rimColor: { value: new THREE.Color(L.rimColor) },
-      anim: { value: FINISH_ANIM[id] || 0 }, spec: { value: L.spec }, slide: { value: L.slide || 0 }, flow: { value: L.flow || 0 }, edgeDark: { value: L.edgeDark || 0 },
+      anim: { value: FINISH_ANIM[id] || 0 }, acc: accU, spec: { value: L.spec }, slide: { value: L.slide || 0 }, flow: { value: L.flow || 0 }, edgeDark: { value: L.edgeDark || 0 },
       glow: { value: L.glow || 0 }, shine: { value: L.shine || 0 }, speed: { value: 0 }, myth: { value: L.myth || 0 },
     },
     vertexShader: `varying vec3 vP; varying vec3 vN; varying vec3 vV; varying vec3 vNl;
       void main(){ vP = position; vNl = normal; vN = normalize(normalMatrix * normal);
         vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform sampler2D map; uniform float scale, time, rim, spec, slide, flow, edgeDark, glow, shine, speed, myth, anim; uniform vec2 scroll; uniform vec3 rimColor;
+    fragmentShader: `uniform sampler2D map; uniform float scale, time, rim, spec, slide, flow, edgeDark, glow, shine, speed, myth, anim; uniform vec2 scroll; uniform vec3 rimColor, acc;
       varying vec3 vP; varying vec3 vN; varying vec3 vV; varying vec3 vNl;
       ${NOISE}
       vec3 tri(vec3 p, vec3 n){
@@ -220,6 +223,8 @@ export function finishMaterial(id) {
         vec3 n = normalize(vN), v = normalize(vV), p = vP;
         if (slide > 0.0) p += vec3(0.0, n.x * 0.12, n.y * 0.12);                       // the light slides as you turn
         if (flow > 0.0) p.z += time * 0.08 + nn(p.zy * 18.0 + time) * 0.01;             // ink running along the length
+        if (anim > 4.5 && anim < 5.5) { float a = time * 0.9; p.zy = mat2(cos(a), -sin(a), sin(a), cos(a)) * p.zy; }   // Coil: the spiral turns
+        if (anim > 6.5 && anim < 7.5) p.z += time * 0.08 + sin(time * 2.2 + p.z * 30.0) * 0.012;   // Paper Plane: the paper drifts and flutters
         if (edgeDark > 0.0) p.z += speed * 0.03 * nn(vec2(p.y * 40.0, time));           // the wash runs at speed
         vec3 c = tri(p, normalize(vNl));
         if (edgeDark > 0.0) c *= mix(1.0, 0.45, smoothstep(0.0, 0.06, vP.y));          // darker toward the edge
@@ -236,6 +241,29 @@ export function finishMaterial(id) {
         } else if (anim > 1.5 && anim < 2.5) {   // Stained Glass: a shaft of light passes through the panes
           float sh = smoothstep(0.22, 0.0, abs(fract(vP.z * 0.7 - vP.y * 2.0 - time * 0.3) - 0.5));
           c = c * (1.0 + sh * 1.4) + vec3(1.0, 0.96, 0.85) * sh * 0.12;
+        } else if (anim > 2.5 && anim < 3.5) {   // Raptor Script: a pulse runs along the accent claw lines
+          float sat = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
+          float pulse = smoothstep(0.18, 0.0, abs(fract(vP.z * 1.2 - time * 0.9) - 0.5));
+          float scratch = smoothstep(0.09, 0.0, abs(fract(vP.y * 30.0 + vP.z * 4.0) - 0.5));
+          c += c * smoothstep(0.15, 0.4, sat) * pulse * 2.2 + acc * pulse * (0.25 + scratch * 1.3);
+        } else if (anim > 3.5 && anim < 4.5) {   // Crescent: moonlight drifts down it, motes twinkle
+          c += vec3(0.85, 0.9, 1.0) * smoothstep(0.25, 0.0, abs(fract(vP.z * 0.8 + time * 0.25) - 0.5)) * 0.45;
+          vec2 cell = floor(vP.zy * 120.0); float st = hh(cell);
+          if (st > 0.985) c += vec3(0.9, 0.95, 1.0) * (0.5 + 0.5 * sin(time * (3.0 + st * 5.0) + st * 50.0)) * 1.2;
+        } else if (anim > 5.5 && anim < 6.5) {   // Prism: a rainbow sweeps along the edge
+          float h = fract(vP.z * 1.5 - time * 0.6);
+          vec3 rb = clamp(abs(fract(h + vec3(0.0, 0.667, 0.333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+          c += rb * (0.35 + f * 1.4) * 0.6;
+        } else if (anim > 7.5 && anim < 8.5) {   // Iron Ink: a blue-white sheen rolls up the bands
+          c += vec3(0.62, 0.69, 1.0) * smoothstep(0.12, 0.0, abs(fract(vP.z * 2.5 - time * 0.8) - 0.5)) * 0.9;
+        } else if (anim > 8.5 && anim < 9.5) {   // Bell: ring waves shimmer out through the bronze
+          c += vec3(1.0, 0.88, 0.55) * pow(0.5 + 0.5 * sin(length(vP) * 55.0 - time * 7.0), 10.0) * 0.6;
+        } else if (anim > 9.5) {                 // Home Run: the red seams pulse, the chalk glints
+          float seam = smoothstep(0.03, 0.0, abs(fract(vP.y * 6.0 + 0.25) - 0.5) - 0.06) * step(0.45, fract(vP.z * 22.0 - time * 1.6));
+          c = mix(c, vec3(0.8, 0.18, 0.14), seam);   // red stitches marching along
+          float red = clamp(c.r - max(c.g, c.b), 0.0, 1.0);
+          c += vec3(1.0, 0.3, 0.25) * red * (0.5 + 0.5 * sin(time * 5.0 - vP.z * 12.0)) * 1.6;
+          if (hh(floor(vP.zy * 140.0) + floor(time * 5.0)) > 0.992) c += vec3(1.0) * 0.6;
         }
         if (myth > 0.5 && myth < 1.5) {          // Ink Dragon: a gold shimmer rolls down the scales, with glints
           float lum = dot(c, vec3(0.33));
