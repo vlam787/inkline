@@ -119,3 +119,4 @@ and `git checkout main` to come back to the latest.
 | v4.69 | Puzzles: no ink ring around the crosshair; Ink is a row on the moves panel with the other resources |
 | v4.70 | Tournament: pick the one run you submit (its time is your place); locking in never ends the race and you can keep playing; 30 s to pick once time is up, else your fastest; no replay for runs over a minute; the top three replays 3rd to 1st with the winner kept secret, then the winner and the full scoreboard |
 | v4.71 | Masteries: a big effect and sound on every slash and kill, with first-person hover previews; Newsprint is now Epic and every Epic finish is animated |
+| v4.72 | Masteries: one at a time; a Mastery and a weapon finish replace each other; equipping one puts its weapon in both hands, and changing weapon takes it off; every Mastery skin is animated |
