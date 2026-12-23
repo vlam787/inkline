@@ -1,11 +1,15 @@
 // Stage peek: hover or keyboard-focus a stage in the level select (or long-press it on a touch screen)
-// and a small tilted map of it shows beside the button. One shared canvas on screen; each stage is drawn
-// once into its own offscreen canvas and kept, so moving along the list is only a copy.
+// and a small view of it shows beside the button: a 3D model of the stage that opens on the overview, swoops
+// down and circles it (view/stageorbit.js, loaded the first time a peek opens). Until that has loaded, or
+// where there is no WebGL, a flat tilted map stands in; each map is drawn once into its own offscreen
+// canvas and kept, so moving along the list is only a copy.
 import { stageMap, stageFacts } from '../stagemap.js';
 
-const W = 300, H_MAX = 160, H_MIN = 96, LONG_PRESS = 420;
+const W = 300, GH = 190, H_MAX = 160, H_MIN = 96, LONG_PRESS = 420;
 const cache = new Map();   // `${theme}|${id}` -> canvas
-let box = null, view = null, title = null, facts = null, shownFor = null, pressT = 0, pressed = null;
+let box = null, view = null, gl = null, title = null, facts = null, shownFor = null, pressT = 0, pressed = null;
+let orbit = null, orbitLoad = null, current = null;
+const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const themeKey = () => [css('--paper'), css('--ink'), css('--red')].join(',');
@@ -13,9 +17,11 @@ const themeKey = () => [css('--paper'), css('--ink'), css('--red')].join(',');
 function ensureBox() {
   if (box) return;
   box = document.createElement('div'); box.id = 'stagePeek'; box.setAttribute('aria-hidden', 'true');
-  view = document.createElement('canvas');
+  const frame = document.createElement('div'); frame.className = 'pkView';
+  view = document.createElement('canvas'); gl = document.createElement('canvas'); gl.className = 'pkGl'; gl.hidden = true;
+  frame.append(view, gl);
   title = document.createElement('b'); facts = document.createElement('span');
-  box.append(view, title, facts);
+  box.append(frame, title, facts);
   document.body.append(box);
 }
 
@@ -85,9 +91,26 @@ export function showPeek(btn, level) {
   }
   box.classList.add('show');
   place(btn);
+  current = level;
+  startOrbit(level);
 }
 
-export function hidePeek() { if (box) box.classList.remove('show'); }
+/** the 3D view: made once, on the first peek; if it can't be (no WebGL), the flat map stays */
+function startOrbit(level) {
+  if (orbit) { orbit.show(level, reduced()); gl.hidden = false; return; }
+  if (!orbitLoad) {
+    orbitLoad = import('./stageorbit.js')
+      .then(m => { orbit = m.createStageOrbit(gl, W, GH, css('--red')); })
+      .catch(() => { orbit = null; })
+      .then(() => { if (orbit && current && box.classList.contains('show')) startOrbit(current); });
+  }
+}
+
+export function hidePeek() {
+  if (!box) return;
+  box.classList.remove('show'); current = null;
+  if (orbit) orbit.stop();
+}
 
 /** give a level-select button its peek: mouse hover, keyboard focus, or a long press on touch */
 export function attachPeek(btn, level) {

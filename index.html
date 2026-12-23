@@ -472,7 +472,9 @@ button.modeTab.on{color:var(--ink);border-bottom-color:var(--red)}
 /* stage peek: the little map beside a hovered or focused stage (view/stagepeek.js) */
 #stagePeek{position:fixed;z-index:60;left:0;top:0;display:grid;gap:2px;padding:8px 8px 7px;background:var(--paper);border:1.5px solid var(--ink);box-shadow:6px 6px 0 var(--ink);pointer-events:none;opacity:0;transform:translateY(4px);transition:opacity .12s,transform .12s;visibility:hidden}
 #stagePeek.show{opacity:1;transform:none;visibility:visible}
-#stagePeek canvas{display:block;border:1px solid var(--ink)}
+#stagePeek .pkView{position:relative;width:300px;height:190px;display:grid;place-items:center;background:var(--paper2);border:1px solid var(--ink);overflow:hidden}
+#stagePeek canvas{display:block}
+#stagePeek .pkGl{position:absolute;inset:0;width:300px;height:190px}#stagePeek .pkGl[hidden]{display:none}
 #stagePeek b{font:700 15px/1.2 "Oxanium",sans-serif;margin-top:4px;color:var(--ink)}
 #stagePeek span{font:500 11px "JetBrains Mono",monospace;letter-spacing:.5px;color:var(--ink2)}
 @media (prefers-reduced-motion:reduce){#stagePeek{transition:none}}

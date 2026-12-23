@@ -34,3 +34,29 @@ test('stage facts count enemies, bonus ones apart', () => {
   const l = { enemies: [{}, {}, { bonus: true }], anchors: [{}], startInk: 2 };
   assert.equal(stageFacts(l), '2 enemies · 1 bonus · 1 hook point · 2 Ink');
 });
+
+test('the orbit opens on the overview, swoops down, then turns smoothly once per ORBIT.turn seconds', async () => {
+  const { orbitPose, ORBIT } = await import('../src/stagemap.js');
+  const p0 = orbitPose(0);
+  assert.equal(p0.az, 0); assert.equal(p0.el, ORBIT.startEl);
+  const [, end] = ORBIT.swoop;
+  // no jumps: small steps in time give small steps in angle
+  let prev = orbitPose(0);
+  for (let t = 0.01; t < 40; t += 0.01) {
+    const p = orbitPose(t);
+    assert.ok(p.az >= prev.az && p.az - prev.az < 0.01, `az at ${t.toFixed(2)}`);
+    assert.ok(Math.abs(p.el - prev.el) < 0.6, `el at ${t.toFixed(2)}`);
+    prev = p;
+  }
+  const a = orbitPose(end + 1).az, b = orbitPose(end + 1 + ORBIT.turn).az;
+  assert.ok(Math.abs(b - a - 2 * Math.PI) < 1e-9);
+  assert.ok(Math.abs(orbitPose(end + 3).el - ORBIT.el) <= ORBIT.sway + 1e-9);
+});
+
+test('stage bounds hold every block', async () => {
+  const { stageBounds } = await import('../src/stagemap.js');
+  for (const l of LEVELS) {
+    const { center, radius } = stageBounds(l);
+    for (const b of l.blocks) assert.ok(Math.hypot(b.max[0] - center[0], b.max[1] - center[1], b.max[2] - center[2]) <= radius + 1e-9, l.id);
+  }
+});
