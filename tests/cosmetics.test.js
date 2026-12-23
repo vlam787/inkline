@@ -10,7 +10,7 @@ test('37 items across eight slots, ids unique, every tier known', () => {
   assert.deepEqual(Object.keys(SLOTS).sort(), ['burst', 'finish', 'gate', 'ghost', 'sound', 'theme', 'title', 'trail']);
   assert.equal(new Set([...ITEMS, ...MASTERY].map(i => i.id)).size, ITEMS.length + MASTERY.length);
   for (const it of ITEMS) { assert.ok(TIERS.includes(it.tier), it.id); assert.ok(SLOTS[it.slot], it.id); }
-  assert.deepEqual(TIERS.map(t => ITEMS.filter(i => i.tier === t).length), [10, 11, 9, 7]);
+  assert.deepEqual(TIERS.map(t => ITEMS.filter(i => i.tier === t).length), [9, 11, 10, 7]);
   assert.equal(itemsIn('finish').length, 9);
 });
 

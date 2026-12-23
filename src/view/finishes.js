@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { accent, onAccent } from '../accent.js';
+import { FINISH_ANIM } from '../finishmotion.js';
 
 // Weapon finishes: what a weapon's metal (or the wood of a bat, the wraps of a fist) is made of. Each is a small
 // pattern drawn once on a canvas and wrapped round the weapon by position (three planar projections blended by
@@ -201,13 +202,13 @@ export function finishMaterial(id) {
     uniforms: {
       map: { value: canvasTex(DRAW[id], id.length * 97 + 13) }, scale: { value: L.scale }, time: clock,
       scroll: { value: new THREE.Vector2(...(L.scroll || [0, 0])) }, rim: { value: L.rim }, rimColor: { value: new THREE.Color(L.rimColor) },
-      spec: { value: L.spec }, slide: { value: L.slide || 0 }, flow: { value: L.flow || 0 }, edgeDark: { value: L.edgeDark || 0 },
+      anim: { value: FINISH_ANIM[id] || 0 }, spec: { value: L.spec }, slide: { value: L.slide || 0 }, flow: { value: L.flow || 0 }, edgeDark: { value: L.edgeDark || 0 },
       glow: { value: L.glow || 0 }, shine: { value: L.shine || 0 }, speed: { value: 0 }, myth: { value: L.myth || 0 },
     },
     vertexShader: `varying vec3 vP; varying vec3 vN; varying vec3 vV; varying vec3 vNl;
       void main(){ vP = position; vNl = normal; vN = normalize(normalMatrix * normal);
         vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform sampler2D map; uniform float scale, time, rim, spec, slide, flow, edgeDark, glow, shine, speed, myth; uniform vec2 scroll; uniform vec3 rimColor;
+    fragmentShader: `uniform sampler2D map; uniform float scale, time, rim, spec, slide, flow, edgeDark, glow, shine, speed, myth, anim; uniform vec2 scroll; uniform vec3 rimColor;
       varying vec3 vP; varying vec3 vN; varying vec3 vV; varying vec3 vNl;
       ${NOISE}
       vec3 tri(vec3 p, vec3 n){
@@ -227,6 +228,15 @@ export function finishMaterial(id) {
         float s = pow(max(dot(reflect(-v, n), normalize(vec3(-0.3, 0.8, 0.5))), 0.0), shine > 0.0 ? 24.0 : 50.0);
         if (flow > 0.0) s += smoothstep(0.7, 0.95, nn(vec2(vP.y * 60.0, vP.z * 8.0 - time * 1.5))) * 0.35;   // wet streaks
         c = c * (0.62 + 0.45 * d + glow) + rimColor * (f * rim + s * spec);
+        if (anim > 0.5 && anim < 1.5) {          // Gold Leaf: a glint sweeps down the gold, and flakes catch the light
+          float g = fract(vP.z * 0.9 + time * 0.55);
+          float band = smoothstep(0.1, 0.0, abs(g - 0.5)) * dot(c, vec3(0.5));
+          c += vec3(1.0, 0.86, 0.5) * band * 1.6;
+          if (hh(floor(vP.zy * 170.0) + floor(time * 6.0)) > 0.993) c += vec3(1.0, 0.95, 0.72) * 1.3;
+        } else if (anim > 1.5 && anim < 2.5) {   // Stained Glass: a shaft of light passes through the panes
+          float sh = smoothstep(0.22, 0.0, abs(fract(vP.z * 0.7 - vP.y * 2.0 - time * 0.3) - 0.5));
+          c = c * (1.0 + sh * 1.4) + vec3(1.0, 0.96, 0.85) * sh * 0.12;
+        }
         if (myth > 0.5 && myth < 1.5) {          // Ink Dragon: a gold shimmer rolls down the scales, with glints
           float lum = dot(c, vec3(0.33));
           float band = pow(0.5 + 0.5 * sin(vP.z * 16.0 - time * 5.0 + nn(vP.zy * 20.0) * 2.0), 8.0);

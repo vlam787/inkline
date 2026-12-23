@@ -20,7 +20,7 @@ export const HIDDEN_SLOTS = ['sound'];
 
 export const ITEMS = [
   ['graphite', 'finish', 'common', 'Graphite', 'Matte pencil grey with soft edges; each swing leaves a faint smudge of graphite dust.'],
-  ['newsprint', 'finish', 'common', 'Newsprint', 'Halftone dots and narrow columns of tiny type wrap the weapon, and the type scrolls slowly along it.'],
+  ['newsprint', 'finish', 'epic', 'Newsprint', 'Halftone dots and narrow columns of tiny type wrap the weapon, and the type scrolls slowly along it.'],
   ['chalk', 'finish', 'common', 'Chalk', 'Dusty white; every swing leaves a puff of chalk in the air for half a second.'],
   ['woodcut', 'finish', 'rare', 'Woodcut', 'Carved grooves and wood grain like a printing block; a hit stamps the pattern onto the enemy just before it bursts.'],
   ['blueprint', 'finish', 'rare', 'Blueprint', 'Cyan with white measure lines and a part number on the grip; inspecting it draws dimension arrows round it.'],
