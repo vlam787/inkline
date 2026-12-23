@@ -671,7 +671,7 @@ body.inRoomRace #resNext,body.inRoomRace #resMenu,body.inRoomRace #resWatch,body
       <button id="wShop">Shop</button>
       <button id="wInv">Inventory <i id="wBoxes"></i></button>
     </div>
-    <div class="seal" aria-hidden="true">v4.64</div>
+    <div class="seal" aria-hidden="true">v4.65</div>
     </div>
     <p class="presents">// SPEED · INK · KILL</p>
     <h1>INK<span>LINE</span></h1>
@@ -700,7 +700,7 @@ body.inRoomRace #resNext,body.inRoomRace #resMenu,body.inRoomRace #resWatch,body
       <div><kbd data-act="restart">R</kbd> restart · <kbd>Esc</kbd> pause · keys can be changed in Settings</div>
       <div>Kills give Ink. Up Stroke, Dash and Slam cost 1.</div>
     </div>
-    <div class="row"><button id="menuRoom" class="primary">Tournament</button><button id="menuBoards">Leaderboards</button><button id="menuSettings">Settings</button><button id="menuFull" class="fullBtn">Fullscreen</button></div>
+    <div class="row"><button id="menuBoards">Leaderboards</button><button id="menuSettings">Settings</button><button id="menuFull" class="fullBtn">Fullscreen</button></div>
   </div>
 </div>
 <div id="pause" class="overlay">
@@ -820,6 +820,7 @@ body.inRoomRace #resNext,body.inRoomRace #resMenu,body.inRoomRace #resWatch,body
   <p id="tgMsg" class="dyGot" role="status"></p>
   <div class="row"><button id="tgClose" type="button">Cancel</button></div>
 </div></div>
+<script>/* fresh files after every push: see sw.js */ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 <script type="module" src="src/view/testergate.js"></script>
 <script type="module" src="src/main.js"></script>
 <div id="daily" class="overlay"><div class="card">
