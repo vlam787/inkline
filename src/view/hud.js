@@ -3,6 +3,7 @@ import { TUNE } from '../sim/config.js';
 import { RANKS } from '../sim/style.js';
 import { ghostProgress } from '../sim/ghost.js';
 import { inkArcs } from './inkring.js';
+import { attachPeek } from './stagepeek.js';
 
 export function fmt(t) {
   const m = Math.floor(t / 60), s = t - m * 60;
@@ -146,6 +147,7 @@ export function createHud() {
         if (best && best.medal) line.append(medalTag(best.medal));
         b.append(line);
         b.addEventListener('click', () => onPick(i));
+        attachPeek(b, l);
         return b;
       };
       // the race comes first, under its own heading, though it sits last in the level list

@@ -3,6 +3,7 @@
 import { fmt, medalTag } from './hud.js';
 import { MOVE_NAMES, MOVE_LABEL } from '../sim/puzzles.js';
 import { usesLeft } from '../sim/world.js';
+import { attachPeek } from './stagepeek.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -27,6 +28,7 @@ export function showPuzzleList(puzzles, bests, onPick) {
     if (best && best.medal) line.append(medalTag(best.medal));
     b.append(line);
     b.addEventListener('click', () => onPick(i));
+    attachPeek(b, p);
     list.append(b);
   });
 }

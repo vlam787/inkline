@@ -111,3 +111,4 @@ and `git checkout main` to come back to the latest.
 | v4.61 | The leaderboard no longer has a minimum time per stage, so new tech can post fast times; it only checks a time is above zero |
 | v4.62 | Boxes sometimes tease: the glow shows a lower or higher tier and then turns, or stays dark until it bursts (the item is already decided). A gift of 5 Ink Boxes for everyone, today only |
 | v4.63 | Replays and ghosts show what their runner wore (weapon finishes, kill bursts, trail, gate), never your own look |
+| v4.64 | Stage peek: hover or keyboard-focus a stage or puzzle in the level select (long-press on touch) to see a small tilted map of it, with its enemies, hook points and Ink |
