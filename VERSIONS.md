@@ -116,3 +116,4 @@ and `git checkout main` to come back to the latest.
 | v4.66 | Replays open the exit when the run did (older replays: as the runner reaches it); the tournament vote numbers stages like the menu and includes practice puzzles and One Line |
 | v4.67 | Tournament race countdown at the top left, live the whole race on every screen (red near the end, flashing in the last 10 s) |
 | v4.68 | Tournament: watch your own runs before picking your style run, a "Time to see the races!" countdown before the replays, and everyone goes back to a fresh lobby together after the show |
+| v4.69 | Puzzles: no ink ring around the crosshair; Ink is a row on the moves panel with the other resources |

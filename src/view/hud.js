@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { TUNE } from '../sim/config.js';
 import { RANKS } from '../sim/style.js';
 import { ghostProgress } from '../sim/ghost.js';
+import { hidesInkRing } from '../puzzlebars.js';
 import { inkArcs } from './inkring.js';
 import { attachPeek } from './stagepeek.js';
 
@@ -110,6 +111,7 @@ export function createHud() {
       $('timer').textContent = fmt(world.time);
       $('medalLine').textContent = nextTarget(world.level, world.best);
       blobs.forEach((b, i) => b.classList.toggle('on', i < world.player.ink));
+      ink.style.visibility = hidesInkRing(world.level) ? 'hidden' : '';   // a puzzle shows Ink on its resource panel instead
       // a puzzle is about reaching the gate, so it never counts enemies: just the pulsing EXIT sign
       const puzzle = !!world.level.puzzle || !!world.level.race;   // no enemies to count: just the pulsing EXIT
       const left = puzzle ? 0 : world.enemies.filter(e => e.alive && !e.bonus).length;

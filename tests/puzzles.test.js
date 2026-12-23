@@ -86,3 +86,17 @@ for (const p of PUZZLES) for (const [move, n] of Object.entries(p.puzzle.rules))
     assert.equal(runRoute(l, l.route, { maxTime: 30 }).finished, false);
   });
 }
+
+test('a puzzle shows Ink with its other resources (left panel), so the crosshair ring can go', async () => {
+  const { puzzleBars, hidesInkRing } = await import('../src/puzzlebars.js');
+  const { createWorld } = await import('../src/sim/world.js');
+  const { PUZZLES } = await import('../src/sim/puzzles.js');
+  const p = PUZZLES.find(x => x.id === 'pz-downpour'), w = createWorld(p);
+  const rows = puzzleBars(w);
+  const ink = rows.at(-1);
+  assert.equal(ink.id, 'ink'); assert.equal(ink.left, p.startInk); assert.equal(ink.text, `${p.startInk}/3`);
+  assert.ok(rows.some(r => r.id === 'slam'));
+  w.player.ink = 0; assert.equal(puzzleBars(w).at(-1).off, true);
+  assert.equal(hidesInkRing(w.level), true);
+  assert.equal(hidesInkRing({ id: 'stage' }), false, 'stages keep the ring');
+});

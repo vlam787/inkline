@@ -3,6 +3,7 @@
 import { fmt, medalTag } from './hud.js';
 import { MOVE_NAMES, MOVE_LABEL } from '../sim/puzzles.js';
 import { usesLeft } from '../sim/world.js';
+import { puzzleBars } from '../puzzlebars.js';
 import { attachPeek } from './stagepeek.js';
 
 const $ = id => document.getElementById(id);
@@ -83,12 +84,9 @@ export function drawResourceBars(rows) {
 
 /** a puzzle's limited moves, as bars */
 export function updateRuleStrip(world) {
-  const rules = world?.level.puzzle?.rules;
-  if (!rules) { if (!world?.surv) drawResourceBars(null); return; }
-  drawResourceBars(MOVE_NAMES.filter(m => rules[m] !== undefined).map(m => {
-    const n = usesLeft(world, m);
-    return { id: m, label: MOVE_LABEL[m], segs: rules[m], left: n, text: rules[m] === 0 ? 'none' : `${n}/${rules[m]}`, off: n === 0 };
-  }));
+  const rows = world ? puzzleBars(world) : null;   // the limited moves, then Ink
+  if (!rows) { if (!world?.surv) drawResourceBars(null); return; }
+  drawResourceBars(rows);
 }
 
 // ---------- survival ----------
